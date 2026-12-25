@@ -394,6 +394,43 @@ public struct ChordBar: Equatable, Hashable, Codable, Sendable, Identifiable {
     public func symbol(preferFlat: Bool) -> String {
         "\(root.displayName(preferFlat: preferFlat))\(quality.symbol)"
     }
+
+    public func romanDegreeSymbol(relativeTo key: PitchClass) -> String {
+        let interval = key.interval(to: root)
+        let numeral: String
+        switch interval {
+        case 0: numeral = "I"
+        case 1: numeral = "♭II"
+        case 2: numeral = "II"
+        case 3: numeral = "♭III"
+        case 4: numeral = "III"
+        case 5: numeral = "IV"
+        case 6: numeral = "♭V"
+        case 7: numeral = "V"
+        case 8: numeral = "♭VI"
+        case 9: numeral = "VI"
+        case 10: numeral = "♭VII"
+        case 11: numeral = "VII"
+        default: numeral = "I"
+        }
+        return "\(numeral)\(quality.symbol)"
+    }
+}
+
+public enum ChordBarDisplayStyle: String, CaseIterable, Codable, Sendable, Identifiable {
+    case chordName
+    case degree
+    case both
+
+    public var id: String { rawValue }
+
+    public var shortName: String {
+        switch self {
+        case .chordName: return "コード"
+        case .degree: return "度数"
+        case .both: return "両方"
+        }
+    }
 }
 
 public enum ProgressionType: String, CaseIterable, Codable, Sendable, Identifiable {

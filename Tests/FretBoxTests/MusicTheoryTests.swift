@@ -119,4 +119,13 @@ struct MusicTheoryTests {
         let aBassFreq = BackingAudioConfig.midiToFrequency(ChordQuality.dom7.bassRootMidi(root: .a))
         #expect(aBassFreq >= 80.0 && aBassFreq <= 170.0)
     }
+
+    @Test("Roman degree symbols format minor blues bars accurately")
+    func romanDegreeSymbols() {
+        let bars = ProgressionType.bluesMinor.bars(key: .a, oneChordQuality: .m7)
+        #expect(bars[0].romanDegreeSymbol(relativeTo: .a) == "Im7")
+        #expect(bars[1].romanDegreeSymbol(relativeTo: .a) == "IVm7")
+        #expect(bars[8].romanDegreeSymbol(relativeTo: .a) == "♭VImaj7")
+        #expect(bars[9].romanDegreeSymbol(relativeTo: .a) == "V7")
+    }
 }

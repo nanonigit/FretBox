@@ -267,9 +267,7 @@ struct ContentView: View {
                             .font(.system(size: 10, weight: .medium, design: .monospaced))
                             .foregroundStyle(isActive ? .white.opacity(0.75) : theme.secondaryText)
                         Spacer()
-                        Text(bar.symbol(preferFlat: state.settings.key.prefersFlats))
-                            .font(.system(size: 13, weight: .bold))
-                            .foregroundStyle(isActive ? .white : theme.primaryText)
+                        chordBarTitle(bar: bar, isActive: isActive)
                         Spacer()
                     }
                     .padding(.horizontal, 10)
@@ -325,12 +323,73 @@ struct ContentView: View {
 
             Spacer()
 
-            Text("コード: \(state.activeBar.symbol(preferFlat: state.settings.key.prefersFlats))")
+            if state.settings.progression.isMultiBar {
+                HStack(spacing: 2) {
+                    ForEach(ChordBarDisplayStyle.allCases) { style in
+                        let selected = state.settings.chordBarDisplayStyle == style
+                        Button {
+                            state.settings.chordBarDisplayStyle = style
+                        } label: {
+                            Text(style.shortName)
+                                .font(.system(size: 10.5, weight: selected ? .bold : .medium))
+                                .padding(.horizontal, 7)
+                                .padding(.vertical, 2.5)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 4)
+                                        .fill(selected ? theme.controlSelectedBackground : theme.controlBackground)
+                                        .overlay(
+                                            RoundedRectangle(cornerRadius: 4)
+                                                .stroke(selected ? theme.accentBlue : theme.controlBorder, lineWidth: 1)
+                                        )
+                                )
+                                .foregroundStyle(selected ? Color.white : theme.primaryText)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+
+            Text("コード: \(activeChordBadgeText)")
                 .font(.system(size: 12, weight: .bold))
                 .foregroundStyle(theme.primaryText)
                 .padding(.horizontal, 8)
                 .padding(.vertical, 2)
                 .background(Capsule().fill(theme.controlBackground).overlay(Capsule().stroke(theme.controlBorder, lineWidth: 1)))
+        }
+    }
+
+    private var activeChordBadgeText: String {
+        let name = state.activeBar.symbol(preferFlat: state.settings.key.prefersFlats)
+        let degree = state.activeBar.romanDegreeSymbol(relativeTo: state.settings.key)
+        switch state.settings.chordBarDisplayStyle {
+        case .chordName: return name
+        case .degree: return degree
+        case .both: return "\(name) (\(degree))"
+        }
+    }
+
+    @ViewBuilder
+    private func chordBarTitle(bar: ChordBar, isActive: Bool) -> some View {
+        let name = bar.symbol(preferFlat: state.settings.key.prefersFlats)
+        let degree = bar.romanDegreeSymbol(relativeTo: state.settings.key)
+        switch state.settings.chordBarDisplayStyle {
+        case .chordName:
+            Text(name)
+                .font(.system(size: 13, weight: .bold))
+                .foregroundStyle(isActive ? .white : theme.primaryText)
+        case .degree:
+            Text(degree)
+                .font(.system(size: 13, weight: .bold))
+                .foregroundStyle(isActive ? .white : theme.primaryText)
+        case .both:
+            HStack(spacing: 5) {
+                Text(name)
+                    .font(.system(size: 13, weight: .bold))
+                    .foregroundStyle(isActive ? .white : theme.primaryText)
+                Text(degree)
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(isActive ? .white.opacity(0.82) : theme.secondaryText)
+            }
         }
     }
 
