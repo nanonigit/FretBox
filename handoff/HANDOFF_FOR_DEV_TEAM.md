@@ -15,12 +15,18 @@
    - 休符なしの一定音符連続＆最終音から1拍目へ永遠にループ可能な循環構造。コードトーン無窮動、テトラトニック（1-2-3-5）、4度連続（4th seq）、V7オルタード循環、1625 4小節サーキット
 5. **[pack_slap_bass.json](file:///Users/naoki/.gemini/antigravity/scratch/FretBox/handoff/pack_slap_bass.json)**（スラップ強化特化：**16フレーズ** / ベース 16）
    - PART 1〜7 体系化：サム＆プル基礎 → 隣接弦＆同一弦プル → 16分休符＆連続プル → ダブルゴーストノート（`x-x`）→ ハンマリング＆プル連携 → ダブルサム（`Td`/`Tu`）＆ロータリー → スタイル別（ファンク／フュージョン／シティポップ／ブルース／ロック）
-6. **[backing_patterns_spec.json](file:///Users/naoki/.gemini/antigravity/scratch/FretBox/handoff/backing_patterns_spec.json)**
+6. **[pack_metal_jigoku.json](file:///Users/naoki/.gemini/antigravity/scratch/FretBox/handoff/pack_metal_jigoku.json)**（メタル＆地獄系シュレッド特化：**20フレーズ** / ギター 15・ベース 5）
+   - 『地獄のメカニカル』『鋼鉄の音楽理論』ベース：6弦ペダル刻み、フリジアン♭2パワーコード、ザック系ペンタ、3弦＆ディミニッシュ・スウィープ、1本弦ペダラー、6連マシンガン、スキッピング、ライトハンド・タッピング、ロクリアン♭5リフ、高速ギャロップ＆スラッシュベース
+7. **[pack_rock_classic.json](file:///Users/naoki/.gemini/antigravity/scratch/FretBox/handoff/pack_rock_classic.json)**（クラシック＆ハードロック特化：**15フレーズ** / ギター 11・ベース 4）
+   - ユニゾンベンド連打、ペイジ流3連プリング反復、ロックンロール複音リフ、泣きのバラード♭6ベンド、耐久トリル、オクターブ・リード、チキンピッキング、4小節王道ハードロックソロ、ピック弾きロックベース
+8. **[pack_blues_authentic.json](file:///Users/naoki/.gemini/antigravity/scratch/FretBox/handoff/pack_blues_authentic.json)**（本格ブルース特化：**15フレーズ** / ギター 11・ベース 4）
+   - 『カタチでおぼえるブルース・ギター』『ブルース常套句』ベース：小指パタパタ・ブギー、お手軽2小節イントロ、四角／船型／新幹線ポジション別ソロ、スローブルース、テキサス・レイク、デルタ低音応答、ジャズブルース、定番エンディング、4小節横断ソロ＆ブルースベース
+9. **[backing_patterns_spec.json](file:///Users/naoki/.gemini/antigravity/scratch/FretBox/handoff/backing_patterns_spec.json)**
    - **追加コード進行 5種**：II-V-I メジャー／マイナー、ネオ・ソウル定番（IVmaj7-III7-VIm7-I7）、ファンク2コード（Im7-IV7）、ジャズ・ブルース（II-V型・#IVdim7経過入り）
    - **コードクオリティ別ウォーキングベース規則**：`m7b5` / `dim7` 上での `♭5(+6)` 対応と4拍目クロマチックアプローチ
    - **音楽理論修正仕様**：アッパーストラクチャー・トライアド3音固定、`combDim` / `hmp5Below` 度数ラベル適正化
 
-> **合計：100フレーズ**（全5 JSON ファイル横断で ID 重複ゼロ・全12キー移調時フレット `0...22` 範囲内・`{d:...}` 構文検証済み・エラー 0件）
+> **合計：150フレーズ**（全8 JSON ファイル横断で ID 重複ゼロ・全12キー移調時フレット `0...22` 範囲内・`{d:...}` 構文検証済み・エラー 0件）
 
 ---
 

@@ -74,13 +74,68 @@ struct LickTabView: View {
                 }
 
                 Text(state.settings.instrument == .guitar
-                     ? "b/½b/¼:ベンド  h/p:レガート  /:スライド  x:ゴースト  ~:ビブラート"
+                     ? "b/½b/¼:ベンド  h/p:レガート  /:スライド  T:タッピング  x:ゴースト"
                      : "T/P:サム/プル  Td/Tu:ダブルサム  x:ゴースト  h/p:レガート  /:スライド")
                     .font(.system(size: 10 * min(textScale, 1.15)))
                     .foregroundStyle(theme.secondaryText.opacity(0.82))
                     .lineLimit(1)
 
                 Spacer(minLength: 6)
+
+                // Color highlight toggle (Root=Red, ChordTone=Yellow, Overlay=Cyan)
+                Button {
+                    state.tabColorHighlight.toggle()
+                } label: {
+                    HStack(spacing: 3) {
+                        Circle()
+                            .fill(Color(red: 0.90, green: 0.26, blue: 0.26))
+                            .frame(width: 6.5, height: 6.5)
+                        Text("色分け")
+                            .font(.system(size: 10.5 * min(textScale, 1.15), weight: .semibold))
+                    }
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 4)
+                    .background(
+                        RoundedRectangle(cornerRadius: 5)
+                            .fill(state.tabColorHighlight
+                                  ? Color(red: 0.90, green: 0.26, blue: 0.26).opacity(theme.isDark ? 0.26 : 0.14)
+                                  : theme.controlBackground)
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 5)
+                                    .stroke(state.tabColorHighlight
+                                            ? Color(red: 0.90, green: 0.26, blue: 0.26).opacity(0.75)
+                                            : theme.controlBorder, lineWidth: 1)
+                            )
+                    )
+                    .foregroundStyle(state.tabColorHighlight
+                                     ? (theme.isDark ? Color(red: 1.0, green: 0.68, blue: 0.68) : Color(red: 0.78, green: 0.16, blue: 0.16))
+                                     : theme.secondaryText)
+                }
+                .buttonStyle(.plain)
+                .help("ルート(赤)・コードトーン(黄)・重ねスケール音(シアン)を色分け表示")
+
+                // Degree sub-label toggle (R / b3 / 5 / 9 ...)
+                Button {
+                    state.tabShowDegrees.toggle()
+                } label: {
+                    Text("度数")
+                        .font(.system(size: 10.5 * min(textScale, 1.15), weight: .semibold))
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 4)
+                        .background(
+                            RoundedRectangle(cornerRadius: 5)
+                                .fill(state.tabShowDegrees
+                                      ? theme.accentBlue.opacity(theme.isDark ? 0.35 : 0.18)
+                                      : theme.controlBackground)
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 5)
+                                        .stroke(state.tabShowDegrees ? theme.accentBlue : theme.controlBorder, lineWidth: 1)
+                                )
+                        )
+                        .foregroundStyle(state.tabShowDegrees ? theme.accentBlue : theme.secondaryText)
+                }
+                .buttonStyle(.plain)
+                .help("各フレットの下に度数（R / ♭3 / 5 / 9 等）を併記")
 
                 Button {
                     state.loopLickPreview.toggle()
@@ -133,6 +188,19 @@ struct LickTabView: View {
                 }
                 .buttonStyle(.plain)
                 .help("現在のキーとテンポ（\(state.settings.bpm) BPM）でフレーズを試聴")
+            }
+
+            // Compact color legend when color highlight is active
+            if state.tabColorHighlight {
+                HStack(spacing: 12) {
+                    tabLegendDot(color: Color(red: 0.90, green: 0.25, blue: 0.25), label: "R（ルート）")
+                    tabLegendDot(color: theme.isDark ? Color(red: 0.96, green: 0.76, blue: 0.18) : Color(red: 0.82, green: 0.56, blue: 0.04), label: "コードトーン")
+                    if !state.activeContext.secondaryPitchClasses.isEmpty {
+                        tabLegendDot(color: theme.isDark ? Color(red: 0.26, green: 0.82, blue: 0.92) : Color(red: 0.06, green: 0.55, blue: 0.70), label: "重ねスケール音")
+                    }
+                    Spacer()
+                }
+                .padding(.top, -2)
             }
 
             // Responsive Beat-Proportional TAB Staves (1 row when wide, 2x2 when narrow, equal bar widths)
@@ -189,10 +257,11 @@ struct LickTabView: View {
         isLastRow: Bool
     ) -> some View {
         let stringCount = stringNames.count
-        let stringSpacing: CGFloat = 14.5 * min(textScale, 1.18)
+        let showDegrees = state.tabShowDegrees
+        let stringSpacing: CGFloat = (showDegrees ? 21.5 : 15.0) * min(textScale, 1.18)
         let topPad: CGFloat = 17.0
         let staffHeight = CGFloat(stringCount - 1) * stringSpacing
-        let stemAreaHeight: CGFloat = 36.0
+        let stemAreaHeight: CGFloat = showDegrees ? 42.0 : 36.0
         let totalCanvasHeight = topPad + staffHeight + stemAreaHeight + 4.0
 
         let staffWidth = CGFloat(barsInRow) * barWidth
@@ -341,12 +410,8 @@ struct LickTabView: View {
                     } else {
                         ForEach(Array(step.notes.enumerated()), id: \.offset) { _, note in
                             let y = topPad + CGFloat(note.stringIndex) * stringSpacing
-                            Text(note.displayToken)
-                                .font(.system(size: 12 * min(textScale, 1.25), weight: note.isGhost ? .semibold : .bold, design: .monospaced))
-                                .foregroundStyle(note.isGhost ? theme.secondaryText : theme.primaryText)
-                                .padding(.horizontal, 2.5)
-                                .background(theme.cardBackground)
-                                .position(x: x, y: y)
+                            tabNoteBadge(note: note, showDegrees: showDegrees)
+                                .position(x: x, y: showDegrees ? (y + 3.5) : y)
                         }
                     }
                 }
@@ -360,6 +425,124 @@ struct LickTabView: View {
                 }
             }
             .frame(width: leftLabelWidth + staffWidth + 6, height: totalCanvasHeight)
+        }
+    }
+
+    private enum TabNoteRole {
+        case ghost
+        case root
+        case chordTone
+        case overlayOnly
+        case scaleTone
+    }
+
+    private func noteRole(for note: ResolvedLickNote) -> (role: TabNoteRole, degree: String) {
+        let ctx = state.activeContext
+        let pc = PitchClass(rawValue: ((note.midiNote % 12) + 12) % 12) ?? .c
+        let interval = ctx.root.interval(to: pc)
+
+        let isOverlayOnly = ctx.secondaryPitchClasses.contains(pc) && !ctx.primaryPitchClasses.contains(pc)
+
+        let deg: String
+        if isOverlayOnly && state.settings.overlayEnabled {
+            deg = state.settings.overlayScale.degreeLabel(forInterval: interval)
+        } else {
+            deg = ctx.scale.degreeLabel(forInterval: interval)
+        }
+
+        if note.isGhost {
+            return (.ghost, "x")
+        }
+        if pc == ctx.root {
+            return (.root, "R")
+        }
+        if ctx.chordTonePitchClasses.contains(pc) {
+            return (.chordTone, deg)
+        }
+        if isOverlayOnly {
+            return (.overlayOnly, deg)
+        }
+        return (.scaleTone, deg)
+    }
+
+    @ViewBuilder
+    private func tabNoteBadge(note: ResolvedLickNote, showDegrees: Bool) -> some View {
+        let info = noteRole(for: note)
+        let highlight = state.tabColorHighlight
+        let rootRed = Color(red: 0.88, green: 0.23, blue: 0.23)
+        let chordAmber = theme.isDark ? Color(red: 0.98, green: 0.78, blue: 0.20) : Color(red: 0.78, green: 0.50, blue: 0.02)
+        let overlayCyan = theme.isDark ? Color(red: 0.28, green: 0.84, blue: 0.94) : Color(red: 0.05, green: 0.52, blue: 0.68)
+
+        let textColor: Color = {
+            if info.role == .ghost { return theme.secondaryText }
+            guard highlight else { return theme.primaryText }
+            switch info.role {
+            case .root: return .white
+            case .chordTone: return chordAmber
+            case .overlayOnly: return overlayCyan
+            case .scaleTone, .ghost: return theme.primaryText
+            }
+        }()
+
+        let badgeFill: Color = {
+            guard highlight else { return theme.cardBackground }
+            switch info.role {
+            case .root: return rootRed
+            case .chordTone: return chordAmber.opacity(theme.isDark ? 0.20 : 0.16)
+            case .overlayOnly: return overlayCyan.opacity(theme.isDark ? 0.22 : 0.14)
+            case .scaleTone, .ghost: return theme.cardBackground
+            }
+        }()
+
+        let badgeBorder: Color = {
+            guard highlight else { return .clear }
+            switch info.role {
+            case .root: return rootRed
+            case .chordTone: return chordAmber.opacity(0.70)
+            case .overlayOnly: return overlayCyan.opacity(0.75)
+            case .scaleTone, .ghost: return .clear
+            }
+        }()
+
+        VStack(spacing: 0) {
+            Text(note.displayToken)
+                .font(.system(size: 11.5 * min(textScale, 1.22), weight: info.role == .ghost ? .semibold : .bold, design: .monospaced))
+                .foregroundStyle(textColor)
+                .padding(.horizontal, (highlight && info.role != .scaleTone && info.role != .ghost) ? 4 : 2.5)
+                .padding(.vertical, (highlight && info.role == .root) ? 0.5 : 0)
+                .background(
+                    RoundedRectangle(cornerRadius: info.role == .root ? 7 : 4)
+                        .fill(badgeFill)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: info.role == .root ? 7 : 4)
+                                .stroke(badgeBorder, lineWidth: 1)
+                        )
+                )
+
+            if showDegrees {
+                Text(info.degree)
+                    .font(.system(size: 8.5 * min(textScale, 1.15), weight: info.role == .root ? .heavy : .bold, design: .monospaced))
+                    .foregroundStyle(
+                        info.role == .ghost ? theme.secondaryText.opacity(0.6) :
+                        (highlight && info.role == .root ? rootRed :
+                         (highlight && info.role == .chordTone ? chordAmber :
+                          (highlight && info.role == .overlayOnly ? overlayCyan : theme.secondaryText)))
+                    )
+                    .padding(.horizontal, 1.5)
+                    .background(theme.cardBackground.opacity(0.92))
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func tabLegendDot(color: Color, label: String) -> some View {
+        HStack(spacing: 4) {
+            Circle()
+                .fill(color)
+                .frame(width: 7, height: 7)
+            Text(label)
+                .font(.system(size: 9.5 * min(textScale, 1.15), weight: .semibold))
+                .foregroundStyle(theme.secondaryText)
         }
     }
 

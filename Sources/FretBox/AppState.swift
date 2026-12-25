@@ -55,6 +55,8 @@ struct PersistedSettings: Codable, Equatable {
 @Observable
 final class AppState {
     private static let storageKey = "com.nanonigit.FretBox.settings.v8"
+    private static let tabColorKey = "com.nanonigit.FretBox.tabColorHighlight"
+    private static let tabDegreeKey = "com.nanonigit.FretBox.tabShowDegrees"
 
     private let audioEngine = BackingAudioEngine()
     private let lickPreviewPlayer = LickPreviewPlayer()
@@ -73,6 +75,16 @@ final class AppState {
     var loopLickPreview: Bool = false {
         didSet {
             lickPreviewPlayer.setLoop(loopLickPreview)
+        }
+    }
+    var tabColorHighlight: Bool = true {
+        didSet {
+            UserDefaults.standard.set(tabColorHighlight, forKey: Self.tabColorKey)
+        }
+    }
+    var tabShowDegrees: Bool = false {
+        didSet {
+            UserDefaults.standard.set(tabShowDegrees, forKey: Self.tabDegreeKey)
         }
     }
     var currentBarIndex: Int = 0
@@ -96,6 +108,12 @@ final class AppState {
             self.settings = decoded
         } else {
             self.settings = PersistedSettings()
+        }
+        if let savedColor = UserDefaults.standard.object(forKey: Self.tabColorKey) as? Bool {
+            self.tabColorHighlight = savedColor
+        }
+        if let savedDeg = UserDefaults.standard.object(forKey: Self.tabDegreeKey) as? Bool {
+            self.tabShowDegrees = savedDeg
         }
 
         audioEngine.setOnBeat { [weak self] barIndex, beatIndex in

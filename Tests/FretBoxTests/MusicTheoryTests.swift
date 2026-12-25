@@ -296,8 +296,8 @@ struct MusicTheoryTests {
             }
         }
 
-        #expect(curatedPackCount == 100)
-        #expect(proCount >= 470)
+        #expect(curatedPackCount >= 149)
+        #expect(proCount >= 520)
         #expect(Double(proExpressiveCount) / Double(max(1, proCount)) >= 0.80)
     }
 
