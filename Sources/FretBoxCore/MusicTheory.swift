@@ -346,17 +346,17 @@ public enum ChordQuality: String, CaseIterable, Codable, Sendable, Identifiable 
         }
     }
 
-    /// MIDI notes for organ comping around C4 (MIDI 60).
+    /// MIDI notes for organ comping in the clear midrange (G3–G4 root).
     public func organMidiNotes(root: PitchClass) -> [Int] {
-        let base = 48 + root.rawValue
-        let adjustedBase = base > 55 ? base - 12 : base
+        let base = 60 + root.rawValue
+        let adjustedBase = base > 67 ? base - 12 : base
         return seventhIntervals.map { adjustedBase + $0 }
     }
 
-    /// MIDI note for bass root around E1–D#2 (MIDI 28–39).
+    /// MIDI note for bass root (E2–D#3 range for clear audibility on laptop speakers & headphones).
     public func bassRootMidi(root: PitchClass) -> Int {
-        let raw = 36 + root.rawValue
-        return raw >= 43 ? raw - 12 : raw
+        let raw = 40 + ((root.rawValue - 4 + 12) % 12)
+        return raw
     }
 }
 

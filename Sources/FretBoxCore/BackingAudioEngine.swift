@@ -191,15 +191,15 @@ private final class SynthRenderState: @unchecked Sendable {
             switch config.organStyle {
             case .staccato:
                 if isQuarterBeat {
-                    organEnv = (beatIndex == 0) ? 0.95 : 0.72
-                    let decaySeconds = min(0.28, (60.0 / config.bpm) * 0.55)
-                    organDecayPerSample = exp(-3.5 / max(decaySeconds * sampleRate, 1.0))
+                    organEnv = (beatIndex == 0) ? 1.0 : 0.80
+                    let decaySeconds = min(0.38, (60.0 / config.bpm) * 0.68)
+                    organDecayPerSample = exp(-2.8 / max(decaySeconds * sampleRate, 1.0))
                 }
             case .sustain:
-                if isBarStart {
-                    organEnv = 0.85
+                if isBarStart || organEnv < 0.05 {
+                    organEnv = 0.92
                     let barSeconds = (240.0 / config.bpm)
-                    organDecayPerSample = exp(-1.2 / max(barSeconds * sampleRate, 1.0))
+                    organDecayPerSample = exp(-0.8 / max(barSeconds * sampleRate, 1.0))
                 }
             }
         } else {
@@ -220,16 +220,16 @@ private final class SynthRenderState: @unchecked Sendable {
                     default: offset = 0
                     }
                     bassFreq = BackingAudioConfig.midiToFrequency(rootMidi + offset)
-                    bassEnv = (beatIndex == 0) ? 1.0 : 0.82
-                    let decaySeconds = min(0.35, (60.0 / config.bpm) * 0.75)
-                    bassDecayPerSample = exp(-3.2 / max(decaySeconds * sampleRate, 1.0))
+                    bassEnv = (beatIndex == 0) ? 1.0 : 0.85
+                    let decaySeconds = min(0.42, (60.0 / config.bpm) * 0.80)
+                    bassDecayPerSample = exp(-2.6 / max(decaySeconds * sampleRate, 1.0))
                 }
             case .sustain:
-                if isBarStart {
+                if isBarStart || bassEnv < 0.05 {
                     bassFreq = BackingAudioConfig.midiToFrequency(rootMidi)
                     bassEnv = 0.95
                     let barSeconds = (240.0 / config.bpm)
-                    bassDecayPerSample = exp(-1.0 / max(barSeconds * sampleRate, 1.0))
+                    bassDecayPerSample = exp(-0.8 / max(barSeconds * sampleRate, 1.0))
                 }
             }
         } else {
@@ -301,7 +301,7 @@ private final class SynthRenderState: @unchecked Sendable {
         let twoPi = Double.pi * 2.0
         var mix: Double = 0
 
-        // Organ synthesis
+        // Organ synthesis (warm tonewheel drawbar harmonics)
         if config.organEnabled && organEnv > 0.0005 && organVoiceCount > 0 {
             var organSum: Double = 0
             for idx in 0..<organVoiceCount {
@@ -309,19 +309,19 @@ private final class SynthRenderState: @unchecked Sendable {
                 var p = organPhases[idx] + inc
                 if p > twoPi { p -= twoPi }
                 organPhases[idx] = p
-                organSum += sin(p) * 0.65 + sin(p * 2.0) * 0.25 + sin(p * 3.0) * 0.10
+                organSum += sin(p) * 0.48 + sin(p * 2.0) * 0.28 + sin(p * 3.0) * 0.14 + sin(p * 4.0) * 0.10
             }
-            mix += (organSum / Double(organVoiceCount)) * organEnv * Double(config.organVolume) * 0.38
+            mix += (organSum / Double(organVoiceCount)) * organEnv * Double(config.organVolume) * 0.72
             organEnv *= organDecayPerSample
         }
 
-        // Bass synthesis
+        // Bass synthesis (punchy electric bass harmonics audible on all speakers)
         if config.bassEnabled && bassEnv > 0.0005 {
             let inc = twoPi * bassFreq / sampleRate
             bassPhase += inc
             if bassPhase > twoPi { bassPhase -= twoPi }
-            let bassWave = sin(bassPhase) * 0.72 + sin(bassPhase * 2.0) * 0.22 + sin(bassPhase * 3.0) * 0.06
-            mix += bassWave * bassEnv * Double(config.bassVolume) * 0.52
+            let bassWave = sin(bassPhase) * 0.52 + sin(bassPhase * 2.0) * 0.30 + sin(bassPhase * 3.0) * 0.12 + sin(bassPhase * 4.0) * 0.06
+            mix += bassWave * bassEnv * Double(config.bassVolume) * 0.68
             bassEnv *= bassDecayPerSample
         }
 
@@ -445,7 +445,8 @@ public final class BackingAudioEngine: @unchecked Sendable {
         isEngineConfigured = true
 
         let mainMixer = engine.mainMixerNode
-        let outputFormat = engine.outputNode.inputFormat(forBus: 0)
+        let outputNode = engine.outputNode
+        let outputFormat = outputNode.outputFormat(forBus: 0)
         let sampleRate = outputFormat.sampleRate > 0 ? outputFormat.sampleRate : 44100.0
         guard let renderFormat = AVAudioFormat(standardFormatWithSampleRate: sampleRate, channels: 2) else {
             return
@@ -473,5 +474,7 @@ public final class BackingAudioEngine: @unchecked Sendable {
         self.sourceNode = node
         engine.attach(node)
         engine.connect(node, to: mainMixer, format: renderFormat)
+        engine.connect(mainMixer, to: outputNode, format: nil)
+        engine.prepare()
     }
 }

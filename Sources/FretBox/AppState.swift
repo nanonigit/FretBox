@@ -23,9 +23,9 @@ struct PersistedSettings: Codable, Equatable {
         PositionBox(startFret: 5, endFret: 8),
         PositionBox(startFret: 12, endFret: 15)
     ]
-    var organEnabled: Bool = false
+    var organEnabled: Bool = true
     var organStyle: PlayStyle = .staccato
-    var organVolume: Double = 60
+    var organVolume: Double = 70
     var bassEnabled: Bool = true
     var bassStyle: PlayStyle = .staccato
     var bassVolume: Double = 80
@@ -40,7 +40,7 @@ struct PersistedSettings: Codable, Equatable {
 @MainActor
 @Observable
 final class AppState {
-    private static let storageKey = "com.nanonigit.FretBox.settings.v2"
+    private static let storageKey = "com.nanonigit.FretBox.settings.v3"
 
     private let audioEngine = BackingAudioEngine()
 

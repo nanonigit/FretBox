@@ -109,4 +109,14 @@ struct MusicTheoryTests {
         #expect(shiftedLeft.startFret == 0)
         #expect(shiftedLeft.endFret == 3)
     }
+
+    @Test("Organ and bass MIDI voicings sit in clearly audible frequency ranges")
+    func audibleAudioRegisters() {
+        let aOrganFreqs = ChordQuality.dom7.organMidiNotes(root: .a).map(BackingAudioConfig.midiToFrequency)
+        #expect(aOrganFreqs.count == 4)
+        #expect(aOrganFreqs.allSatisfy { $0 >= 190.0 && $0 <= 900.0 })
+
+        let aBassFreq = BackingAudioConfig.midiToFrequency(ChordQuality.dom7.bassRootMidi(root: .a))
+        #expect(aBassFreq >= 80.0 && aBassFreq <= 170.0)
+    }
 }
