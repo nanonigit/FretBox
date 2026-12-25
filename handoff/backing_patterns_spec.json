@@ -1,0 +1,289 @@
+{
+  "version": "1.0",
+  "sources": [
+    "ウォーキング・ベース超入門",
+    "R&Bベースの技法 16の主要アプローチ",
+    "図解 ブルース・ギターの常套句 新装版",
+    "ネオ・ソウル・ギター入門",
+    "リズム練習がたのしくなる方法と前ノリ、後ノリのコツ",
+    "最後まで読み通せるジャズ理論の本 改訂版"
+  ],
+  "newProgressions": [
+    {
+      "id": "iiVI_major",
+      "displayName": "II-V-I メジャー",
+      "bars": [
+        {
+          "semitoneOffset": 2,
+          "quality": "m7",
+          "isDominantV7": false
+        },
+        {
+          "semitoneOffset": 7,
+          "quality": "dom7",
+          "isDominantV7": true
+        },
+        {
+          "semitoneOffset": 0,
+          "quality": "maj7",
+          "isDominantV7": false
+        },
+        {
+          "semitoneOffset": 0,
+          "quality": "maj7",
+          "isDominantV7": false
+        }
+      ]
+    },
+    {
+      "id": "iiVI_minor",
+      "displayName": "II-V-I マイナー",
+      "bars": [
+        {
+          "semitoneOffset": 2,
+          "quality": "m7b5",
+          "isDominantV7": false
+        },
+        {
+          "semitoneOffset": 7,
+          "quality": "dom7",
+          "isDominantV7": true
+        },
+        {
+          "semitoneOffset": 0,
+          "quality": "m7",
+          "isDominantV7": false
+        },
+        {
+          "semitoneOffset": 0,
+          "quality": "m7",
+          "isDominantV7": false
+        }
+      ]
+    },
+    {
+      "id": "neoSoul_jttou",
+      "displayName": "ネオ・ソウル定番（IV-III7-VI-I）",
+      "bars": [
+        {
+          "semitoneOffset": 5,
+          "quality": "maj7",
+          "isDominantV7": false
+        },
+        {
+          "semitoneOffset": 4,
+          "quality": "dom7",
+          "isDominantV7": true
+        },
+        {
+          "semitoneOffset": 9,
+          "quality": "m7",
+          "isDominantV7": false
+        },
+        {
+          "semitoneOffset": 0,
+          "quality": "dom7",
+          "isDominantV7": true
+        }
+      ]
+    },
+    {
+      "id": "funk_twoChord",
+      "displayName": "ファンク2コード（Im7-IV7）",
+      "bars": [
+        {
+          "semitoneOffset": 0,
+          "quality": "m7",
+          "isDominantV7": false
+        },
+        {
+          "semitoneOffset": 0,
+          "quality": "m7",
+          "isDominantV7": false
+        },
+        {
+          "semitoneOffset": 5,
+          "quality": "dom7",
+          "isDominantV7": false
+        },
+        {
+          "semitoneOffset": 5,
+          "quality": "dom7",
+          "isDominantV7": false
+        }
+      ]
+    },
+    {
+      "id": "jazzBlues_major",
+      "displayName": "ジャズ・ブルース（II-V型）",
+      "bars": [
+        {
+          "semitoneOffset": 0,
+          "quality": "dom7",
+          "isDominantV7": false
+        },
+        {
+          "semitoneOffset": 5,
+          "quality": "dom7",
+          "isDominantV7": false
+        },
+        {
+          "semitoneOffset": 0,
+          "quality": "dom7",
+          "isDominantV7": false
+        },
+        {
+          "semitoneOffset": 0,
+          "quality": "dom7",
+          "isDominantV7": false
+        },
+        {
+          "semitoneOffset": 5,
+          "quality": "dom7",
+          "isDominantV7": false
+        },
+        {
+          "semitoneOffset": 6,
+          "quality": "dim7",
+          "isDominantV7": false
+        },
+        {
+          "semitoneOffset": 0,
+          "quality": "dom7",
+          "isDominantV7": false
+        },
+        {
+          "semitoneOffset": 9,
+          "quality": "dom7",
+          "isDominantV7": true
+        },
+        {
+          "semitoneOffset": 2,
+          "quality": "m7",
+          "isDominantV7": false
+        },
+        {
+          "semitoneOffset": 7,
+          "quality": "dom7",
+          "isDominantV7": true
+        },
+        {
+          "semitoneOffset": 0,
+          "quality": "dom7",
+          "isDominantV7": false
+        },
+        {
+          "semitoneOffset": 7,
+          "quality": "dom7",
+          "isDominantV7": true
+        }
+      ]
+    }
+  ],
+  "bassWalkingRulesByQuality": {
+    "maj7": {
+      "beat1": 0,
+      "beat2": 4,
+      "beat3": 7,
+      "beat4": "chromaticToNextRoot"
+    },
+    "dom7": {
+      "beat1": 0,
+      "beat2": 4,
+      "beat3": 7,
+      "beat4": "chromaticToNextRoot",
+      "shuffleAlt": [
+        0,
+        4,
+        7,
+        9
+      ]
+    },
+    "m7": {
+      "beat1": 0,
+      "beat2": 3,
+      "beat3": 7,
+      "beat4": "chromaticToNextRoot"
+    },
+    "m7b5": {
+      "beat1": 0,
+      "beat2": 3,
+      "beat3": 6,
+      "beat4": "chromaticToNextRoot"
+    },
+    "dim7": {
+      "beat1": 0,
+      "beat2": 3,
+      "beat3": 6,
+      "beat4": "chromaticToNextRoot"
+    },
+    "mMaj7": {
+      "beat1": 0,
+      "beat2": 3,
+      "beat3": 7,
+      "beat4": "chromaticToNextRoot"
+    },
+    "sixth": {
+      "beat1": 0,
+      "beat2": 4,
+      "beat3": 7,
+      "beat4": "chromaticToNextRoot"
+    }
+  },
+  "theoryFixes": {
+    "upperStructureTriadsAlways3Notes": [
+      {
+        "option": "domSecond",
+        "rootOffset": 2,
+        "intervals": [
+          0,
+          4,
+          7
+        ],
+        "degreesSummary": "9・♯11・13"
+      },
+      {
+        "option": "domFlatThird",
+        "rootOffset": 3,
+        "intervals": [
+          0,
+          4,
+          7
+        ],
+        "degreesSummary": "♯9・5・♭7"
+      },
+      {
+        "option": "domFlatFifth",
+        "rootOffset": 6,
+        "intervals": [
+          0,
+          4,
+          7
+        ],
+        "degreesSummary": "♭5・♭7・♭9"
+      },
+      {
+        "option": "domFlatSixth",
+        "rootOffset": 8,
+        "intervals": [
+          0,
+          4,
+          7
+        ],
+        "degreesSummary": "♭13・R・♯9"
+      }
+    ],
+    "degreeLabelFixes": {
+      "combDim": {
+        "1": "♭9",
+        "3": "♯9",
+        "6": "♯11",
+        "9": "13"
+      },
+      "hmp5Below": {
+        "1": "♭9",
+        "8": "♭13"
+      }
+    }
+  }
+}

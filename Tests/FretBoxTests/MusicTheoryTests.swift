@@ -229,17 +229,22 @@ struct MusicTheoryTests {
         }
     }
 
-    @Test("PhraseDatabase loads 100+ single and 100+ overlay phrases with valid TABs across keys")
+    @Test("PhraseDatabase loads 1000+ phrases with zero duplicates and valid 0..22 TABs across all 12 keys")
     func phraseDatabaseIntegrity() {
         let db = PhraseDatabase.shared
-        #expect(db.singlePhrases.count >= 100)
-        #expect(db.overlayPhrases.count >= 100)
+        #expect(db.singlePhrases.count >= 800)
+        #expect(db.overlayPhrases.count >= 170)
 
         let all = db.allPhrases
         let ids = Set(all.map(\.id))
         #expect(ids.count == all.count)
 
-        let testKeys: [PitchClass] = [.c, .e, .g, .a]
+        var seenSignatures = Set<String>()
+        var proCount = 0
+        var proExpressiveCount = 0
+        var bookCount = 0
+        let expressiveSuffixes: Set<String> = ["b", "½b", "¼", "h", "p", "/", "\\", "~", "x", "T", "P", "xT", "xP"]
+
         for record in all {
             #expect(!record.steps.isEmpty)
             #expect(!record.artistStyle.contains("Jaco / Pino"))
@@ -247,7 +252,33 @@ struct MusicTheoryTests {
                 #expect(!record.artistStyle.contains("Stevie Ray Vaughan"))
             }
 
-            for key in testKeys {
+            let sigParts = record.steps.map { step in
+                let notesSig = step.n.map { "\($0.s):\($0.o):\($0.t ?? "")" }.joined(separator: ",")
+                return "\(notesSig)@\(step.r ?? "")"
+            }.joined(separator: "|")
+            let fullSig = "\(record.instrument.rawValue)|\(record.primaryScale.rawValue)|\(record.overlayScale?.rawValue ?? "")|\(sigParts)"
+            #expect(!seenSignatures.contains(fullSig), "Duplicate note sequence detected for \(record.id)")
+            seenSignatures.insert(fullSig)
+
+            if record.id.hasPrefix("book-") {
+                bookCount += 1
+            }
+
+            if record.id.hasPrefix("pro-") || record.id.hasPrefix("book-") {
+                proCount += 1
+                let hasRest = record.steps.contains(where: { $0.n.isEmpty })
+                let hasArticulation = record.steps.contains { step in
+                    step.n.contains { note in
+                        guard let t = note.t else { return false }
+                        return expressiveSuffixes.contains(t)
+                    }
+                }
+                if hasRest || hasArticulation {
+                    proExpressiveCount += 1
+                }
+            }
+
+            for key in PitchClass.allCases {
                 let degItem = record.toScaleTipItem(root: key, preferFlat: key.prefersFlats, labelMode: .degree)
                 let noteItem = record.toScaleTipItem(root: key, preferFlat: key.prefersFlats, labelMode: .noteName)
                 #expect(!degItem.text.contains("{d:"))
@@ -259,11 +290,143 @@ struct MusicTheoryTests {
                 for step in resolved {
                     for note in step.notes {
                         #expect(note.stringIndex >= 0 && note.stringIndex < maxString)
-                        #expect(note.fret >= 0 && note.fret <= 24)
+                        #expect(note.fret >= 0 && note.fret <= 22, "Fret \(note.fret) out of 0...22 for \(record.id) in key \(key)")
                     }
                 }
             }
         }
+
+        #expect(bookCount == 42)
+        #expect(proCount >= 400)
+        #expect(Double(proExpressiveCount) / Double(max(1, proCount)) >= 0.80)
+    }
+
+    @Test("Upper-structure triads stay 3-note triads even in tetrad mode and fifthUp over maj7 avoids 4th")
+    func upperStructureAndFifthUpAccuracy() {
+        let g7 = ChordBar(id: 0, root: .g, quality: .dom7)
+        let ustOptions: [SuperimpositionOption] = [.domSecond, .domFlatThird, .domFlatFifth, .domFlatSixth]
+        for option in ustOptions {
+            #expect(option.isUpperStructureTriad)
+            let tonesTetrad = option.pitchClasses(over: g7, voicing: .tetrad)
+            let tonesTriad = option.pitchClasses(over: g7, voicing: .triad)
+            #expect(tonesTetrad.count == 3)
+            #expect(tonesTetrad == tonesTriad)
+        }
+        // A major triad over G7 = A(9), C#(#11), E(13)
+        #expect(SuperimpositionOption.domSecond.pitchClasses(over: g7, voicing: .tetrad) == Set([.a, .cSharp, .e]))
+        // Bb major triad over G7 = Bb(#9), D(5), F(b7)
+        #expect(SuperimpositionOption.domFlatThird.pitchClasses(over: g7, voicing: .tetrad) == Set([.bFlat, .d, .f]))
+        // Db major triad over G7 = Db(#11), F(b7), Ab(b9)
+        #expect(SuperimpositionOption.domFlatFifth.pitchClasses(over: g7, voicing: .tetrad) == Set([.cSharp, .f, .aFlat]))
+        // Eb major triad over G7 = Eb(b13), G(R), Bb(#9)
+        #expect(SuperimpositionOption.domFlatSixth.pitchClasses(over: g7, voicing: .tetrad) == Set([.eFlat, .g, .bFlat]))
+
+        // Fifth-up over Cmaj7 must be Gmaj7 (G, B, D, F# = 5, 7, 9, #11), NOT G7 (which contains avoid F)
+        let cmaj7 = ChordBar(id: 0, root: .c, quality: .maj7)
+        let fifthUpTones = SuperimpositionOption.fifthUp.pitchClasses(over: cmaj7, voicing: .tetrad)
+        #expect(fifthUpTones == Set([.g, .b, .d, .fSharp]))
+        #expect(!fifthUpTones.contains(.f))
+    }
+
+    @Test("Dominant scale degree labels follow standard jazz notation")
+    func dominantDegreeLabels() {
+        #expect(ScaleType.combDim.degreeLabel(forInterval: 1) == "♭9")
+        #expect(ScaleType.combDim.degreeLabel(forInterval: 3) == "♯9")
+        #expect(ScaleType.combDim.degreeLabel(forInterval: 6) == "♯11")
+        #expect(ScaleType.combDim.degreeLabel(forInterval: 9) == "13")
+
+        #expect(ScaleType.hmp5Below.degreeLabel(forInterval: 1) == "♭9")
+        #expect(ScaleType.hmp5Below.degreeLabel(forInterval: 8) == "♭13")
+    }
+
+    @Test("New pro chord progressions generate expected harmonic bars")
+    func newProProgressions() {
+        let iiVIMaj = ProgressionType.iiVIMajor.bars(key: .c, oneChordQuality: .maj7)
+        #expect(iiVIMaj.count == 4)
+        #expect(iiVIMaj[0].root == .d && iiVIMaj[0].quality == .m7)
+        #expect(iiVIMaj[1].root == .g && iiVIMaj[1].quality == .dom7 && iiVIMaj[1].isDominantV7)
+        #expect(iiVIMaj[2].root == .c && iiVIMaj[2].quality == .maj7)
+
+        let iiVIMin = ProgressionType.iiVIMinor.bars(key: .a, oneChordQuality: .m7)
+        #expect(iiVIMin.count == 4)
+        #expect(iiVIMin[0].root == .b && iiVIMin[0].quality == .m7b5)
+        #expect(iiVIMin[1].root == .e && iiVIMin[1].quality == .dom7 && iiVIMin[1].isDominantV7)
+        #expect(iiVIMin[2].root == .a && iiVIMin[2].quality == .m7)
+
+        let neoSoul = ProgressionType.neoSoulRnB.bars(key: .c, oneChordQuality: .maj7)
+        #expect(neoSoul.count == 4)
+        #expect(neoSoul[0].root == .f && neoSoul[0].quality == .maj7)
+        #expect(neoSoul[1].root == .e && neoSoul[1].quality == .dom7 && neoSoul[1].isDominantV7)
+        #expect(neoSoul[2].root == .a && neoSoul[2].quality == .m7)
+        #expect(neoSoul[3].root == .c && neoSoul[3].quality == .dom7 && neoSoul[3].isDominantV7)
+
+        let funk = ProgressionType.funkTwoChord.bars(key: .e, oneChordQuality: .m7)
+        #expect(funk.count == 4)
+        #expect(funk[0].root == .e && funk[0].quality == .m7)
+        #expect(funk[2].root == .a && funk[2].quality == .dom7)
+
+        let jazzBlues = ProgressionType.jazzBluesMajor.bars(key: .c, oneChordQuality: .dom7)
+        #expect(jazzBlues.count == 12)
+        #expect(jazzBlues[5].root == .fSharp && jazzBlues[5].quality == .dim7)
+        #expect(jazzBlues[8].root == .d && jazzBlues[8].quality == .m7)
+        #expect(jazzBlues[9].root == .g && jazzBlues[9].quality == .dom7 && jazzBlues[9].isDominantV7)
+    }
+
+    @Test("Bass walking respects m7b5/dim7 flat-5 and approaches next bar chromatically on beat 4")
+    func bassWalkingChordQualityAndApproach() {
+        let bm7b5 = ChordBar(id: 0, root: .b, quality: .m7b5)
+        let e7 = ChordBar(id: 1, root: .e, quality: .dom7, isDominantV7: true)
+        let rootMidi = bm7b5.quality.bassRootMidi(root: bm7b5.root)
+
+        let beat1 = BackingAudioConfig.bassWalkingMidi(for: bm7b5, nextBar: e7, beatIndex: 0)
+        let beat2 = BackingAudioConfig.bassWalkingMidi(for: bm7b5, nextBar: e7, beatIndex: 1)
+        let beat3 = BackingAudioConfig.bassWalkingMidi(for: bm7b5, nextBar: e7, beatIndex: 2)
+        let beat4 = BackingAudioConfig.bassWalkingMidi(for: bm7b5, nextBar: e7, beatIndex: 3)
+
+        #expect(beat1 == rootMidi)
+        #expect(beat2 == rootMidi + 3) // minor 3rd
+        #expect(beat3 == rootMidi + 6) // flat-5 (NOT +7!)
+        let nextRootMidi = e7.quality.bassRootMidi(root: e7.root)
+        #expect(abs(beat4 - nextRootMidi) == 1) // chromatic 1-semitone approach
+    }
+
+    @Test("Organ close-voicing voice leading stays in midrange and moves smoothly across II-V-I")
+    func organCloseVoicingVoiceLeading() {
+        let bars = ProgressionType.iiVIMajor.bars(key: .c, oneChordQuality: .maj7)
+        var centroid = 64.0
+        for bar in bars {
+            let notes = bar.quality.closeVoicingOrganMidiNotes(root: bar.root, targetCentroid: centroid)
+            #expect(notes.count == 4)
+            #expect(notes.allSatisfy { $0 >= 52 && $0 <= 79 })
+            let newCentroid = Double(notes.reduce(0, +)) / Double(notes.count)
+            #expect(abs(newCentroid - centroid) <= 6.0)
+            centroid = newCentroid
+        }
+    }
+
+    @Test("LickLibrary resolves rests, ghost notes, half-step bends, and bass slap tokens")
+    func lickArticulationsAndRests() {
+        let tip = ScaleTipItem(
+            id: "test-articulations",
+            styleName: "Test",
+            text: "Test",
+            lickTitle: "Articulation Test",
+            steps: [
+                LickStep(notes: [LickNote(6, 0, "T")], rhythm: .eighth),
+                LickStep(notes: [], rhythm: .eighth), // rest
+                LickStep(notes: [LickNote(5, 2, "x")], rhythm: .eighth),
+                LickStep(notes: [LickNote(4, 2, "P")], rhythm: .eighth),
+                LickStep(notes: [LickNote(3, 2, "½b")], rhythm: .quarter),
+            ]
+        )
+        let resolved = tip.resolvedSteps(root: .a, instrument: .bass)
+        #expect(resolved.count == 5)
+        #expect(resolved[0].notes.first?.displayToken.hasSuffix("T") == true)
+        #expect(resolved[1].isRest == true)
+        #expect(resolved[2].notes.first?.isGhost == true)
+        #expect(resolved[2].notes.first?.displayToken == "x")
+        #expect(resolved[3].notes.first?.displayToken.hasSuffix("P") == true)
+        #expect(resolved[4].notes.first?.suffix == "½b")
     }
 
     @Test("GrooveFeel shuffle ratios sum to 1 beat and scales map to compatible chords")

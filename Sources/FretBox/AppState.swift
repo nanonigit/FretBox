@@ -182,7 +182,8 @@ final class AppState {
             try lickPreviewPlayer.play(
                 steps: resolved,
                 bpm: Double(settings.bpm),
-                grooveFeel: settings.grooveFeel
+                grooveFeel: settings.grooveFeel,
+                instrument: settings.instrument
             ) { [weak self] in
                 Task { @MainActor [weak self] in
                     self?.isPreviewingLick = false

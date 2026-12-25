@@ -74,8 +74,8 @@ struct LickTabView: View {
                 }
 
                 Text(state.settings.instrument == .guitar
-                     ? "b:チョーキング  ¼:クォーター  h/p:ハンマリング/プリング  /:スライド  ~:ビブラート"
-                     : "h/p:ハンマリング/プリング  /:スライド  ~:ビブラート")
+                     ? "b/½b/¼:ベンド  h/p:レガート  /:スライド  x:ゴースト  ~:ビブラート"
+                     : "T/P:スラップ(親指/プル)  x:ゴースト  h/p:レガート  /:スライド  ~:ビブラート")
                     .font(.system(size: 10 * min(textScale, 1.15)))
                     .foregroundStyle(theme.secondaryText.opacity(0.82))
                     .lineLimit(1)
@@ -208,12 +208,12 @@ struct LickTabView: View {
                         ctx.stroke(barPath, with: .color(theme.primaryText.opacity(opacity)), lineWidth: width)
                     }
 
-                    // 3. Stems & rhythm beams below staff
+                    // 3. Stems & rhythm beams below staff (skip rests)
                     let stemTopY = topPad + staffHeight + 7.0
                     let stemBottomY = stemTopY + 19.0
                     let stemColor = theme.primaryText.opacity(0.85)
 
-                    for step in rowSteps {
+                    for step in rowSteps where !step.isRest {
                         let x = stepX(step)
                         var stem = Path()
                         if step.rhythm == .half {
@@ -232,7 +232,7 @@ struct LickTabView: View {
                     var i = 0
                     while i < rowSteps.count {
                         let r = rowSteps[i].rhythm
-                        if r.beamCount == 0 {
+                        if rowSteps[i].isRest || r.beamCount == 0 {
                             i += 1
                             continue
                         }
@@ -249,6 +249,7 @@ struct LickTabView: View {
                         let beatOfI = Int(floor(rowSteps[i].beatPosition + 0.001))
                         var j = i + 1
                         while j < rowSteps.count
+                                && !rowSteps[j].isRest
                                 && (j - i) < groupMaxSize
                                 && rowSteps[j].rhythm == r
                                 && Int(floor((rowSteps[j].beatPosition + 0.001) / 4.0)) == barOfI
@@ -303,14 +304,24 @@ struct LickTabView: View {
                             .position(x: x, y: 7)
                     }
 
-                    ForEach(Array(step.notes.enumerated()), id: \.offset) { _, note in
-                        let y = topPad + CGFloat(note.stringIndex) * stringSpacing
-                        Text("\(note.fret)\(note.suffix)")
-                            .font(.system(size: 12 * min(textScale, 1.25), weight: .bold, design: .monospaced))
-                            .foregroundStyle(theme.primaryText)
-                            .padding(.horizontal, 2.5)
+                    if step.isRest {
+                        // Crisp rest symbol centered on staff
+                        Text(restSymbol(for: step.rhythm))
+                            .font(.system(size: 14 * min(textScale, 1.2), weight: .bold))
+                            .foregroundStyle(theme.secondaryText)
+                            .padding(.horizontal, 3)
                             .background(theme.cardBackground)
-                            .position(x: x, y: y)
+                            .position(x: x, y: topPad + staffHeight * 0.5)
+                    } else {
+                        ForEach(Array(step.notes.enumerated()), id: \.offset) { _, note in
+                            let y = topPad + CGFloat(note.stringIndex) * stringSpacing
+                            Text(note.displayToken)
+                                .font(.system(size: 12 * min(textScale, 1.25), weight: note.isGhost ? .semibold : .bold, design: .monospaced))
+                                .foregroundStyle(note.isGhost ? theme.secondaryText : theme.primaryText)
+                                .padding(.horizontal, 2.5)
+                                .background(theme.cardBackground)
+                                .position(x: x, y: y)
+                        }
                     }
                 }
 
@@ -323,6 +334,15 @@ struct LickTabView: View {
                 }
             }
             .frame(width: leftLabelWidth + staffWidth + 6, height: totalCanvasHeight)
+        }
+    }
+
+    private func restSymbol(for rhythm: LickRhythm) -> String {
+        switch rhythm {
+        case .half: return "𝄼"
+        case .quarter: return "𝄽"
+        case .eighth, .triplet: return "𝄾"
+        case .sixteenth: return "𝄿"
         }
     }
 

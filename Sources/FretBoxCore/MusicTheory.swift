@@ -272,6 +272,22 @@ public enum ScaleType: String, CaseIterable, Codable, Sendable, Identifiable {
             default: break
             }
         }
+        if self == .combDim {
+            switch normalized {
+            case 1: return "♭9"
+            case 3: return "♯9"
+            case 6: return "♯11"
+            case 9: return "13"
+            default: break
+            }
+        }
+        if self == .hmp5Below {
+            switch normalized {
+            case 1: return "♭9"
+            case 8: return "♭13"
+            default: break
+            }
+        }
         return PitchClass.degreeLabel(forSemitones: normalized)
     }
 
@@ -368,6 +384,36 @@ public enum ChordQuality: String, CaseIterable, Codable, Sendable, Identifiable 
         return seventhIntervals.map { adjustedBase + $0 }
     }
 
+    /// Computes a close-voicing inversion whose centroid is closest to `targetCentroid` (MIDI 60–72 midrange).
+    public func closeVoicingOrganMidiNotes(root: PitchClass, targetCentroid: Double = 65.0) -> [Int] {
+        let baseNotes = seventhIntervals.map { 48 + root.rawValue + $0 }
+        var bestNotes = organMidiNotes(root: root)
+        var bestDistance = Double.greatestFiniteMagnitude
+
+        // Evaluate all 4 inversions across nearby octaves
+        for octaveShift in [-12, 0, 12] {
+            for inv in 0..<baseNotes.count {
+                var voiced: [Int] = []
+                for i in 0..<baseNotes.count {
+                    var note = baseNotes[(inv + i) % baseNotes.count] + octaveShift
+                    if i > 0, let prev = voiced.last {
+                        while note <= prev { note += 12 }
+                    }
+                    voiced.append(note)
+                }
+                guard let lowest = voiced.first, let highest = voiced.last,
+                      lowest >= 52 && highest <= 79 else { continue }
+                let centroid = Double(voiced.reduce(0, +)) / Double(voiced.count)
+                let dist = abs(centroid - targetCentroid)
+                if dist < bestDistance {
+                    bestDistance = dist
+                    bestNotes = voiced
+                }
+            }
+        }
+        return bestNotes
+    }
+
     /// MIDI note for bass root (E2–D#3 range for clear audibility on laptop speakers & headphones).
     public func bassRootMidi(root: PitchClass) -> Int {
         let raw = 40 + ((root.rawValue - 4 + 12) % 12)
@@ -454,6 +500,11 @@ public enum ProgressionType: String, CaseIterable, Codable, Sendable, Identifiab
     case bluesMinor
     case turnaround1625Major
     case turnaround1625Minor
+    case iiVIMajor
+    case iiVIMinor
+    case neoSoulRnB
+    case funkTwoChord
+    case jazzBluesMajor
 
     public var id: String { rawValue }
 
@@ -464,6 +515,11 @@ public enum ProgressionType: String, CaseIterable, Codable, Sendable, Identifiab
         case .bluesMinor: return "ブルース マイナー"
         case .turnaround1625Major: return "1625 メジャー"
         case .turnaround1625Minor: return "1625 マイナー"
+        case .iiVIMajor: return "II-V-I メジャー"
+        case .iiVIMinor: return "II-V-I マイナー"
+        case .neoSoulRnB: return "ネオ・ソウル / R&B"
+        case .funkTwoChord: return "ファンク2コード"
+        case .jazzBluesMajor: return "ジャズ・ブルース"
         }
     }
 
@@ -513,6 +569,63 @@ public enum ProgressionType: String, CaseIterable, Codable, Sendable, Identifiab
                 (8, .maj7, false),
                 (2, .m7b5, false),
                 (7, .dom7, true)
+            ]
+            return spec.enumerated().map { idx, item in
+                ChordBar(id: idx, root: key.transposed(by: item.0), quality: item.1, isDominantV7: item.2)
+            }
+
+        case .iiVIMajor:
+            let spec: [(Int, ChordQuality, Bool)] = [
+                (2, .m7, false),
+                (7, .dom7, true),
+                (0, .maj7, false),
+                (0, .maj7, false)
+            ]
+            return spec.enumerated().map { idx, item in
+                ChordBar(id: idx, root: key.transposed(by: item.0), quality: item.1, isDominantV7: item.2)
+            }
+
+        case .iiVIMinor:
+            let spec: [(Int, ChordQuality, Bool)] = [
+                (2, .m7b5, false),
+                (7, .dom7, true),
+                (0, .m7, false),
+                (0, .m7, false)
+            ]
+            return spec.enumerated().map { idx, item in
+                ChordBar(id: idx, root: key.transposed(by: item.0), quality: item.1, isDominantV7: item.2)
+            }
+
+        case .neoSoulRnB:
+            // Classic Just The Two Of Us / Neo-Soul cadence: IVmaj7 - III7 - VIm7 - I7
+            let spec: [(Int, ChordQuality, Bool)] = [
+                (5, .maj7, false),
+                (4, .dom7, true),
+                (9, .m7, false),
+                (0, .dom7, true)
+            ]
+            return spec.enumerated().map { idx, item in
+                ChordBar(id: idx, root: key.transposed(by: item.0), quality: item.1, isDominantV7: item.2)
+            }
+
+        case .funkTwoChord:
+            // Classic Dorian / Funk 2-chord vamp: Im7 - Im7 - IV7 - IV7
+            let spec: [(Int, ChordQuality, Bool)] = [
+                (0, .m7, false),
+                (0, .m7, false),
+                (5, .dom7, false),
+                (5, .dom7, false)
+            ]
+            return spec.enumerated().map { idx, item in
+                ChordBar(id: idx, root: key.transposed(by: item.0), quality: item.1, isDominantV7: item.2)
+            }
+
+        case .jazzBluesMajor:
+            // 12-bar Jazz Blues with #IVdim7 passing chord and II-V turnaround
+            let spec: [(Int, ChordQuality, Bool)] = [
+                (0, .dom7, false), (5, .dom7, false), (0, .dom7, false), (0, .dom7, false),
+                (5, .dom7, false), (6, .dim7, false), (0, .dom7, false), (9, .dom7, true),
+                (2, .m7, false),   (7, .dom7, true),  (0, .dom7, false), (7, .dom7, true)
             ]
             return spec.enumerated().map { idx, item in
                 ChordBar(id: idx, root: key.transposed(by: item.0), quality: item.1, isDominantV7: item.2)
@@ -600,7 +713,8 @@ public enum SuperimpositionOption: String, CaseIterable, Codable, Sendable, Iden
         case .fifthUp:
             switch bar.quality {
             case .maj7, .sixth:
-                return (bar.root.transposed(by: 7), .dom7, "5・7・9・11")
+                // Use Lydian-compatible maj7 (5, 7, 9, #11) to avoid the avoid 4th
+                return (bar.root.transposed(by: 7), .maj7, "5・7・9・♯11")
             case .dom7:
                 return (bar.root.transposed(by: 7), .m7, "5・♭7・9・11")
             case .m7:
@@ -610,7 +724,7 @@ public enum SuperimpositionOption: String, CaseIterable, Codable, Sendable, Iden
             case .dim7:
                 return (bar.root.transposed(by: 6), .dim7, "♭5・6・R・♭3")
             case .mMaj7:
-                return (bar.root.transposed(by: 7), .dom7, "5・7・9・11")
+                return (bar.root.transposed(by: 7), .maj7, "5・7・9・♯11")
             }
 
         case .seventhUp:
@@ -656,12 +770,22 @@ public enum SuperimpositionOption: String, CaseIterable, Codable, Sendable, Iden
         }
     }
 
+    public var isUpperStructureTriad: Bool {
+        switch self {
+        case .domSecond, .domFlatThird, .domFlatFifth, .domFlatSixth:
+            return true
+        default:
+            return false
+        }
+    }
+
     public func label(over bar: ChordBar, preferFlat: Bool) -> String {
         if self == .currentChord {
             return "鳴っているコード"
         }
         let resolved = resolvedChord(over: bar)
-        let chordText = "\(resolved.root.displayName(preferFlat: preferFlat))\(resolved.quality.symbol)"
+        let rootName = resolved.root.displayName(preferFlat: preferFlat)
+        let chordText = isUpperStructureTriad ? "\(rootName) トライアド" : "\(rootName)\(resolved.quality.symbol)"
         let prefix: String
         switch self {
         case .currentChord: prefix = ""
@@ -679,7 +803,9 @@ public enum SuperimpositionOption: String, CaseIterable, Codable, Sendable, Iden
 
     public func pitchClasses(over bar: ChordBar, voicing: VoicingSize) -> Set<PitchClass> {
         let resolved = resolvedChord(over: bar)
-        return Set(resolved.quality.intervals(voicing: voicing).map { resolved.root.transposed(by: $0) })
+        // Upper-structure triads always use 3-note triad intervals to avoid dissonant 4th notes
+        let effectiveVoicing: VoicingSize = isUpperStructureTriad ? .triad : voicing
+        return Set(resolved.quality.intervals(voicing: effectiveVoicing).map { resolved.root.transposed(by: $0) })
     }
 }
 

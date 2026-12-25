@@ -180,14 +180,19 @@ struct SettingsPanelView: View {
 
     private var rightColumn: some View {
         VStack(alignment: .leading, spacing: 10) {
-            // Progression selector
-            HStack(spacing: 6) {
+            // Progression selector (2-row wrap so all 9 progressions fit cleanly)
+            HStack(alignment: .top, spacing: 6) {
                 Text("進行")
                     .font(.system(size: 11, weight: .medium))
                     .foregroundStyle(.secondary)
                     .frame(width: rightLabelWidth, alignment: .leading)
+                    .padding(.top, 4)
 
-                HStack(spacing: 4) {
+                LazyVGrid(
+                    columns: [GridItem(.adaptive(minimum: 102), spacing: 4)],
+                    alignment: .leading,
+                    spacing: 4
+                ) {
                     ForEach(ProgressionType.allCases) { prog in
                         pillButton(
                             title: prog.displayName,

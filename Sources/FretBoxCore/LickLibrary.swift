@@ -47,6 +47,17 @@ public struct ResolvedLickNote: Equatable, Sendable {
     public let suffix: String
     public let midiNote: Int
 
+    public var isGhost: Bool { suffix.contains("x") }
+
+    public var displayToken: String {
+        if isGhost {
+            if suffix.contains("T") { return "xT" }
+            if suffix.contains("P") { return "xP" }
+            return "x"
+        }
+        return "\(fret)\(suffix)"
+    }
+
     public init(stringIndex: Int, fret: Int, suffix: String, midiNote: Int) {
         self.stringIndex = stringIndex
         self.fret = fret
@@ -60,6 +71,8 @@ public struct ResolvedLickStep: Equatable, Sendable, Identifiable {
     public let notes: [ResolvedLickNote]
     public let rhythm: LickRhythm
     public let beatPosition: Double
+
+    public var isRest: Bool { notes.isEmpty }
 
     public init(id: Int, notes: [ResolvedLickNote], rhythm: LickRhythm, beatPosition: Double) {
         self.id = id
@@ -165,8 +178,13 @@ public struct ScaleTipItem: Equatable, Sendable, Identifiable {
     /// Resolves key-transposed notes with beat positions and rhythms for vector TAB rendering and audio preview.
     public func resolvedSteps(root: PitchClass, instrument: Instrument) -> [ResolvedLickStep] {
         let baseAnchor = (root.rawValue - 4 + 12) % 12
-        let minOffset = steps.flatMap(\.notes).map(\.offset).min() ?? 0
-        let anchor = (baseAnchor + minOffset < 0) ? (baseAnchor + 12) : baseAnchor
+        let allOffsets = steps.flatMap(\.notes).map(\.offset)
+        let minOffset = allOffsets.min() ?? 0
+        let maxOffset = allOffsets.max() ?? 0
+        var anchor = (baseAnchor + minOffset < 0) ? (baseAnchor + 12) : baseAnchor
+        if anchor + maxOffset > 22 && (anchor - 12 + minOffset) >= 0 {
+            anchor -= 12
+        }
         let groove = defaultGrooveRhythm
 
         var result: [ResolvedLickStep] = []
@@ -189,7 +207,7 @@ public struct ScaleTipItem: Equatable, Sendable, Identifiable {
 
             let resolvedNotes: [ResolvedLickNote] = step.notes.map { note in
                 let gString = max(0, min(note.string - 1, 5))
-                let gFret = max(0, anchor + note.offset)
+                let gFret = min(max(0, anchor + note.offset), 22)
                 let gMidi = Instrument.guitar.openStringMidiNotes[gString] + gFret
 
                 switch instrument {
@@ -198,11 +216,11 @@ public struct ScaleTipItem: Equatable, Sendable, Identifiable {
                 case .bass:
                     let targetMidi = gMidi - 12
                     var bestString = 0
-                    var bestFret = gFret
+                    var bestFret = min(gFret, 22)
                     var bestDist = Int.max
                     for (bIdx, openMidi) in Instrument.bass.openStringMidiNotes.enumerated() {
                         let f = targetMidi - openMidi
-                        if f >= 0 && f <= 20 {
+                        if f >= 0 && f <= 22 {
                             let dist = abs(f - anchor)
                             if dist < bestDist {
                                 bestDist = dist

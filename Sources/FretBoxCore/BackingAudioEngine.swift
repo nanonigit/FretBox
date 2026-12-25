@@ -121,6 +121,31 @@ public struct BackingAudioConfig: Equatable, Sendable {
     public static func midiToFrequency(_ midi: Int) -> Double {
         440.0 * pow(2.0, Double(midi - 69) / 12.0)
     }
+
+    /// Computes a chord-quality-safe bass walking MIDI note for beat 0...3 with a beat-4 chromatic approach.
+    public static func bassWalkingMidi(for bar: ChordBar, nextBar: ChordBar, beatIndex: Int) -> Int {
+        let rootMidi = bar.quality.bassRootMidi(root: bar.root)
+        let thirdInterval = bar.quality.triadIntervals.count > 1 ? bar.quality.triadIntervals[1] : 4
+        let fifthInterval = bar.quality.triadIntervals.count > 2 ? bar.quality.triadIntervals[2] : 7
+        let seventhInterval = bar.quality.seventhIntervals.count > 3 ? bar.quality.seventhIntervals[3] : 10
+
+        switch beatIndex {
+        case 0:
+            return rootMidi
+        case 1:
+            return rootMidi + thirdInterval
+        case 2:
+            return rootMidi + fifthInterval
+        default:
+            if nextBar.root != bar.root {
+                let nextRootMidi = nextBar.quality.bassRootMidi(root: nextBar.root)
+                let currentFifth = rootMidi + fifthInterval
+                return (nextRootMidi >= currentFifth) ? (nextRootMidi - 1) : (nextRootMidi + 1)
+            } else {
+                return rootMidi + seventhInterval
+            }
+        }
+    }
 }
 
 // MARK: - Real-time Audio Render State
@@ -135,12 +160,13 @@ private final class SynthRenderState: @unchecked Sendable {
     var currentBarIndex: Int = 0
     var currentSubdivision: Int = 0 // 0...7 (even = quarter-note beats 0..3)
 
-    // Organ 4-voice additive synth
+    // Organ 4-voice additive synth with smooth close-voicing voice leading
     var organPhases: [Double] = [0, 0, 0, 0]
     var organFreqs: [Double] = [0, 0, 0, 0]
     var organVoiceCount: Int = 0
     var organEnv: Double = 0
     var organDecayPerSample: Double = 0.9995
+    var organLastCentroid: Double = 65.0
 
     // Bass synth
     var bassPhase: Double = 0
@@ -208,12 +234,19 @@ private final class SynthRenderState: @unchecked Sendable {
 
         let samplesPerBeat = (60.0 / max(config.bpm, 40.0)) * sampleRate
 
-        // 1. Organ
+        // 1. Organ (close-voicing voice leading across chord changes)
         if config.organEnabled {
-            let notes = bar.quality.organMidiNotes(root: bar.root)
-            organVoiceCount = min(notes.count, 4)
-            for idx in 0..<organVoiceCount {
-                organFreqs[idx] = BackingAudioConfig.midiToFrequency(notes[idx])
+            if isBarStart || organVoiceCount == 0 {
+                let notes = bar.quality.closeVoicingOrganMidiNotes(root: bar.root, targetCentroid: organLastCentroid)
+                organVoiceCount = min(notes.count, 4)
+                if organVoiceCount > 0 {
+                    var sum = 0.0
+                    for idx in 0..<organVoiceCount {
+                        organFreqs[idx] = BackingAudioConfig.midiToFrequency(notes[idx])
+                        sum += Double(notes[idx])
+                    }
+                    organLastCentroid = sum / Double(organVoiceCount)
+                }
             }
             switch config.organStyle {
             case .staccato:
@@ -238,25 +271,20 @@ private final class SynthRenderState: @unchecked Sendable {
             organEnv = 0
         }
 
-        // 2. Bass
+        // 2. Bass (chord-quality-safe walking + beat-4 chromatic approach)
         if config.bassEnabled {
+            let nextBar = config.bars[(currentBarIndex + 1) % config.bars.count]
             let rootMidi = bar.quality.bassRootMidi(root: bar.root)
             switch config.bassStyle {
             case .staccato:
                 if isQuarterBeat {
-                    let offset: Int
-                    switch beatIndex {
-                    case 0: offset = 0
-                    case 1: offset = (config.grooveFeel == .shuffle) ? 7 : 0
-                    case 2: offset = 7 // 5th
-                    default: offset = (config.grooveFeel == .shuffle) ? 9 : 0
-                    }
-                    bassFreq = BackingAudioConfig.midiToFrequency(rootMidi + offset)
+                    let midiNote = BackingAudioConfig.bassWalkingMidi(for: bar, nextBar: nextBar, beatIndex: beatIndex)
+                    bassFreq = BackingAudioConfig.midiToFrequency(midiNote)
                     bassEnv = (beatIndex == 0) ? 1.0 : 0.85
                     let decaySeconds = min(0.42, (60.0 / config.bpm) * 0.80)
                     bassDecayPerSample = exp(-2.6 / max(decaySeconds * sampleRate, 1.0))
                 } else if config.grooveFeel == .shuffle && (currentSubdivision == 1 || currentSubdivision == 5) {
-                    // Classic blues/jazz shuffle bounce skip note
+                    // Classic blues/jazz shuffle bounce skip note on chord root
                     bassFreq = BackingAudioConfig.midiToFrequency(rootMidi)
                     bassEnv = 0.62
                     let decaySeconds = min(0.16, (60.0 / config.bpm) * 0.28)
@@ -524,32 +552,50 @@ private final class LickPreviewState: @unchecked Sendable {
     struct Voice {
         var freq: Double = 440
         var targetFreq: Double = 440
+        var glideRate: Double = 12.0
         var phase: Double = 0
         var env: Double = 0
+        var attackEnv: Double = 1.0
+        var attackStep: Double = 1.0
         var decay: Double = 0.9994
         var vibratoDepth: Double = 0
         var vibratoPhase: Double = 0
+        var isGhost: Bool = false
+        var isSlap: Bool = false
     }
 
     var sampleRate: Double = 44100.0
     var steps: [ResolvedLickStep] = []
     var bpm: Double = 108.0
     var grooveFeel: GrooveFeel = .straight
+    var instrument: Instrument = .guitar
     var currentStepIndex: Int = 0
     var samplesUntilNextStep: Double = 0
     var isPlaying: Bool = false
     var voices: [Voice] = [Voice(), Voice()]
     var activeVoiceCount: Int = 0
+    var rngState: UInt64 = 0x517CC1B727220A95
+    var prevNoise: Double = 0
     var onFinished: (@Sendable () -> Void)?
 
-    func load(steps: [ResolvedLickStep], bpm: Double, grooveFeel: GrooveFeel) {
+    func load(steps: [ResolvedLickStep], bpm: Double, grooveFeel: GrooveFeel, instrument: Instrument) {
         self.steps = steps
         self.bpm = min(max(bpm, 40), 300)
         self.grooveFeel = grooveFeel
+        self.instrument = instrument
         self.currentStepIndex = 0
         self.samplesUntilNextStep = 0
         self.activeVoiceCount = 0
         self.isPlaying = !steps.isEmpty
+    }
+
+    @inline(__always)
+    func nextNoise() -> Double {
+        rngState ^= rngState >> 12
+        rngState ^= rngState << 25
+        rngState ^= rngState >> 27
+        let val = rngState &* 0x2545F4914F6CDD1D
+        return (Double(val >> 11) / Double(1 << 53)) * 2.0 - 1.0
     }
 
     func renderNextSample() -> Float {
@@ -557,8 +603,8 @@ private final class LickPreviewState: @unchecked Sendable {
 
         if samplesUntilNextStep <= 0 {
             if currentStepIndex >= steps.count {
-                // Let final note ring briefly then stop
-                if activeVoiceCount == 0 || voices[0].env < 0.008 {
+                let anyRinging = (0..<activeVoiceCount).contains(where: { voices[$0].env >= 0.008 })
+                if !anyRinging {
                     isPlaying = false
                     if let cb = onFinished {
                         DispatchQueue.main.async { cb() }
@@ -567,7 +613,6 @@ private final class LickPreviewState: @unchecked Sendable {
                 }
             } else {
                 let step = steps[currentStepIndex]
-                activeVoiceCount = min(step.notes.count, 2)
                 let stepBeats: Double
                 if grooveFeel == .shuffle && step.rhythm == .eighth {
                     let frac = step.beatPosition - floor(step.beatPosition)
@@ -577,23 +622,71 @@ private final class LickPreviewState: @unchecked Sendable {
                     stepBeats = step.rhythm.beats
                 }
                 let durationSec = max(stepBeats * (60.0 / bpm), 0.10)
-                for i in 0..<activeVoiceCount {
-                    let note = step.notes[i]
-                    let baseFreq = BackingAudioConfig.midiToFrequency(note.midiNote)
-                    voices[i].freq = baseFreq
-                    if note.suffix.contains("b") {
-                        voices[i].targetFreq = BackingAudioConfig.midiToFrequency(note.midiNote + 2)
-                    } else if note.suffix.contains("¼") {
-                        voices[i].targetFreq = baseFreq * pow(2.0, 0.5 / 12.0)
-                    } else {
-                        voices[i].targetFreq = baseFreq
+
+                if step.notes.isEmpty {
+                    // Rest: smoothly damp any ringing notes for crisp silence/pocket
+                    let dampDecay = exp(-1.0 / (0.015 * sampleRate))
+                    for i in 0..<activeVoiceCount {
+                        voices[i].decay = dampDecay
                     }
-                    voices[i].phase = 0
-                    voices[i].env = 0.95
-                    let decayTime = note.suffix.contains("~") ? max(durationSec * 1.35, 0.55) : max(durationSec * 1.05, 0.22)
-                    voices[i].decay = exp(-3.2 / max(decayTime * sampleRate, 1.0))
-                    voices[i].vibratoDepth = note.suffix.contains("~") ? 0.008 : 0.0
-                    voices[i].vibratoPhase = 0
+                } else {
+                    activeVoiceCount = min(step.notes.count, 2)
+                    for i in 0..<activeVoiceCount {
+                        let note = step.notes[i]
+                        let baseFreq = BackingAudioConfig.midiToFrequency(note.midiNote)
+                        let suf = note.suffix
+                        let isGhost = suf.contains("x")
+                        let isLegato = suf.contains("h") || suf.contains("p")
+                        let isSlide = suf.contains("/")
+                        let isSlap = suf.contains("T") || suf.contains("P")
+
+                        voices[i].isGhost = isGhost
+                        voices[i].isSlap = isSlap
+
+                        if isGhost {
+                            voices[i].freq = (instrument == .bass) ? 95.0 : 210.0
+                            voices[i].targetFreq = voices[i].freq
+                            voices[i].glideRate = 0
+                            voices[i].phase = 0
+                            voices[i].env = 0.85
+                            voices[i].attackEnv = 1.0
+                            voices[i].attackStep = 1.0
+                            voices[i].decay = exp(-1.0 / (0.018 * sampleRate))
+                            voices[i].vibratoDepth = 0
+                        } else {
+                            if isSlide {
+                                // Slide up from 2 semitones below into target pitch
+                                voices[i].freq = BackingAudioConfig.midiToFrequency(max(24, note.midiNote - 2))
+                                voices[i].targetFreq = baseFreq
+                                voices[i].glideRate = 24.0
+                            } else if suf.contains("½b") {
+                                voices[i].freq = baseFreq
+                                voices[i].targetFreq = BackingAudioConfig.midiToFrequency(note.midiNote + 1)
+                                voices[i].glideRate = 14.0
+                            } else if suf.contains("b") {
+                                voices[i].freq = baseFreq
+                                voices[i].targetFreq = BackingAudioConfig.midiToFrequency(note.midiNote + 2)
+                                voices[i].glideRate = 12.0
+                            } else if suf.contains("¼") {
+                                voices[i].freq = baseFreq
+                                voices[i].targetFreq = baseFreq * pow(2.0, 0.5 / 12.0)
+                                voices[i].glideRate = 16.0
+                            } else {
+                                voices[i].freq = baseFreq
+                                voices[i].targetFreq = baseFreq
+                                voices[i].glideRate = 0
+                            }
+
+                            voices[i].phase = 0
+                            voices[i].env = isLegato ? 0.72 : (isSlap ? 1.0 : 0.95)
+                            voices[i].attackEnv = isLegato ? 0.15 : 0.65
+                            voices[i].attackStep = isLegato ? (1.0 / (0.014 * sampleRate)) : (1.0 / (0.003 * sampleRate))
+                            let decayTime = suf.contains("~") ? max(durationSec * 1.4, 0.55) : max(durationSec * 1.05, 0.20)
+                            voices[i].decay = exp(-3.0 / max(decayTime * sampleRate, 1.0))
+                            voices[i].vibratoDepth = suf.contains("~") ? 0.008 : 0.0
+                            voices[i].vibratoPhase = 0
+                        }
+                    }
                 }
                 samplesUntilNextStep = durationSec * sampleRate
                 currentStepIndex += 1
@@ -604,8 +697,25 @@ private final class LickPreviewState: @unchecked Sendable {
         let twoPi = Double.pi * 2.0
         var mix: Double = 0
         for i in 0..<activeVoiceCount where voices[i].env > 0.0005 {
-            // Smooth pitch bend toward targetFreq
-            voices[i].freq += (voices[i].targetFreq - voices[i].freq) * (12.0 / sampleRate)
+            if voices[i].attackEnv < 1.0 {
+                voices[i].attackEnv = min(1.0, voices[i].attackEnv + voices[i].attackStep)
+            }
+
+            if voices[i].isGhost {
+                let white = nextNoise()
+                let hp = white - prevNoise
+                prevNoise = white
+                voices[i].phase += twoPi * voices[i].freq / sampleRate
+                if voices[i].phase > twoPi { voices[i].phase -= twoPi }
+                let thump = sin(voices[i].phase) * 0.45 + hp * 0.55
+                mix += thump * voices[i].env * 0.42
+                voices[i].env *= voices[i].decay
+                continue
+            }
+
+            if voices[i].glideRate > 0 {
+                voices[i].freq += (voices[i].targetFreq - voices[i].freq) * (voices[i].glideRate / sampleRate)
+            }
             var instantaneousFreq = voices[i].freq
             if voices[i].vibratoDepth > 0 {
                 voices[i].vibratoPhase += twoPi * 5.5 / sampleRate
@@ -614,9 +724,23 @@ private final class LickPreviewState: @unchecked Sendable {
             voices[i].phase += twoPi * instantaneousFreq / sampleRate
             if voices[i].phase > twoPi { voices[i].phase -= twoPi }
             let p = voices[i].phase
-            // Bright plucked electric guitar harmonic profile
-            let pluck = sin(p) * 0.50 + sin(p * 2.0) * 0.28 + sin(p * 3.0) * 0.14 + sin(p * 4.0) * 0.08
-            mix += pluck * voices[i].env * 0.55
+
+            let timbre: Double
+            if instrument == .bass {
+                if voices[i].isSlap {
+                    // Punchy slap bass: deep fundamental + metallic upper harmonics
+                    timbre = sin(p) * 0.48 + sin(p * 2.0) * 0.26 + sin(p * 3.0) * 0.14 + sin(p * 5.0) * 0.12
+                } else {
+                    // Warm electric finger bass
+                    timbre = sin(p) * 0.62 + sin(p * 2.0) * 0.24 + sin(p * 3.0) * 0.09 + sin(p * 4.0) * 0.05
+                }
+            } else {
+                // Bright electric guitar
+                timbre = sin(p) * 0.48 + sin(p * 2.0) * 0.28 + sin(p * 3.0) * 0.15 + sin(p * 4.0) * 0.09
+            }
+
+            let gain = (instrument == .bass) ? 0.70 : 0.56
+            mix += timbre * voices[i].env * voices[i].attackEnv * gain
             voices[i].env *= voices[i].decay
         }
 
@@ -640,12 +764,13 @@ public final class LickPreviewPlayer: @unchecked Sendable {
         steps: [ResolvedLickStep],
         bpm: Double,
         grooveFeel: GrooveFeel = .straight,
+        instrument: Instrument = .guitar,
         onFinished: (@Sendable () -> Void)? = nil
     ) throws {
         configureIfNeeded()
         stateLock.withLock { state in
             state.onFinished = onFinished
-            state.load(steps: steps, bpm: bpm, grooveFeel: grooveFeel)
+            state.load(steps: steps, bpm: bpm, grooveFeel: grooveFeel, instrument: instrument)
         }
         if !engine.isRunning {
             try engine.start()
