@@ -184,7 +184,7 @@ struct MusicTheoryTests {
         )
         #expect(dorianAdvice.primaryTip == nil)
         #expect(dorianAdvice.scaleTip.contains("F♯"))
-        #expect(dorianAdvice.scaleTips.count == 4)
+        #expect(dorianAdvice.scaleTips.count >= 5)
 
         // Every scale should provide 4 distinct tips
         for scale in ScaleType.allCases {

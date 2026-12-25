@@ -1,6 +1,6 @@
 import Foundation
 
-public struct LickStep: Equatable, Sendable {
+public struct LickNote: Equatable, Sendable {
     /// Guitar string number: 1 (high E) ... 6 (low E)
     public let string: Int
     /// Fret offset relative to the root anchor fret on the 6th string
@@ -12,6 +12,25 @@ public struct LickStep: Equatable, Sendable {
         self.string = string
         self.offset = offset
         self.suffix = suffix
+    }
+}
+
+public struct LickStep: Equatable, Sendable {
+    public let notes: [LickNote]
+
+    public init(_ string: Int, _ offset: Int, _ suffix: String = "") {
+        self.notes = [LickNote(string, offset, suffix)]
+    }
+
+    public init(notes: [LickNote]) {
+        self.notes = notes
+    }
+
+    public static func doubleStop(
+        _ s1: Int, _ o1: Int, _ suf1: String = "",
+        _ s2: Int, _ o2: Int, _ suf2: String = ""
+    ) -> LickStep {
+        LickStep(notes: [LickNote(s1, o1, suf1), LickNote(s2, o2, suf2)])
     }
 }
 
@@ -31,7 +50,7 @@ public struct ScaleTipItem: Equatable, Sendable {
     /// Renders a key-transposed monospaced TAB string for guitar (6 strings) or bass (4 strings).
     public func renderTabLines(root: PitchClass, instrument: Instrument) -> [String] {
         let baseAnchor = (root.rawValue - 4 + 12) % 12
-        let minOffset = steps.map(\.offset).min() ?? 0
+        let minOffset = steps.flatMap(\.notes).map(\.offset).min() ?? 0
         let anchor = (baseAnchor + minOffset < 0) ? (baseAnchor + 12) : baseAnchor
 
         switch instrument {
@@ -39,11 +58,18 @@ public struct ScaleTipItem: Equatable, Sendable {
             let names = ["e", "B", "G", "D", "A", "E"]
             var lines = names.map { "\($0)|-" }
             for step in steps {
-                let fret = max(0, anchor + step.offset)
-                let token = "\(fret)\(step.suffix)"
-                let colWidth = max(token.count + 1, 3)
+                var tokensByString: [Int: String] = [:]
+                var maxTokenLen = 2
+                for note in step.notes {
+                    let sIdx = max(0, min(note.string - 1, 5))
+                    let fret = max(0, anchor + note.offset)
+                    let token = "\(fret)\(note.suffix)"
+                    tokensByString[sIdx] = token
+                    maxTokenLen = max(maxTokenLen, token.count)
+                }
+                let colWidth = max(maxTokenLen + 1, 3)
                 for sIdx in 0..<6 {
-                    if sIdx == (step.string - 1) {
+                    if let token = tokensByString[sIdx] {
                         lines[sIdx] += token + String(repeating: "-", count: max(1, colWidth - token.count))
                     } else {
                         lines[sIdx] += String(repeating: "-", count: colWidth)
@@ -57,27 +83,32 @@ public struct ScaleTipItem: Equatable, Sendable {
             let names = ["G", "D", "A", "E"]
             var lines = names.map { "\($0)|-" }
             for step in steps {
-                let guitarMidi = Instrument.guitar.openStringMidiNotes[max(0, min(step.string - 1, 5))] + anchor + step.offset
-                let targetMidi = guitarMidi - 12
-                // Pick the bass string whose fret is closest to anchor
-                var bestString = 0
-                var bestFret = max(0, anchor + step.offset)
-                var bestDist = Int.max
-                for (bIdx, openMidi) in Instrument.bass.openStringMidiNotes.enumerated() {
-                    let f = targetMidi - openMidi
-                    if f >= 0 && f <= 20 {
-                        let dist = abs(f - anchor)
-                        if dist < bestDist {
-                            bestDist = dist
-                            bestString = bIdx
-                            bestFret = f
+                var tokensByString: [Int: String] = [:]
+                var maxTokenLen = 2
+                for note in step.notes {
+                    let guitarMidi = Instrument.guitar.openStringMidiNotes[max(0, min(note.string - 1, 5))] + anchor + note.offset
+                    let targetMidi = guitarMidi - 12
+                    var bestString = 0
+                    var bestFret = max(0, anchor + note.offset)
+                    var bestDist = Int.max
+                    for (bIdx, openMidi) in Instrument.bass.openStringMidiNotes.enumerated() {
+                        let f = targetMidi - openMidi
+                        if f >= 0 && f <= 20 {
+                            let dist = abs(f - anchor)
+                            if dist < bestDist {
+                                bestDist = dist
+                                bestString = bIdx
+                                bestFret = f
+                            }
                         }
                     }
+                    let token = "\(bestFret)\(note.suffix)"
+                    tokensByString[bestString] = token
+                    maxTokenLen = max(maxTokenLen, token.count)
                 }
-                let token = "\(bestFret)\(step.suffix)"
-                let colWidth = max(token.count + 1, 3)
+                let colWidth = max(maxTokenLen + 1, 3)
                 for bIdx in 0..<4 {
-                    if bIdx == bestString {
+                    if let token = tokensByString[bIdx] {
                         lines[bIdx] += token + String(repeating: "-", count: max(1, colWidth - token.count))
                     } else {
                         lines[bIdx] += String(repeating: "-", count: colWidth)
@@ -123,30 +154,76 @@ public enum LickLibrary {
                     steps: [LickStep(3, 2, "b"), LickStep(2, 0), LickStep(1, 0), LickStep(2, 3, "p"), LickStep(2, 0), LickStep(3, 2, "b"), LickStep(4, 2, "~")]
                 ),
                 ScaleTipItem(
-                    styleName: "Eric Clapton 風",
-                    text: "まずは1つの囲みの中で3〜4音（\(tok(0))・\(tok(3))・\(tok(5))・\(tok(7))）に絞って歌うように弾くと味わいが出ます。",
-                    lickTitle: "ウーマントーン歌心フレーズ",
-                    steps: [LickStep(4, 0, "h"), LickStep(4, 2), LickStep(3, 0), LickStep(3, 2, "b"), LickStep(3, 0), LickStep(4, 2, "~")]
+                    styleName: "Jimmy Page 風",
+                    text: "3連符のプリングオフを反復させて勢いをつけ、最後に\(tok(0))へ強く着地するとハードブルースの王道になります。",
+                    lickTitle: "ハードブルース・3連プリング反復",
+                    steps: [LickStep(2, 3, "p"), LickStep(2, 0), LickStep(3, 2), LickStep(2, 3, "p"), LickStep(2, 0), LickStep(3, 2), LickStep(3, 0), LickStep(4, 2, "~")]
                 ),
                 ScaleTipItem(
-                    styleName: "Jimi Hendrix 風",
-                    text: "\(tok(10))から\(tok(0))へハンマリングで入る動きを多用すると、グルーヴ感のある跳ねるフレーズになります。",
-                    lickTitle: "4弦ハンマリング＆ダブルストップ風",
-                    steps: [LickStep(4, 0, "h"), LickStep(4, 2), LickStep(3, 0, "h"), LickStep(3, 2), LickStep(4, 0, "h"), LickStep(4, 2), LickStep(5, 2), LickStep(5, 0), LickStep(6, 0, "~")]
+                    styleName: "Jimi Hendrix 風（R&B 4度）",
+                    text: "2本同時（4度ダブルストップ）にハンマリングを混ぜると、バッキングとソロが一体化したR&B／ソウル感が出ます。",
+                    lickTitle: "4度ダブルストップ・ハンマリングフィル",
+                    steps: [
+                        LickStep.doubleStop(3, 0, "h", 4, 0, "h"),
+                        LickStep.doubleStop(3, 2, "", 4, 2, ""),
+                        LickStep.doubleStop(2, 0, "", 3, 0, ""),
+                        LickStep.doubleStop(3, 0, "h", 4, 0, "h"),
+                        LickStep(4, 2, "~")
+                    ]
+                ),
+                ScaleTipItem(
+                    styleName: "次世代ペンタ（音飛ばし）",
+                    text: "隣り合う音ばかり弾かず1弦飛ばし（ワイドインターバル）にすると、同じペンタでも一気にモダンでトリッキーに聴こえます。",
+                    lickTitle: "ストリングスキッピング・ペンタ",
+                    steps: [LickStep(5, 0), LickStep(3, 0), LickStep(4, 2), LickStep(2, 0), LickStep(3, 2), LickStep(1, 0), LickStep(2, 3), LickStep(1, 0, "~")]
+                ),
+                ScaleTipItem(
+                    styleName: "ポジション拡張スライド",
+                    text: "1つの囲みに閉じこもらず、\(tok(5)) → \(tok(7))や\(tok(10)) → \(tok(0))をスライドで隣のポジションへ繋ぐと持ちネタが3倍になります。",
+                    lickTitle: "横移動スライド連結ライン",
+                    steps: [LickStep(5, 0, "/"), LickStep(5, 2), LickStep(4, 0), LickStep(4, 2), LickStep(3, 0), LickStep(3, 2, "/"), LickStep(3, 4), LickStep(2, 3, "~")]
+                ),
+                ScaleTipItem(
+                    styleName: "Wes Montgomery 風（オクターブ）",
+                    text: "1オクターブ離れた2音を同時に弾くオクターブ奏法なら、シンプルなペンタでも太く歌うジャズ／ソウル表現になります。",
+                    lickTitle: "オクターブ奏法・マイナーペンタ",
+                    steps: [
+                        LickStep.doubleStop(5, 2, "", 3, 4, ""),
+                        LickStep.doubleStop(5, 0, "", 3, 2, ""),
+                        LickStep.doubleStop(6, 3, "", 4, 5, ""),
+                        LickStep.doubleStop(6, 0, "~", 4, 2, "~")
+                    ]
+                ),
+                ScaleTipItem(
+                    styleName: "Eric Clapton 風",
+                    text: "5音すべてを均等に弾かず、まずは3音（\(tok(0))・\(tok(3))・\(tok(5))）に絞ってリズムと間（休符）で歌わせるのがコツです。",
+                    lickTitle: "ウーマントーン歌心フレーズ",
+                    steps: [LickStep(4, 0, "h"), LickStep(4, 2), LickStep(3, 0), LickStep(3, 2, "b"), LickStep(3, 0), LickStep(4, 2, "~")]
                 )
             ]
 
         case .majorPentatonic:
             return [
                 ScaleTipItem(
+                    styleName: "Cornell Dupree 風（R&B 6度）",
+                    text: "6度音程のダブルストップで上下にスライドすると、R&Bやソウルの極上フィル・インが簡単に作れます。",
+                    lickTitle: "R&B 6度音程ダブルストップ・フィル",
+                    steps: [
+                        LickStep.doubleStop(3, 1, "/", 1, 0, "/"),
+                        LickStep.doubleStop(3, 2, "", 1, 2, ""),
+                        LickStep.doubleStop(3, 4, "", 1, 4, ""),
+                        LickStep.doubleStop(3, 1, "~", 1, 0, "~")
+                    ]
+                ),
+                ScaleTipItem(
                     styleName: "Allman Brothers 風",
-                    text: "\(tok(2))から\(tok(4))へのハンマリングやスライドを多用すると、明るく歌うようなフレーズになります。",
+                    text: "\(tok(2))から\(tok(4))へのハンマリングやスライドを多用すると、明るく歌うようなサザンロック風フレーズになります。",
                     lickTitle: "サザンロック・スライドフレーズ",
                     steps: [LickStep(4, 2), LickStep(3, -1, "/"), LickStep(3, 1), LickStep(2, 0), LickStep(2, 2), LickStep(1, 0, "~")]
                 ),
                 ScaleTipItem(
-                    styleName: "John Mayer 風",
-                    text: "\(tok(9))から\(tok(0))へ解決させると、ソウル／R&B風の心地よいメロウな響きが出ます。",
+                    styleName: "John Mayer 風（ネオソウル）",
+                    text: "\(tok(9))から\(tok(0))へ解決させ、ハンマリングで「こぶし」を効かせるとネオソウル／R&Bらしいメロウな響きになります。",
                     lickTitle: "ネオソウル・ハンマリングライン",
                     steps: [LickStep(5, 2, "h"), LickStep(5, 4), LickStep(4, 2), LickStep(3, -1, "h"), LickStep(3, 1), LickStep(4, 2, "~")]
                 ),
@@ -158,23 +235,41 @@ public enum LickLibrary {
                 ),
                 ScaleTipItem(
                     styleName: "B.B. King（Sweet）風",
-                    text: "マイナーペンタと重ねて、明るい場面で\(tok(4))や\(tok(9))を混ぜると一気にプロっぽい表現力が出ます。",
+                    text: "マイナーペンタと融合させて、明るい場面で\(tok(4))や\(tok(9))を混ぜると一気にプロっぽい表現力が出ます。",
                     lickTitle: "♭3→3 ミックス・スイートリック",
                     steps: [LickStep(3, 0, "h"), LickStep(3, 1), LickStep(2, 0), LickStep(2, 2), LickStep(1, 0), LickStep(2, 2, "~")]
+                ),
+                ScaleTipItem(
+                    styleName: "Jeff Beck 風",
+                    text: "スライドと微妙なベンドで音程を滑らかに繋ぐと、ボーカルのように表情豊かなメジャーペンタになります。",
+                    lickTitle: "ボーカル風スライド＆ベンド",
+                    steps: [LickStep(2, 0, "/"), LickStep(2, 2), LickStep(1, 0, "b"), LickStep(1, 0), LickStep(2, 2), LickStep(2, 0, "~")]
                 )
             ]
 
         case .blues:
             return [
                 ScaleTipItem(
-                    styleName: "Gary Moore 風",
-                    text: "ブルーノート\(tok(6))は伸ばしすぎず、\(tok(5)) ↔ \(tok(7))の経過音として半音で繋ぐと自然です。",
+                    styleName: "ブルース常套句（ターンアラウンド）",
+                    text: "ブルース進行の最終小節（V7）では、6度音程を半音ずつ下降させるターンアラウンドを入れると一気に本場感が出ます。",
+                    lickTitle: "6度半音下降ターンアラウンド",
+                    steps: [
+                        LickStep.doubleStop(3, 4, "", 1, 3, ""),
+                        LickStep.doubleStop(3, 3, "", 1, 2, ""),
+                        LickStep.doubleStop(3, 2, "", 1, 1, ""),
+                        LickStep.doubleStop(3, 1, "", 1, 0, ""),
+                        LickStep(5, 2, "~")
+                    ]
+                ),
+                ScaleTipItem(
+                    styleName: "Gary Moore 風（山椒スパイス）",
+                    text: "ブルーノート\(tok(6))は料理の山椒のようなスパイス。伸ばしすぎず\(tok(5)) ↔ \(tok(7))の経過音で効かせると自然です。",
                     lickTitle: "ブルーノート経過リック",
                     steps: [LickStep(3, 2), LickStep(3, 3), LickStep(3, 2), LickStep(3, 0), LickStep(4, 2), LickStep(4, 0), LickStep(4, 2, "~")]
                 ),
                 ScaleTipItem(
                     styleName: "Albert King 風",
-                    text: "\(tok(5))から半音チョーキングで\(tok(6))に触れてすぐ戻すと、泣きのブルースニュアンスが出ます。",
+                    text: "\(tok(5))から半音チョーキングで\(tok(6))に触れてすぐ戻すと、鋭い泣きのブルースニュアンスが出ます。",
                     lickTitle: "半音ベンド＆鋭いビブラート",
                     steps: [LickStep(2, 3, "b"), LickStep(1, 0), LickStep(2, 3), LickStep(2, 0), LickStep(3, 3, "p"), LickStep(3, 2), LickStep(3, 0, "~")]
                 ),
@@ -186,9 +281,15 @@ public enum LickLibrary {
                 ),
                 ScaleTipItem(
                     styleName: "Eric Gales 風",
-                    text: "\(tok(6))を拍の表ではなく裏拍（弱拍）に置くと、濁らずにカッコいいうねりが生まれます。",
+                    text: "\(tok(6))を拍の表ではなく裏拍（弱拍）に置くと、濁らずにカッコいいモダンブルースのうねりが生まれます。",
                     lickTitle: "モダンブルース・シンコペーション",
                     steps: [LickStep(5, 0, "h"), LickStep(5, 1), LickStep(5, 2), LickStep(4, 0), LickStep(4, 2), LickStep(3, 0), LickStep(3, 3), LickStep(3, 2), LickStep(4, 2, "~")]
+                ),
+                ScaleTipItem(
+                    styleName: "コード感チョーキング（I7→IV7）",
+                    text: "I7では長3度方向へ、IV7では\(tok(10))（IV7の3度）を狙って着地すると、同じブルーススケールでもコード進行が聴こえます。",
+                    lickTitle: "コード着地ブルーノート・アプローチ",
+                    steps: [LickStep(3, 0, "h"), LickStep(3, 1), LickStep(2, 0), LickStep(3, 3, "p"), LickStep(3, 2), LickStep(2, 3, "~")]
                 )
             ]
 
@@ -202,7 +303,7 @@ public enum LickLibrary {
                 ),
                 ScaleTipItem(
                     styleName: "Eric Johnson 風",
-                    text: "1音飛ばしの3度インターバルで弾くと、単調なスケール練習から脱却できます。",
+                    text: "1音飛ばしの3度インターバルで弾くと、単調なスケール練習から脱却して美しいメロディラインになります。",
                     lickTitle: "3度インターバル・カスケード",
                     steps: [LickStep(4, 2), LickStep(3, 1), LickStep(3, -1), LickStep(3, 2), LickStep(3, 1), LickStep(2, 0), LickStep(2, 2), LickStep(1, 0, "~")]
                 ),
@@ -217,6 +318,12 @@ public enum LickLibrary {
                     text: "\(tok(2))や\(tok(9))をフレーズの終わり（着地点）に使うと、フュージョン風の洒落た響きになります。",
                     lickTitle: "モダンフュージョン・9th着地",
                     steps: [LickStep(4, 2), LickStep(3, 1), LickStep(2, 0), LickStep(2, 2), LickStep(1, 0), LickStep(1, 2, "~")]
+                ),
+                ScaleTipItem(
+                    styleName: "Wes Montgomery（Maj7）風",
+                    text: "3度上（IIIm7）のアルペジオを重ねる意識で\(tok(4))・\(tok(7))・\(tok(11))・\(tok(2))を弾くと極上のmaj9サウンドになります。",
+                    lickTitle: "3度上アルペジオ・maj9ライン",
+                    steps: [LickStep(3, 1), LickStep(2, 0), LickStep(2, 4), LickStep(1, 2), LickStep(1, 0), LickStep(2, 4, "~")]
                 )
             ]
 
@@ -245,6 +352,12 @@ public enum LickLibrary {
                     text: "\(tok(10)) → \(tok(0))の柔らかい解決を使うと、歌うようなマイナーフレーズになります。",
                     lickTitle: "ラテンロック・サステインライン",
                     steps: [LickStep(2, 3), LickStep(2, 1), LickStep(2, 0), LickStep(3, 2), LickStep(2, 0), LickStep(1, 0, "~")]
+                ),
+                ScaleTipItem(
+                    styleName: "次世代ペンタ（+9th/+♭6）",
+                    text: "マイナーペンタの合間に\(tok(2))と\(tok(8))を1音ずつ足すだけで、スケール臭くならずに表現幅がぐっと広がります。",
+                    lickTitle: "ペンタ＋2音 ドラマチック拡張",
+                    steps: [LickStep(3, -1, "h"), LickStep(3, 0), LickStep(3, 2), LickStep(2, 1, "p"), LickStep(2, 0), LickStep(3, 0), LickStep(4, 2, "~")]
                 )
             ]
 
@@ -269,10 +382,21 @@ public enum LickLibrary {
                     steps: [LickStep(4, 0, "h"), LickStep(4, 2), LickStep(3, 0), LickStep(2, 0), LickStep(2, 2), LickStep(1, 2, "~")]
                 ),
                 ScaleTipItem(
-                    styleName: "Cory Wong 風",
-                    text: "マイナーペンタを軸に、要所で\(tok(9))へスライドして戻るだけでもファンキーなドリアン感が出ます。",
+                    styleName: "Cory Wong 風（R&Bファンク）",
+                    text: "単音カッティングでは\(tok(10))を鉄板の軸にしつつ、要所で\(tok(3))と\(tok(9))を跳ねさせると極上ファンクになります。",
                     lickTitle: "ファンク・16ビート単音カッティング",
                     steps: [LickStep(4, 2), LickStep(3, 0), LickStep(2, 0), LickStep(2, 2, "p"), LickStep(2, 0), LickStep(2, 3), LickStep(1, 0)]
+                ),
+                ScaleTipItem(
+                    styleName: "R&B 6度ダブルストップ（Dorian）",
+                    text: "ドリアン上で6度音程の2音和音を滑らせると、マイナー一発のR&B／シティポップでおしゃれなフィルが作れます。",
+                    lickTitle: "ドリアン6度ダブルストップ",
+                    steps: [
+                        LickStep.doubleStop(3, 0, "", 1, 0, ""),
+                        LickStep.doubleStop(3, 2, "", 1, 2, ""),
+                        LickStep.doubleStop(3, 4, "", 1, 3, ""),
+                        LickStep.doubleStop(3, 2, "~", 1, 2, "~")
+                    ]
                 )
             ]
 
@@ -334,6 +458,12 @@ public enum LickLibrary {
 
         case .mixolydian:
             return [
+                ScaleTipItem(
+                    styleName: "R&B 7th（全音下トライアド）",
+                    text: "ドミナント7th上で全音下のメジャートライアド（\(tok(10))・\(tok(2))・\(tok(5))）を弾くと、極上の9th/11th R&Bサウンドになります。",
+                    lickTitle: "全音下トライアド（♭VII）フィル",
+                    steps: [LickStep(4, 0), LickStep(3, -1), LickStep(3, 2), LickStep(2, 3), LickStep(2, 2), LickStep(2, 0, "~")]
+                ),
                 ScaleTipItem(
                     styleName: "Jerry Garcia 風",
                     text: "\(tok(4))と\(tok(10))のトライトーンを意識すると、ブルースやファンクのドミナント感が際立ちます。",
