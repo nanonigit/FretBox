@@ -111,9 +111,30 @@ struct ContentView: View {
                         .overlay(RoundedRectangle(cornerRadius: 5).stroke(theme.primaryText.opacity(0.6), lineWidth: 1.5))
                 )
 
-            Text(state.settings.instrument.displayName)
-                .font(.system(size: 11, weight: .medium))
-                .foregroundStyle(theme.secondaryText)
+            // Quick Guitar / Bass switcher pill in header
+            HStack(spacing: 2) {
+                ForEach(Instrument.allCases) { instrument in
+                    let active = state.settings.instrument == instrument
+                    Button {
+                        state.switchInstrument(instrument)
+                    } label: {
+                        Text(instrument.shortName)
+                            .font(.system(size: 11, weight: active ? .bold : .medium))
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 3)
+                            .background(
+                                RoundedRectangle(cornerRadius: 4)
+                                    .fill(active ? theme.controlSelectedBackground : theme.controlBackground)
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: 4)
+                                            .stroke(active ? theme.accentBlue : theme.controlBorder, lineWidth: 1)
+                                    )
+                            )
+                            .foregroundStyle(active ? Color.white : theme.primaryText)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
 
             Spacer()
 
