@@ -18,6 +18,7 @@ struct PhraseBrowserSheet: View {
     @State private var scope: ScopeFilter = .all
     @State private var instrumentFilter: Instrument? = nil
     @State private var genreFilter: PhraseGenre? = nil
+    @State private var barFilter: Int? = nil
 
     private var theme: AppTheme { AppTheme(colorScheme: colorScheme) }
     private let db = PhraseDatabase.shared
@@ -40,6 +41,7 @@ struct PhraseBrowserSheet: View {
         return base.filter { record in
             if let inst = instrumentFilter, record.instrument != inst { return false }
             if let genre = genreFilter, record.genre != genre { return false }
+            if let bars = barFilter, record.resolvedBarCount != bars { return false }
             if !query.isEmpty {
                 let haystack = [
                     record.artistStyle,
@@ -98,6 +100,14 @@ struct PhraseBrowserSheet: View {
                     ForEach(ScopeFilter.allCases) { item in
                         filterPill(title: item.rawValue, isSelected: scope == item) {
                             scope = item
+                        }
+                    }
+
+                    Divider().frame(height: 16)
+
+                    ForEach([(nil as Int?, "全小節"), (1, "1小節"), (2, "2小節"), (4, "4小節")], id: \.1) { val, label in
+                        filterPill(title: label, isSelected: barFilter == val) {
+                            barFilter = val
                         }
                     }
 
@@ -189,6 +199,13 @@ struct PhraseBrowserSheet: View {
                         .padding(.vertical, 1.5)
                         .background(Capsule().fill(theme.controlBackground).overlay(Capsule().stroke(theme.controlBorder, lineWidth: 1)))
                         .foregroundStyle(theme.secondaryText)
+
+                    Text("\(record.resolvedBarCount)小節")
+                        .font(.system(size: 10, weight: .bold))
+                        .padding(.horizontal, 5)
+                        .padding(.vertical, 1.5)
+                        .background(Capsule().fill(theme.accentBlue.opacity(0.18)))
+                        .foregroundStyle(theme.accentBlue)
 
                     Text(record.difficultyStars)
                         .font(.system(size: 10))

@@ -103,6 +103,7 @@ public struct ScaleTipItem: Equatable, Sendable, Identifiable {
     public let sourceTag: String?
     public let explicitGroove: LickRhythm?
     public let isOverlay: Bool
+    public let barCount: Int
 
     public init(
         id: String? = nil,
@@ -114,7 +115,8 @@ public struct ScaleTipItem: Equatable, Sendable, Identifiable {
         difficulty: Int = 2,
         sourceTag: String? = nil,
         explicitGroove: LickRhythm? = nil,
-        isOverlay: Bool = false
+        isOverlay: Bool = false,
+        barCount: Int? = nil
     ) {
         self.id = id ?? "\(styleName)-\(lickTitle)"
         self.styleName = styleName
@@ -126,6 +128,18 @@ public struct ScaleTipItem: Equatable, Sendable, Identifiable {
         self.sourceTag = sourceTag
         self.explicitGroove = explicitGroove
         self.isOverlay = isOverlay
+        if let barCount {
+            self.barCount = barCount
+        } else {
+            let totalBeats = steps.reduce(0.0) { $0 + ($1.rhythm?.beats ?? explicitGroove?.beats ?? 0.5) }
+            if totalBeats > 8.5 {
+                self.barCount = 4
+            } else if totalBeats > 4.25 {
+                self.barCount = 2
+            } else {
+                self.barCount = 1
+            }
+        }
     }
 
     public var difficultyStars: String {

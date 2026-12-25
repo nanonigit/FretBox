@@ -935,6 +935,7 @@ public enum ImprovAdvisor {
         instrument: Instrument = .guitar,
         overlayScale: ScaleType? = nil,
         genreFilter: PhraseGenre? = nil,
+        barCountFilter: Int? = nil,
         favoritesOnly: Bool = false,
         favoriteIDs: Set<String> = []
     ) -> ImprovAdvice {
@@ -1038,6 +1039,10 @@ public enum ImprovAdvisor {
                     labelMode: labelMode
                 ))
             }
+        }
+
+        if let barCountFilter {
+            items = items.filter { $0.barCount == barCountFilter }
         }
 
         if favoritesOnly {

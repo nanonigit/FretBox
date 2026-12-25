@@ -69,8 +69,18 @@ public struct PhraseRecord: Codable, Equatable, Sendable, Identifiable {
     public let groove: String?
     public let steps: [PhraseStepDTO]
     public let sourceTag: String?
+    public let bars: Int?
 
     public var isOverlay: Bool { overlayScale != nil }
+
+    public var resolvedBarCount: Int {
+        if let bars { return bars }
+        let defaultBeats = Self.parseRhythm(groove)?.beats ?? 0.5
+        let total = steps.reduce(0.0) { $0 + (Self.parseRhythm($1.r)?.beats ?? defaultBeats) }
+        if total > 8.5 { return 4 }
+        if total > 4.25 { return 2 }
+        return 1
+    }
 
     public var difficultyStars: String {
         let clamped = min(max(difficulty, 1), 3)
@@ -110,7 +120,8 @@ public struct PhraseRecord: Codable, Equatable, Sendable, Identifiable {
             difficulty: difficulty,
             sourceTag: sourceTag,
             explicitGroove: Self.parseRhythm(groove),
-            isOverlay: isOverlay
+            isOverlay: isOverlay,
+            barCount: resolvedBarCount
         )
     }
 

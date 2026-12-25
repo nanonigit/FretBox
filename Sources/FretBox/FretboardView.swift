@@ -156,6 +156,7 @@ struct FretboardView: View {
                 instrument: state.settings.instrument,
                 overlayScale: state.settings.overlayEnabled ? state.settings.overlayScale : nil,
                 genreFilter: state.selectedGenreFilter,
+                barCountFilter: state.selectedBarCountFilter,
                 favoritesOnly: state.favoritesOnlyFilter,
                 favoriteIDs: Set(state.settings.favoritePhraseIDs)
             )
@@ -211,6 +212,29 @@ struct FretboardView: View {
                                 }
                                 .buttonStyle(.plain)
                                 .help("次のヒント")
+                            }
+
+                            // Quick Bar Length Filter (全 / 1小節 / 2小節 / 4小節)
+                            HStack(spacing: 2) {
+                                ForEach([(nil as Int?, "全"), (1, "1小節"), (2, "2小節"), (4, "4小節")], id: \.1) { barVal, label in
+                                    let active = state.selectedBarCountFilter == barVal
+                                    Button {
+                                        state.selectedBarCountFilter = barVal
+                                        tipIndex = 0
+                                    } label: {
+                                        Text(label)
+                                            .font(.system(size: 10 * min(textScale, 1.2), weight: active ? .bold : .medium))
+                                            .padding(.horizontal, 6)
+                                            .padding(.vertical, 3)
+                                            .background(
+                                                RoundedRectangle(cornerRadius: 4)
+                                                    .fill(active ? theme.controlSelectedBackground : theme.controlBackground)
+                                                    .overlay(RoundedRectangle(cornerRadius: 4).stroke(active ? theme.accentBlue : theme.controlBorder, lineWidth: 1))
+                                            )
+                                            .foregroundStyle(active ? Color.white : theme.primaryText)
+                                    }
+                                    .buttonStyle(.plain)
+                                }
                             }
 
                             Text(item.styleName)

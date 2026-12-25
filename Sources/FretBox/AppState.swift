@@ -67,6 +67,7 @@ final class AppState {
     var showPhraseBrowser: Bool = false
     var openBrowserOnFavorites: Bool = false
     var selectedGenreFilter: PhraseGenre? = nil
+    var selectedBarCountFilter: Int? = nil
     var favoritesOnlyFilter: Bool = false
     var pendingPhraseIDToFocus: String? = nil
     var toastMessage: String? = nil
@@ -243,6 +244,7 @@ final class AppState {
             settings.overlayEnabled = false
         }
         selectedGenreFilter = nil
+        selectedBarCountFilter = nil
         favoritesOnlyFilter = false
         pendingPhraseIDToFocus = record.id
         showPhraseBrowser = false
