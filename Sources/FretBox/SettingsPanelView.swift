@@ -86,8 +86,7 @@ struct SettingsPanelView: View {
                     label: \.displayName
                 )
 
-                Slider(value: $state.settings.organVolume, in: 0...100, step: 1)
-                    .disabled(!state.settings.organEnabled)
+                MixerFader(value: $state.settings.organVolume, isEnabled: state.settings.organEnabled)
             }
 
             // Bass mixer row
@@ -103,8 +102,7 @@ struct SettingsPanelView: View {
                     label: \.displayName
                 )
 
-                Slider(value: $state.settings.bassVolume, in: 0...100, step: 1)
-                    .disabled(!state.settings.bassEnabled)
+                MixerFader(value: $state.settings.bassVolume, isEnabled: state.settings.bassEnabled)
             }
 
             // Rhythm mixer row
@@ -120,8 +118,7 @@ struct SettingsPanelView: View {
                     label: \.displayName
                 )
 
-                Slider(value: $state.settings.rhythmVolume, in: 0...100, step: 1)
-                    .disabled(!state.settings.rhythmEnabled)
+                MixerFader(value: $state.settings.rhythmVolume, isEnabled: state.settings.rhythmEnabled)
             }
 
             // Click sound & accent
@@ -360,5 +357,70 @@ struct SettingsPanelView: View {
                 .buttonStyle(.plain)
             }
         }
+    }
+}
+
+private struct MixerFader: View {
+    @Binding var value: Double
+    let isEnabled: Bool
+
+    private let thumbWidth: CGFloat = 12
+    private let thumbHeight: CGFloat = 20
+
+    var body: some View {
+        HStack(spacing: 8) {
+            GeometryReader { geo in
+                let trackWidth = max(geo.size.width - thumbWidth, 1)
+                let fraction = min(max(value / 100.0, 0), 1)
+                let thumbX = fraction * trackWidth
+
+                ZStack(alignment: .leading) {
+                    // Unfilled track
+                    Capsule()
+                        .fill(Color.black.opacity(0.16))
+                        .frame(height: 5)
+                        .padding(.horizontal, thumbWidth / 2)
+
+                    // Filled track
+                    Capsule()
+                        .fill(isEnabled ? Color(red: 0.16, green: 0.19, blue: 0.24) : Color.black.opacity(0.25))
+                        .frame(width: thumbX + thumbWidth / 2, height: 5)
+                        .padding(.leading, thumbWidth / 2)
+
+                    // Pedal-style fader knob
+                    RoundedRectangle(cornerRadius: 3)
+                        .fill(Color.white)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 3)
+                                .stroke(Color(red: 0.16, green: 0.19, blue: 0.24), lineWidth: 1.5)
+                        )
+                        .overlay(
+                            Rectangle()
+                                .fill(Color(red: 0.16, green: 0.19, blue: 0.24))
+                                .frame(width: 1.5, height: 10)
+                        )
+                        .shadow(color: .black.opacity(0.14), radius: 1.5, y: 1)
+                        .frame(width: thumbWidth, height: thumbHeight)
+                        .offset(x: thumbX)
+                }
+                .frame(height: thumbHeight)
+                .contentShape(Rectangle())
+                .gesture(
+                    DragGesture(minimumDistance: 0)
+                        .onChanged { drag in
+                            guard isEnabled else { return }
+                            let ratio = min(max((drag.location.x - thumbWidth / 2) / trackWidth, 0), 1)
+                            value = (ratio * 100.0).rounded()
+                        }
+                )
+            }
+            .frame(height: thumbHeight)
+
+            Text("\(Int(value.rounded()))")
+                .font(.system(size: 11, weight: .medium, design: .monospaced))
+                .foregroundStyle(Color(red: 0.35, green: 0.38, blue: 0.44))
+                .frame(width: 24, alignment: .trailing)
+        }
+        .opacity(isEnabled ? 1.0 : 0.42)
     }
 }
