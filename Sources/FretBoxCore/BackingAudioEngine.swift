@@ -478,3 +478,168 @@ public final class BackingAudioEngine: @unchecked Sendable {
         engine.prepare()
     }
 }
+
+// MARK: - Lick Preview Audio Player
+
+private final class LickPreviewState: @unchecked Sendable {
+    struct Voice {
+        var freq: Double = 440
+        var targetFreq: Double = 440
+        var phase: Double = 0
+        var env: Double = 0
+        var decay: Double = 0.9994
+        var vibratoDepth: Double = 0
+        var vibratoPhase: Double = 0
+    }
+
+    var sampleRate: Double = 44100.0
+    var steps: [ResolvedLickStep] = []
+    var bpm: Double = 108.0
+    var currentStepIndex: Int = 0
+    var samplesUntilNextStep: Double = 0
+    var isPlaying: Bool = false
+    var voices: [Voice] = [Voice(), Voice()]
+    var activeVoiceCount: Int = 0
+    var onFinished: (@Sendable () -> Void)?
+
+    func load(steps: [ResolvedLickStep], bpm: Double) {
+        self.steps = steps
+        self.bpm = min(max(bpm, 40), 300)
+        self.currentStepIndex = 0
+        self.samplesUntilNextStep = 0
+        self.activeVoiceCount = 0
+        self.isPlaying = !steps.isEmpty
+    }
+
+    func renderNextSample() -> Float {
+        guard isPlaying else { return 0 }
+
+        if samplesUntilNextStep <= 0 {
+            if currentStepIndex >= steps.count {
+                // Let final note ring briefly then stop
+                if activeVoiceCount == 0 || voices[0].env < 0.008 {
+                    isPlaying = false
+                    if let cb = onFinished {
+                        DispatchQueue.main.async { cb() }
+                    }
+                    return 0
+                }
+            } else {
+                let step = steps[currentStepIndex]
+                activeVoiceCount = min(step.notes.count, 2)
+                let durationSec = max(step.rhythm.beats * (60.0 / bpm), 0.12)
+                for i in 0..<activeVoiceCount {
+                    let note = step.notes[i]
+                    let baseFreq = BackingAudioConfig.midiToFrequency(note.midiNote)
+                    voices[i].freq = baseFreq
+                    if note.suffix.contains("b") {
+                        voices[i].targetFreq = BackingAudioConfig.midiToFrequency(note.midiNote + 2)
+                    } else if note.suffix.contains("¼") {
+                        voices[i].targetFreq = baseFreq * pow(2.0, 0.5 / 12.0)
+                    } else {
+                        voices[i].targetFreq = baseFreq
+                    }
+                    voices[i].phase = 0
+                    voices[i].env = 0.95
+                    let decayTime = note.suffix.contains("~") ? max(durationSec * 1.35, 0.55) : max(durationSec * 1.05, 0.22)
+                    voices[i].decay = exp(-3.2 / max(decayTime * sampleRate, 1.0))
+                    voices[i].vibratoDepth = note.suffix.contains("~") ? 0.008 : 0.0
+                    voices[i].vibratoPhase = 0
+                }
+                samplesUntilNextStep = durationSec * sampleRate
+                currentStepIndex += 1
+            }
+        }
+        samplesUntilNextStep -= 1.0
+
+        let twoPi = Double.pi * 2.0
+        var mix: Double = 0
+        for i in 0..<activeVoiceCount where voices[i].env > 0.0005 {
+            // Smooth pitch bend toward targetFreq
+            voices[i].freq += (voices[i].targetFreq - voices[i].freq) * (12.0 / sampleRate)
+            var instantaneousFreq = voices[i].freq
+            if voices[i].vibratoDepth > 0 {
+                voices[i].vibratoPhase += twoPi * 5.5 / sampleRate
+                instantaneousFreq *= (1.0 + sin(voices[i].vibratoPhase) * voices[i].vibratoDepth)
+            }
+            voices[i].phase += twoPi * instantaneousFreq / sampleRate
+            if voices[i].phase > twoPi { voices[i].phase -= twoPi }
+            let p = voices[i].phase
+            // Bright plucked electric guitar harmonic profile
+            let pluck = sin(p) * 0.50 + sin(p * 2.0) * 0.28 + sin(p * 3.0) * 0.14 + sin(p * 4.0) * 0.08
+            mix += pluck * voices[i].env * 0.55
+            voices[i].env *= voices[i].decay
+        }
+
+        return Float(tanh(mix * 0.95))
+    }
+}
+
+public final class LickPreviewPlayer: @unchecked Sendable {
+    private let engine = AVAudioEngine()
+    private let stateLock = OSAllocatedUnfairLock(initialState: LickPreviewState())
+    private var sourceNode: AVAudioSourceNode?
+    private var isConfigured = false
+
+    public init() {}
+
+    deinit {
+        stop()
+    }
+
+    public func play(steps: [ResolvedLickStep], bpm: Double, onFinished: (@Sendable () -> Void)? = nil) throws {
+        configureIfNeeded()
+        stateLock.withLock { state in
+            state.onFinished = onFinished
+            state.load(steps: steps, bpm: bpm)
+        }
+        if !engine.isRunning {
+            try engine.start()
+        }
+    }
+
+    public func stop() {
+        stateLock.withLock { state in
+            state.isPlaying = false
+        }
+        if engine.isRunning {
+            engine.pause()
+        }
+    }
+
+    private func configureIfNeeded() {
+        guard !isConfigured else { return }
+        isConfigured = true
+
+        let mainMixer = engine.mainMixerNode
+        let outputNode = engine.outputNode
+        let outputFormat = outputNode.outputFormat(forBus: 0)
+        let sampleRate = outputFormat.sampleRate > 0 ? outputFormat.sampleRate : 44100.0
+        guard let renderFormat = AVAudioFormat(standardFormatWithSampleRate: sampleRate, channels: 2) else { return }
+
+        stateLock.withLock { state in
+            state.sampleRate = sampleRate
+        }
+
+        let lock = self.stateLock
+        let node = AVAudioSourceNode(format: renderFormat) { _, _, frameCount, audioBufferList -> OSStatus in
+            lock.withLockUnchecked { state in
+                let ablPointer = UnsafeMutableAudioBufferListPointer(audioBufferList)
+                for frame in 0..<Int(frameCount) {
+                    let sample = state.renderNextSample()
+                    for buffer in ablPointer {
+                        let ptr = buffer.mData?.assumingMemoryBound(to: Float.self)
+                        ptr?[frame] = sample
+                    }
+                }
+            }
+            return noErr
+        }
+
+        self.sourceNode = node
+        engine.attach(node)
+        engine.connect(node, to: mainMixer, format: renderFormat)
+        engine.connect(mainMixer, to: outputNode, format: nil)
+        engine.prepare()
+    }
+}

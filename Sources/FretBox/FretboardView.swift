@@ -226,35 +226,11 @@ struct FretboardView: View {
                         }
 
                         if showLickTab {
-                            let tabLines = item.renderTabLines(
-                                root: state.activeContext.root,
-                                instrument: state.settings.instrument
-                            )
-                            HStack(alignment: .top, spacing: 14) {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text("TAB: \(item.lickTitle)")
-                                        .font(.system(size: 11.5 * min(textScale, 1.25), weight: .bold))
-                                        .foregroundStyle(theme.secondaryText)
-                                    Text("b:チョーキング  ¼:クォーター  h/p:ハンマリング/プリング  /:スライド  ~:ビブラート")
-                                        .font(.system(size: 10 * min(textScale, 1.15)))
-                                        .foregroundStyle(theme.secondaryText.opacity(0.8))
-                                    Text(tabLines.joined(separator: "\n"))
-                                        .font(.system(size: 12.5 * min(textScale, 1.3), weight: .medium, design: .monospaced))
-                                        .foregroundStyle(theme.primaryText)
-                                        .lineSpacing(1.5)
-                                        .padding(.top, 2)
-                                }
-                                Spacer(minLength: 0)
-                            }
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 8)
-                            .background(
-                                RoundedRectangle(cornerRadius: 6)
-                                    .fill(theme.cardBackground)
-                                    .overlay(
-                                        RoundedRectangle(cornerRadius: 6)
-                                            .stroke(theme.cardBorder, lineWidth: 1)
-                                    )
+                            LickTabView(
+                                state: state,
+                                item: item,
+                                theme: theme,
+                                textScale: textScale
                             )
                         }
                     }

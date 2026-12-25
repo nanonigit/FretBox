@@ -45,6 +45,7 @@ final class AppState {
     private static let storageKey = "com.nanonigit.FretBox.settings.v5"
 
     private let audioEngine = BackingAudioEngine()
+    private let lickPreviewPlayer = LickPreviewPlayer()
 
     // MARK: - Persisted Settings
     var settings: PersistedSettings {
@@ -56,6 +57,7 @@ final class AppState {
 
     // MARK: - Ephemeral UI & Transport State
     var isPlaying: Bool = false
+    var isPreviewingLick: Bool = false
     var currentBarIndex: Int = 0
     var currentBeatIndex: Int = -1
     var showSettings: Bool = true
@@ -152,6 +154,27 @@ final class AppState {
         audioEngine.stop()
         isPlaying = false
         currentBeatIndex = -1
+    }
+
+    func previewLick(item: ScaleTipItem) {
+        audioErrorMessage = nil
+        let resolved = item.resolvedSteps(root: activeContext.root, instrument: settings.instrument)
+        do {
+            isPreviewingLick = true
+            try lickPreviewPlayer.play(steps: resolved, bpm: Double(settings.bpm)) { [weak self] in
+                Task { @MainActor [weak self] in
+                    self?.isPreviewingLick = false
+                }
+            }
+        } catch {
+            isPreviewingLick = false
+            audioErrorMessage = "フレーズの試聴を開始できませんでした: \(error.localizedDescription)"
+        }
+    }
+
+    func stopLickPreview() {
+        lickPreviewPlayer.stop()
+        isPreviewingLick = false
     }
 
     func selectBar(_ index: Int) {

@@ -15,22 +15,80 @@ public struct LickNote: Equatable, Sendable {
     }
 }
 
-public struct LickStep: Equatable, Sendable {
-    public let notes: [LickNote]
+public enum LickRhythm: Equatable, Sendable {
+    case quarter
+    case eighth
+    case triplet
+    case sixteenth
+    case half
 
-    public init(_ string: Int, _ offset: Int, _ suffix: String = "") {
-        self.notes = [LickNote(string, offset, suffix)]
+    public var beats: Double {
+        switch self {
+        case .quarter: return 1.0
+        case .eighth: return 0.5
+        case .triplet: return 1.0 / 3.0
+        case .sixteenth: return 0.25
+        case .half: return 2.0
+        }
     }
 
-    public init(notes: [LickNote]) {
+    public var beamCount: Int {
+        switch self {
+        case .quarter, .half: return 0
+        case .eighth, .triplet: return 1
+        case .sixteenth: return 2
+        }
+    }
+}
+
+public struct ResolvedLickNote: Equatable, Sendable {
+    public let stringIndex: Int // 0 = highest string
+    public let fret: Int
+    public let suffix: String
+    public let midiNote: Int
+
+    public init(stringIndex: Int, fret: Int, suffix: String, midiNote: Int) {
+        self.stringIndex = stringIndex
+        self.fret = fret
+        self.suffix = suffix
+        self.midiNote = midiNote
+    }
+}
+
+public struct ResolvedLickStep: Equatable, Sendable, Identifiable {
+    public let id: Int
+    public let notes: [ResolvedLickNote]
+    public let rhythm: LickRhythm
+    public let beatPosition: Double
+
+    public init(id: Int, notes: [ResolvedLickNote], rhythm: LickRhythm, beatPosition: Double) {
+        self.id = id
         self.notes = notes
+        self.rhythm = rhythm
+        self.beatPosition = beatPosition
+    }
+}
+
+public struct LickStep: Equatable, Sendable {
+    public let notes: [LickNote]
+    public let rhythm: LickRhythm?
+
+    public init(_ string: Int, _ offset: Int, _ suffix: String = "", rhythm: LickRhythm? = nil) {
+        self.notes = [LickNote(string, offset, suffix)]
+        self.rhythm = rhythm
+    }
+
+    public init(notes: [LickNote], rhythm: LickRhythm? = nil) {
+        self.notes = notes
+        self.rhythm = rhythm
     }
 
     public static func doubleStop(
         _ s1: Int, _ o1: Int, _ suf1: String = "",
-        _ s2: Int, _ o2: Int, _ suf2: String = ""
+        _ s2: Int, _ o2: Int, _ suf2: String = "",
+        rhythm: LickRhythm? = nil
     ) -> LickStep {
-        LickStep(notes: [LickNote(s1, o1, suf1), LickNote(s2, o2, suf2)])
+        LickStep(notes: [LickNote(s1, o1, suf1), LickNote(s2, o2, suf2)], rhythm: rhythm)
     }
 }
 
@@ -45,6 +103,82 @@ public struct ScaleTipItem: Equatable, Sendable {
         self.text = text
         self.lickTitle = lickTitle
         self.steps = steps
+    }
+
+    /// Infers musical rhythm feel for the lick when individual step rhythms are not explicitly overridden.
+    public var defaultGrooveRhythm: LickRhythm {
+        let combined = "\(styleName) \(lickTitle) \(text)"
+        if combined.contains("3連") || combined.contains("トリプル") || combined.contains("ジプシー") {
+            return .triplet
+        }
+        if combined.contains("16ビート") || combined.contains("高速") || combined.contains("速弾き") || combined.contains("オルタネイト") {
+            return .sixteenth
+        }
+        if combined.contains("ターンアラウンド") || combined.contains("オクターブ") || combined.contains("6度ダブルストップ") {
+            return .quarter
+        }
+        return .eighth
+    }
+
+    /// Resolves key-transposed notes with beat positions and rhythms for vector TAB rendering and audio preview.
+    public func resolvedSteps(root: PitchClass, instrument: Instrument) -> [ResolvedLickStep] {
+        let baseAnchor = (root.rawValue - 4 + 12) % 12
+        let minOffset = steps.flatMap(\.notes).map(\.offset).min() ?? 0
+        let anchor = (baseAnchor + minOffset < 0) ? (baseAnchor + 12) : baseAnchor
+        let groove = defaultGrooveRhythm
+
+        var result: [ResolvedLickStep] = []
+        var cursorBeat = 0.0
+
+        for (idx, step) in steps.enumerated() {
+            let isLast = (idx == steps.count - 1)
+            let hasSustain = step.notes.contains(where: { $0.suffix.contains("~") })
+            let stepRhythm: LickRhythm
+            if let explicit = step.rhythm {
+                stepRhythm = explicit
+            } else if isLast && hasSustain {
+                stepRhythm = (groove == .quarter) ? .half : .quarter
+            } else if groove == .triplet && idx >= steps.count - 2 && steps.count % 3 != 0 {
+                // e.g. 8-note triplet lick: 3 + 3 + eighth + quarter
+                stepRhythm = isLast ? .quarter : .eighth
+            } else {
+                stepRhythm = groove
+            }
+
+            let resolvedNotes: [ResolvedLickNote] = step.notes.map { note in
+                let gString = max(0, min(note.string - 1, 5))
+                let gFret = max(0, anchor + note.offset)
+                let gMidi = Instrument.guitar.openStringMidiNotes[gString] + gFret
+
+                switch instrument {
+                case .guitar:
+                    return ResolvedLickNote(stringIndex: gString, fret: gFret, suffix: note.suffix, midiNote: gMidi)
+                case .bass:
+                    let targetMidi = gMidi - 12
+                    var bestString = 0
+                    var bestFret = gFret
+                    var bestDist = Int.max
+                    for (bIdx, openMidi) in Instrument.bass.openStringMidiNotes.enumerated() {
+                        let f = targetMidi - openMidi
+                        if f >= 0 && f <= 20 {
+                            let dist = abs(f - anchor)
+                            if dist < bestDist {
+                                bestDist = dist
+                                bestString = bIdx
+                                bestFret = f
+                            }
+                        }
+                    }
+                    let bMidi = Instrument.bass.openStringMidiNotes[bestString] + bestFret
+                    return ResolvedLickNote(stringIndex: bestString, fret: bestFret, suffix: note.suffix, midiNote: bMidi)
+                }
+            }
+
+            result.append(ResolvedLickStep(id: idx, notes: resolvedNotes, rhythm: stepRhythm, beatPosition: cursorBeat))
+            cursorBeat += stepRhythm.beats
+        }
+
+        return result
     }
 
     /// Renders a key-transposed monospaced TAB string for guitar (6 strings) or bass (4 strings).
