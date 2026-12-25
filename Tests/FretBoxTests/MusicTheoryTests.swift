@@ -215,6 +215,17 @@ struct MusicTheoryTests {
                 #expect(guitarLines.count == 6)
                 #expect(bassLines.count == 4)
             }
+
+            let bassAdvice = ImprovAdvisor.advice(
+                context: sCtx,
+                superimposition: .currentChord,
+                voicing: .tetrad,
+                displayMode: .scaleOnly,
+                labelMode: .degree,
+                instrument: .bass
+            )
+            #expect(bassAdvice.items.count >= 4)
+            #expect(!bassAdvice.items.contains(where: { $0.styleName.contains("Stevie Ray Vaughan") }))
         }
     }
 }

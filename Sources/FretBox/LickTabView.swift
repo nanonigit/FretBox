@@ -44,7 +44,9 @@ struct LickTabView: View {
                     )
                     .foregroundStyle(theme.secondaryText)
 
-                Text("b:チョーキング  ¼:クォーター  h/p:ハンマリング/プリング  /:スライド  ~:ビブラート")
+                Text(state.settings.instrument == .guitar
+                     ? "b:チョーキング  ¼:クォーター  h/p:ハンマリング/プリング  /:スライド  ~:ビブラート"
+                     : "h/p:ハンマリング/プリング  /:スライド  ~:ビブラート")
                     .font(.system(size: 10 * min(textScale, 1.15)))
                     .foregroundStyle(theme.secondaryText.opacity(0.82))
                     .lineLimit(1)

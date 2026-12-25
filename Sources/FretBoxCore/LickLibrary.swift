@@ -850,3 +850,186 @@ public enum LickLibrary {
         }
     }
 }
+
+// MARK: - Overlay Scale Hybrid Lick Generator
+
+public enum OverlayLickGenerator {
+    public static func hybridTips(
+        primary: ScaleType,
+        secondary: ScaleType,
+        root: PitchClass,
+        preferFlat: Bool,
+        labelMode: MarkerLabelMode,
+        instrument: Instrument
+    ) -> [ScaleTipItem] {
+        guard primary != secondary else { return [] }
+
+        let primarySet = Set(primary.intervals)
+        let addedIntervals = secondary.intervals.filter { !primarySet.contains($0) }.sorted()
+
+        func tok(_ semitones: Int) -> String {
+            switch labelMode {
+            case .degree:
+                return secondary.degreeLabel(forInterval: semitones)
+            case .noteName:
+                let deg = secondary.degreeLabel(forInterval: semitones)
+                let noteName = root.transposed(by: semitones).displayName(preferFlat: preferFlat)
+                return "\(deg)（\(noteName)）"
+            }
+        }
+
+        func b(_ bassString: Int, _ offset: Int, _ suffix: String = "", rhythm: LickRhythm? = nil) -> LickStep {
+            LickStep(bassString + 2, offset, suffix, rhythm: rhythm)
+        }
+
+        let pair: Set<ScaleType> = [primary, secondary]
+
+        // 1. Curated iconic hybrid combinations (Guitar & Bass)
+        if pair == [.minorPentatonic, .dorian] {
+            if instrument == .bass {
+                return [
+                    ScaleTipItem(
+                        styleName: "重ね技：Jaco / Pino 風",
+                        text: "マイナーペンタの骨組みに、ドリアンの\(tok(2))と\(tok(9))を差し込むと、一発モノのグルーヴが一気に都会的になります。",
+                        lickTitle: "ペンタ＋ドリアン（2・6度）ポケットライン",
+                        steps: [b(4, 0), b(4, 2), b(4, 3), b(3, 2), b(3, 4), b(2, 0), b(2, 2), b(3, 4, "~")]
+                    ),
+                    ScaleTipItem(
+                        styleName: "重ね技：Bootsy / ファンク風",
+                        text: "ペンタの\(tok(10))→\(tok(0))にドリアン特性音の\(tok(9))を1音だけ足すだけで、ファンクの洒落たフィルが完成します。",
+                        lickTitle: "ドリアン6度差し込みファンクフィル",
+                        steps: [b(4, 0, "", rhythm: .quarter), b(2, 0, "h"), b(2, 2), b(1, 0), b(2, -1), b(2, 0), b(2, 2, "~", rhythm: .quarter)]
+                    )
+                ]
+            } else {
+                return [
+                    ScaleTipItem(
+                        styleName: "重ね技：Santana / Carlton 風",
+                        text: "マイナーペンタの定番運指に、ドリアン特有の\(tok(2))と\(tok(9))を1音ずつ混ぜるだけで、おしゃれなフュージョン感が出ます。",
+                        lickTitle: "ペンタ＋ドリアン（2・6度）歌うライン",
+                        steps: [LickStep(4, 2), LickStep(3, -1, "h"), LickStep(3, 0), LickStep(3, 2), LickStep(2, 0), LickStep(2, 2, "~"), LickStep(2, 0), LickStep(3, 0, "~")]
+                    ),
+                    ScaleTipItem(
+                        styleName: "重ね技：Robben Ford 風",
+                        text: "マイナーペンタの\(tok(3))とドリアンの\(tok(9))を行き来すると、ブルージーさと都会的なジャズ感が絶妙に融合します。",
+                        lickTitle: "♭3とナチュラル6度のハイブリッド",
+                        steps: [LickStep(3, 0), LickStep(2, 2), LickStep(2, 3), LickStep(2, 2), LickStep(2, 0), LickStep(3, 2), LickStep(3, 0), LickStep(4, 2, "~")]
+                    )
+                ]
+            }
+        }
+
+        if pair == [.minorPentatonic, .majorPentatonic] {
+            if instrument == .bass {
+                return [
+                    ScaleTipItem(
+                        styleName: "重ね技：James Jamerson 風",
+                        text: "マイナーペンタの\(tok(3))からメジャーペンタの\(tok(4))へ半音ハンマリングすると、ソウル／R&Bの王道グルーヴになります。",
+                        lickTitle: "♭3→3 メジャー＆マイナー融合ベース",
+                        steps: [b(4, 0), b(4, 3, "h"), b(4, 4), b(3, 2), b(3, 4), b(2, 2), b(2, 0), b(4, 0, "~")]
+                    )
+                ]
+            } else {
+                return [
+                    ScaleTipItem(
+                        styleName: "重ね技：B.B. King / Clapton 風",
+                        text: "マイナーペンタの\(tok(3))からメジャーペンタの\(tok(4))へ滑らかに繋ぎ、\(tok(9))を混ぜると甘くブルージーな王道ソロになります。",
+                        lickTitle: "メジャー＆マイナーペンタ融合リック",
+                        steps: [LickStep(4, 2), LickStep(3, 0, "h"), LickStep(3, 1), LickStep(2, 0), LickStep(2, 2), LickStep(1, 0), LickStep(2, 3), LickStep(2, 0, "~")]
+                    ),
+                    ScaleTipItem(
+                        styleName: "重ね技：Eric Johnson 風",
+                        text: "上昇はメジャーペンタ（\(tok(2))・\(tok(4))・\(tok(9))）で明るく駆け上がり、下降はマイナーペンタで渋く着地する対比が強力です。",
+                        lickTitle: "上昇メジャー×下降マイナー・ハイブリッド",
+                        steps: [LickStep(4, 2), LickStep(3, -1), LickStep(3, 1), LickStep(2, 0), LickStep(2, 2), LickStep(2, 3, "p"), LickStep(2, 0), LickStep(3, 0, "~")]
+                    )
+                ]
+            }
+        }
+
+        if pair == [.minorPentatonic, .mixolydian] || pair == [.blues, .mixolydian] {
+            if instrument == .bass {
+                return [
+                    ScaleTipItem(
+                        styleName: "重ね技：Jaco / Rocco 風",
+                        text: "ペンタの太いボトムにミクソリディアンの\(tok(4))と\(tok(9))を混ぜると、ブルース＆ファンクの7thコード感がくっきり出ます。",
+                        lickTitle: "ペンタ＋ミクソリディアン 7thライン",
+                        steps: [b(4, 0), b(4, 3, "h"), b(4, 4), b(3, 2), b(3, 4), b(2, 0), b(2, 2), b(2, 0, "~")]
+                    )
+                ]
+            } else {
+                return [
+                    ScaleTipItem(
+                        styleName: "重ね技：Robben Ford / Larry Carlton 風",
+                        text: "マイナーペンタにミクソリディアンの\(tok(4))と\(tok(9))を融合させると、ブルース進行の7thコードでプロ級の説得力が出ます。",
+                        lickTitle: "ペンタ＋ミクソリディアン 7thハイブリッド",
+                        steps: [LickStep(3, 0, "h"), LickStep(3, 1), LickStep(2, 0), LickStep(2, 2), LickStep(2, 3), LickStep(2, 2), LickStep(2, 0), LickStep(3, 1, "~")]
+                    )
+                ]
+            }
+        }
+
+        // 2. Dynamic universal hybrid generator for ANY other scale combination!
+        guard !addedIntervals.isEmpty else { return [] }
+        let addedNames = addedIntervals.prefix(3).map(tok).joined(separator: "・")
+
+        // Build a playable ascending-and-resolving TAB using root + primary anchor + added color tones
+        let candidateIntervals = [0] + Array(primary.intervals.dropFirst().prefix(2)) + Array(addedIntervals.prefix(3)) + [0]
+        let dynamicSteps: [LickStep] = candidateIntervals.enumerated().map { idx, semitone in
+            let isLast = (idx == candidateIntervals.count - 1)
+            let suffix = isLast ? "~" : ""
+            if instrument == .bass {
+                let (bs, off) = bassPosition(forSemitone: semitone)
+                return b(bs, off, suffix, rhythm: isLast ? .quarter : .eighth)
+            } else {
+                let (gs, off) = guitarPosition(forSemitone: semitone)
+                return LickStep(gs, off, suffix, rhythm: isLast ? .quarter : .eighth)
+            }
+        }
+
+        return [
+            ScaleTipItem(
+                styleName: "重ね技：\(primary.shortName)×\(secondary.shortName)",
+                text: "\(primary.shortName)を軸に、重ねた\(secondary.shortName)の追加音「\(addedNames)」を経過音やアクセントで混ぜると独特のカラーが出ます。",
+                lickTitle: "\(secondary.shortName)の追加音（\(addedNames)）ブレンド",
+                steps: dynamicSteps
+            )
+        ]
+    }
+
+    private static func guitarPosition(forSemitone s: Int) -> (Int, Int) {
+        switch ((s % 12) + 12) % 12 {
+        case 0: return (4, 2)
+        case 1: return (4, 3)
+        case 2: return (3, -1)
+        case 3: return (3, 0)
+        case 4: return (3, 1)
+        case 5: return (3, 2)
+        case 6: return (3, 3)
+        case 7: return (2, 0)
+        case 8: return (2, 1)
+        case 9: return (2, 2)
+        case 10: return (2, 3)
+        case 11: return (2, 4)
+        default: return (4, 2)
+        }
+    }
+
+    private static func bassPosition(forSemitone s: Int) -> (Int, Int) {
+        switch ((s % 12) + 12) % 12 {
+        case 0: return (4, 0)
+        case 1: return (4, 1)
+        case 2: return (4, 2)
+        case 3: return (4, 3)
+        case 4: return (3, -1)
+        case 5: return (3, 0)
+        case 6: return (3, 1)
+        case 7: return (3, 2)
+        case 8: return (3, 3)
+        case 9: return (3, 4)
+        case 10: return (2, 0)
+        case 11: return (2, 1)
+        default: return (4, 0)
+        }
+    }
+}

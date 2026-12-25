@@ -146,13 +146,15 @@ struct FretboardView: View {
             }
             .frame(height: cardHeight)
 
-            // Improvisation Advice + Tip Carousel + Guitarist-Style TAB + Hide/Show toggle
+            // Improvisation Advice + Tip Carousel + Artist-Style TAB + Hide/Show toggle
             let advice = ImprovAdvisor.advice(
                 context: state.activeContext,
                 superimposition: state.settings.superimposition,
                 voicing: state.settings.voicing,
                 displayMode: state.settings.displayMode,
-                labelMode: state.settings.labelMode
+                labelMode: state.settings.labelMode,
+                instrument: state.settings.instrument,
+                overlayScale: state.settings.overlayEnabled ? state.settings.overlayScale : nil
             )
             let tipCount = max(advice.items.count, 1)
             let safeTipIndex = ((tipIndex % tipCount) + tipCount) % tipCount
@@ -286,6 +288,15 @@ struct FretboardView: View {
             }
         }
         .onChange(of: state.activeContext.scale) { _, _ in
+            tipIndex = 0
+        }
+        .onChange(of: state.settings.instrument) { _, _ in
+            tipIndex = 0
+        }
+        .onChange(of: state.settings.overlayEnabled) { _, _ in
+            tipIndex = 0
+        }
+        .onChange(of: state.settings.overlayScale) { _, _ in
             tipIndex = 0
         }
     }

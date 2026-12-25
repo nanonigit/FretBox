@@ -916,7 +916,9 @@ public enum ImprovAdvisor {
         superimposition: SuperimpositionOption,
         voicing: VoicingSize,
         displayMode: FretboardDisplayMode,
-        labelMode: MarkerLabelMode = .noteName
+        labelMode: MarkerLabelMode = .noteName,
+        instrument: Instrument = .guitar,
+        overlayScale: ScaleType? = nil
     ) -> ImprovAdvice {
         let preferFlat = context.root.prefersFlats
         let chordBar = context.chordBar
@@ -964,13 +966,35 @@ public enum ImprovAdvisor {
             }
         }
 
-        // 2. Scale-specific practical improvisation tips & famous guitarist-style TAB licks
-        let items = LickLibrary.tips(
-            for: context.scale,
-            root: context.root,
-            preferFlat: preferFlat,
-            labelMode: labelMode
-        )
+        // 2. Hybrid overlay licks first when a secondary scale is overlaid, followed by instrument-specific scale licks
+        var items: [ScaleTipItem] = []
+        if let secondary = overlayScale, secondary != context.scale {
+            items.append(contentsOf: OverlayLickGenerator.hybridTips(
+                primary: context.scale,
+                secondary: secondary,
+                root: context.root,
+                preferFlat: preferFlat,
+                labelMode: labelMode,
+                instrument: instrument
+            ))
+        }
+
+        switch instrument {
+        case .guitar:
+            items.append(contentsOf: LickLibrary.tips(
+                for: context.scale,
+                root: context.root,
+                preferFlat: preferFlat,
+                labelMode: labelMode
+            ))
+        case .bass:
+            items.append(contentsOf: BassLickLibrary.tips(
+                for: context.scale,
+                root: context.root,
+                preferFlat: preferFlat,
+                labelMode: labelMode
+            ))
+        }
         return ImprovAdvice(primaryTip: primaryTip, items: items)
     }
 }
