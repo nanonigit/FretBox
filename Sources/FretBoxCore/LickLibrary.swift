@@ -51,6 +51,8 @@ public struct ResolvedLickNote: Equatable, Sendable {
 
     public var displayToken: String {
         if isGhost {
+            if suffix.contains("Td") { return "xTd" }
+            if suffix.contains("Tu") { return "xTu" }
             if suffix.contains("T") { return "xT" }
             if suffix.contains("P") { return "xP" }
             return "x"

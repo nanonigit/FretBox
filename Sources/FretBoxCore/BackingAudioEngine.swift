@@ -562,6 +562,7 @@ private final class LickPreviewState: @unchecked Sendable {
         var vibratoPhase: Double = 0
         var isGhost: Bool = false
         var isSlap: Bool = false
+        var isThumbUp: Bool = false
     }
 
     var sampleRate: Double = 44100.0
@@ -569,6 +570,7 @@ private final class LickPreviewState: @unchecked Sendable {
     var bpm: Double = 108.0
     var grooveFeel: GrooveFeel = .straight
     var instrument: Instrument = .guitar
+    var loop: Bool = false
     var currentStepIndex: Int = 0
     var samplesUntilNextStep: Double = 0
     var isPlaying: Bool = false
@@ -578,11 +580,12 @@ private final class LickPreviewState: @unchecked Sendable {
     var prevNoise: Double = 0
     var onFinished: (@Sendable () -> Void)?
 
-    func load(steps: [ResolvedLickStep], bpm: Double, grooveFeel: GrooveFeel, instrument: Instrument) {
+    func load(steps: [ResolvedLickStep], bpm: Double, grooveFeel: GrooveFeel, instrument: Instrument, loop: Bool) {
         self.steps = steps
         self.bpm = min(max(bpm, 40), 300)
         self.grooveFeel = grooveFeel
         self.instrument = instrument
+        self.loop = loop
         self.currentStepIndex = 0
         self.samplesUntilNextStep = 0
         self.activeVoiceCount = 0
@@ -603,15 +606,20 @@ private final class LickPreviewState: @unchecked Sendable {
 
         if samplesUntilNextStep <= 0 {
             if currentStepIndex >= steps.count {
-                let anyRinging = (0..<activeVoiceCount).contains(where: { voices[$0].env >= 0.008 })
-                if !anyRinging {
-                    isPlaying = false
-                    if let cb = onFinished {
-                        DispatchQueue.main.async { cb() }
+                if loop && !steps.isEmpty {
+                    currentStepIndex = 0
+                } else {
+                    let anyRinging = (0..<activeVoiceCount).contains(where: { voices[$0].env >= 0.008 })
+                    if !anyRinging {
+                        isPlaying = false
+                        if let cb = onFinished {
+                            DispatchQueue.main.async { cb() }
+                        }
+                        return 0
                     }
-                    return 0
                 }
-            } else {
+            }
+            if currentStepIndex < steps.count {
                 let step = steps[currentStepIndex]
                 let stepBeats: Double
                 if grooveFeel == .shuffle && step.rhythm == .eighth {
@@ -639,9 +647,11 @@ private final class LickPreviewState: @unchecked Sendable {
                         let isLegato = suf.contains("h") || suf.contains("p")
                         let isSlide = suf.contains("/")
                         let isSlap = suf.contains("T") || suf.contains("P")
+                        let isThumbUp = suf.contains("Tu")
 
                         voices[i].isGhost = isGhost
                         voices[i].isSlap = isSlap
+                        voices[i].isThumbUp = isThumbUp
 
                         if isGhost {
                             voices[i].freq = (instrument == .bass) ? 95.0 : 210.0
@@ -727,8 +737,11 @@ private final class LickPreviewState: @unchecked Sendable {
 
             let timbre: Double
             if instrument == .bass {
-                if voices[i].isSlap {
-                    // Punchy slap bass: deep fundamental + metallic upper harmonics
+                if voices[i].isThumbUp {
+                    // Crisp double-thumb upstroke (Tu): bright upper overtones
+                    timbre = sin(p) * 0.42 + sin(p * 2.0) * 0.28 + sin(p * 3.0) * 0.16 + sin(p * 5.0) * 0.14
+                } else if voices[i].isSlap {
+                    // Punchy slap bass (T / Td / P): deep fundamental + metallic upper harmonics
                     timbre = sin(p) * 0.48 + sin(p * 2.0) * 0.26 + sin(p * 3.0) * 0.14 + sin(p * 5.0) * 0.12
                 } else {
                     // Warm electric finger bass
@@ -765,15 +778,22 @@ public final class LickPreviewPlayer: @unchecked Sendable {
         bpm: Double,
         grooveFeel: GrooveFeel = .straight,
         instrument: Instrument = .guitar,
+        loop: Bool = false,
         onFinished: (@Sendable () -> Void)? = nil
     ) throws {
         configureIfNeeded()
         stateLock.withLock { state in
             state.onFinished = onFinished
-            state.load(steps: steps, bpm: bpm, grooveFeel: grooveFeel, instrument: instrument)
+            state.load(steps: steps, bpm: bpm, grooveFeel: grooveFeel, instrument: instrument, loop: loop)
         }
         if !engine.isRunning {
             try engine.start()
+        }
+    }
+
+    public func setLoop(_ enabled: Bool) {
+        stateLock.withLock { state in
+            state.loop = enabled
         }
     }
 

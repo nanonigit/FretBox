@@ -242,8 +242,8 @@ struct MusicTheoryTests {
         var seenSignatures = Set<String>()
         var proCount = 0
         var proExpressiveCount = 0
-        var bookCount = 0
-        let expressiveSuffixes: Set<String> = ["b", "½b", "¼", "h", "p", "/", "\\", "~", "x", "T", "P", "xT", "xP"]
+        var curatedPackCount = 0
+        let expressiveSuffixes: Set<String> = ["b", "½b", "¼", "h", "p", "/", "\\", "~", "x", "T", "P", "Td", "Tu", "xT", "xP", "xTd", "xTu"]
 
         for record in all {
             #expect(!record.steps.isEmpty)
@@ -260,11 +260,11 @@ struct MusicTheoryTests {
             #expect(!seenSignatures.contains(fullSig), "Duplicate note sequence detected for \(record.id)")
             seenSignatures.insert(fullSig)
 
-            if record.id.hasPrefix("book-") {
-                bookCount += 1
+            if record.id.hasPrefix("book-") || record.id.hasPrefix("pack-") {
+                curatedPackCount += 1
             }
 
-            if record.id.hasPrefix("pro-") || record.id.hasPrefix("book-") {
+            if record.id.hasPrefix("pro-") || record.id.hasPrefix("book-") || record.id.hasPrefix("pack-") {
                 proCount += 1
                 let hasRest = record.steps.contains(where: { $0.n.isEmpty })
                 let hasArticulation = record.steps.contains { step in
@@ -296,8 +296,8 @@ struct MusicTheoryTests {
             }
         }
 
-        #expect(bookCount == 42)
-        #expect(proCount >= 400)
+        #expect(curatedPackCount == 100)
+        #expect(proCount >= 470)
         #expect(Double(proExpressiveCount) / Double(max(1, proCount)) >= 0.80)
     }
 
@@ -416,17 +416,21 @@ struct MusicTheoryTests {
                 LickStep(notes: [], rhythm: .eighth), // rest
                 LickStep(notes: [LickNote(5, 2, "x")], rhythm: .eighth),
                 LickStep(notes: [LickNote(4, 2, "P")], rhythm: .eighth),
+                LickStep(notes: [LickNote(6, 0, "Td")], rhythm: .sixteenth),
+                LickStep(notes: [LickNote(6, 0, "Tu")], rhythm: .sixteenth),
                 LickStep(notes: [LickNote(3, 2, "½b")], rhythm: .quarter),
             ]
         )
         let resolved = tip.resolvedSteps(root: .a, instrument: .bass)
-        #expect(resolved.count == 5)
+        #expect(resolved.count == 7)
         #expect(resolved[0].notes.first?.displayToken.hasSuffix("T") == true)
         #expect(resolved[1].isRest == true)
         #expect(resolved[2].notes.first?.isGhost == true)
         #expect(resolved[2].notes.first?.displayToken == "x")
         #expect(resolved[3].notes.first?.displayToken.hasSuffix("P") == true)
-        #expect(resolved[4].notes.first?.suffix == "½b")
+        #expect(resolved[4].notes.first?.displayToken.hasSuffix("Td") == true)
+        #expect(resolved[5].notes.first?.displayToken.hasSuffix("Tu") == true)
+        #expect(resolved[6].notes.first?.suffix == "½b")
     }
 
     @Test("GrooveFeel shuffle ratios sum to 1 beat and scales map to compatible chords")

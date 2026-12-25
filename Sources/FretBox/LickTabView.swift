@@ -75,12 +75,38 @@ struct LickTabView: View {
 
                 Text(state.settings.instrument == .guitar
                      ? "b/½b/¼:ベンド  h/p:レガート  /:スライド  x:ゴースト  ~:ビブラート"
-                     : "T/P:スラップ(親指/プル)  x:ゴースト  h/p:レガート  /:スライド  ~:ビブラート")
+                     : "T/P:サム/プル  Td/Tu:ダブルサム  x:ゴースト  h/p:レガート  /:スライド")
                     .font(.system(size: 10 * min(textScale, 1.15)))
                     .foregroundStyle(theme.secondaryText.opacity(0.82))
                     .lineLimit(1)
 
                 Spacer(minLength: 6)
+
+                Button {
+                    state.loopLickPreview.toggle()
+                } label: {
+                    HStack(spacing: 3) {
+                        Image(systemName: "repeat")
+                            .font(.system(size: 10, weight: .bold))
+                        Text("リピート")
+                            .font(.system(size: 10.5 * min(textScale, 1.15), weight: .semibold))
+                    }
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 4)
+                    .background(
+                        RoundedRectangle(cornerRadius: 5)
+                            .fill(state.loopLickPreview
+                                  ? theme.accentBlue.opacity(theme.isDark ? 0.35 : 0.18)
+                                  : theme.controlBackground)
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 5)
+                                    .stroke(state.loopLickPreview ? theme.accentBlue : theme.controlBorder, lineWidth: 1)
+                            )
+                    )
+                    .foregroundStyle(state.loopLickPreview ? theme.accentBlue : theme.secondaryText)
+                }
+                .buttonStyle(.plain)
+                .help("フレーズ試聴をループ再生（無窮動トレーニングに最適）")
 
                 Button {
                     if state.isPreviewingLick {

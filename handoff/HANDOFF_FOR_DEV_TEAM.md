@@ -6,15 +6,21 @@
 
 ## 同梱ファイル
 
-1. **[curated_licks_pack.json](file:///Users/naoki/.gemini/antigravity/scratch/FretBox/handoff/curated_licks_pack.json)**
-   - **全42フレーズ**（ギター 27件 / ベース 15件、1・2・4小節、単体＋重ね技ハイブリッド）
-   - 全12キー移調時のフレット範囲 `0...22`・弦番号・IDユニーク性・`{d:...}` テンプレート構文を自動検証済み（エラー 0件）
-   - 従来の機械生成フレーズ（Box-1 固定・ニュアンス記号なし）と異なり、**休符（`n: []`）・ゴーストノート（`t: "x"`）・スラップ（`t: "T"` / `"P"`）・ダブルストップ・ポジション横断スライド・エンクロージャー**を実装しています。
-
-2. **[backing_patterns_spec.json](file:///Users/naoki/.gemini/antigravity/scratch/FretBox/handoff/backing_patterns_spec.json)**
+1. **[curated_licks_pack.json](file:///Users/naoki/.gemini/antigravity/scratch/FretBox/handoff/curated_licks_pack.json)**（総合パック：**42フレーズ** / ギター 27・ベース 15）
+2. **[pack_bossanova.json](file:///Users/naoki/.gemini/antigravity/scratch/FretBox/handoff/pack_bossanova.json)**（ボサ・ノヴァ特化：**12フレーズ** / ギター 8・ベース 4）
+   - 2小節ボサ・クラーベ、アンティシペーション（食いリズム）、maj9〜6/9分散、13th→♭13th、V7(♭9,♭13)、定番「ドン・ドゥドン」ボサ・ベース＆m7♭5対応
+3. **[pack_jazz_251.json](file:///Users/naoki/.gemini/antigravity/scratch/FretBox/handoff/pack_jazz_251.json)**（ジャズ・スタンダード II-V-I 特化：**16フレーズ** / ギター 10・ベース 6）
+   - 菅野メソッドの基本ジャズ語彙、リディアン・セブンス（II7 / ♭VII7）、メジャー＆マイナー II-V-I（IIm7♭5 → V7 alt/HMP5/combDim → ImMaj7）、循環 1-6-2-5 4小節、ウォーキング「挟み将棋」＆「ギザギザの法則」
+4. **[pack_mukyudo.json](file:///Users/naoki/.gemini/antigravity/scratch/FretBox/handoff/pack_mukyudo.json)**（無窮動ノンストップ・トレーニング特化：**14フレーズ** / ギター 10・ベース 4）
+   - 休符なしの一定音符連続＆最終音から1拍目へ永遠にループ可能な循環構造。コードトーン無窮動、テトラトニック（1-2-3-5）、4度連続（4th seq）、V7オルタード循環、1625 4小節サーキット
+5. **[pack_slap_bass.json](file:///Users/naoki/.gemini/antigravity/scratch/FretBox/handoff/pack_slap_bass.json)**（スラップ強化特化：**16フレーズ** / ベース 16）
+   - PART 1〜7 体系化：サム＆プル基礎 → 隣接弦＆同一弦プル → 16分休符＆連続プル → ダブルゴーストノート（`x-x`）→ ハンマリング＆プル連携 → ダブルサム（`Td`/`Tu`）＆ロータリー → スタイル別（ファンク／フュージョン／シティポップ／ブルース／ロック）
+6. **[backing_patterns_spec.json](file:///Users/naoki/.gemini/antigravity/scratch/FretBox/handoff/backing_patterns_spec.json)**
    - **追加コード進行 5種**：II-V-I メジャー／マイナー、ネオ・ソウル定番（IVmaj7-III7-VIm7-I7）、ファンク2コード（Im7-IV7）、ジャズ・ブルース（II-V型・#IVdim7経過入り）
    - **コードクオリティ別ウォーキングベース規則**：`m7b5` / `dim7` 上での `♭5(+6)` 対応と4拍目クロマチックアプローチ
    - **音楽理論修正仕様**：アッパーストラクチャー・トライアド3音固定、`combDim` / `hmp5Below` 度数ラベル適正化
+
+> **合計：100フレーズ**（全5 JSON ファイル横断で ID 重複ゼロ・全12キー移調時フレット `0...22` 範囲内・`{d:...}` 構文検証済み・エラー 0件）
 
 ---
 
@@ -30,14 +36,20 @@
 | 『脱オクターヴ・スラップ』『シティポップの名フレーズ40』 | サム（`T`）＆5th/6thプル（`P`）・ゴースト混在スラップ、♭3→3サムハンマリング、シティポップ16分シンコペーション＆スライド |
 | 『ウォーキング・ベース超入門』 | ギザギザの法則、コードクオリティ別（特に `m7♭5` / `dim7` の `♭5`）ウォーキング、4拍目クロマチックアプローチ、3連スキップ＆ゴースト |
 | 『最後まで読み通せるジャズ理論／アドリブ理論』『CAGEDシステム攻略ガイド』『鋼鉄の音楽理論』 | エンクロージャー、3度上アルペジオ、V7オルタード／コンディミ対称モチーフ／HMP5ビロウ解決、リディアン・アッパートライアド、ロクリアン♮2、CAGED横移動、増2度＆ディミニッシュ |
+| 『ボサ・ノヴァ・ギターが弾ける本 改訂版』 | 2小節ボサ・クラーベ、アンティシペーション（食いリズム）、maj9〜6/9分散、13th→♭13th、V7(♭9,♭13)、定番R-5thボサ・ベース |
+| 『菅野メソッドで学ぶ 知識ゼロからのジャズ・ギター』 | 循環（1-6-2-5）、II-V-I基本単語、リディアン・セブンス（II7 / ♭VII7）、ディミニッシュ経過、メジャー／マイナー解決 |
+| 『ギター無窮動トレーニング』 | 休符なしノンストップ循環構造、コードトーン無窮動、テトラトニック（1-2-3-5）、4度進行連続（4th seq）、偶数拍ピッキング＆奇数拍レガート |
+| 『一生使えるベース基礎トレ本 スラップ強化編』 | サム＆プル基礎、隣接弦／同一弦プル、16分休符＆連続プル、ダブルゴースト（`x-x`）、ハンマリング＆プル連携、ダブルサム（`Td`/`Tu`）＆ロータリー、7スタイル別ライン |
 
 ---
 
 ## 開発陣への取り込みメモ
 
 1. **スキーマ拡張の対応**：
-   - `curated_licks_pack.json` では休符を `{"n": [], "r": "8"}`、ゴーストノートを `"t": "x"`、ベーススラップを `"t": "T"` / `"P"` で表現しています。
-   - `LickPreviewPlayer` と `LickTabView` がこれらに対応したタイミングで、`overlayScale == nil` のレコードを `licks_single.json` へ、`overlayScale != nil` のレコードを `licks_overlay.json` へマージしてください。
+   - 追加テクニック記号：休符 `{"n": [], "r": "8"}`、ゴーストノート `"t": "x"`、ベーススラップ `"t": "T"`（サム）／`"P"`（プル）／`"Td"`（サムダウン）／`"Tu"`（サムアップ）。
+   - `LickPreviewPlayer` と `LickTabView` がこれらに対応したタイミングで、各パックの `overlayScale == nil` レコードを `licks_single.json` へ、`overlayScale != nil` レコードを `licks_overlay.json` へマージしてください。
+2. **無窮動パックのUI活用アイデア（任意）**：
+   - `pack_mukyudo.json` の全14フレーズは「最終音から1拍目へ切れ目なく戻るループ構造」になっているため、試聴再生の **リピート（ループ再生）トグル** や **＋5 BPM自動テンポアップ** 機能と組み合わせると最強の基礎トレ機能になります。
 2. **現行スキーマへの即時取り込みが必要な場合**：
    - もし休符対応前でも先行投入したい場合は、`n: []` ステップを一時フィルタしつつ取り込むか、まず `PhraseStepDTO` / `LickPreviewPlayer` の休符・`x`・`T`/`P` 対応（10〜20行程度の変更）を先に入れるのがおすすめです。
 3. **さらなる横展開**：

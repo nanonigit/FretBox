@@ -70,6 +70,11 @@ final class AppState {
     // MARK: - Ephemeral UI & Transport State
     var isPlaying: Bool = false
     var isPreviewingLick: Bool = false
+    var loopLickPreview: Bool = false {
+        didSet {
+            lickPreviewPlayer.setLoop(loopLickPreview)
+        }
+    }
     var currentBarIndex: Int = 0
     var currentBeatIndex: Int = -1
     var showSettings: Bool = true
@@ -183,7 +188,8 @@ final class AppState {
                 steps: resolved,
                 bpm: Double(settings.bpm),
                 grooveFeel: settings.grooveFeel,
-                instrument: settings.instrument
+                instrument: settings.instrument,
+                loop: loopLickPreview
             ) { [weak self] in
                 Task { @MainActor [weak self] in
                     self?.isPreviewingLick = false
