@@ -184,5 +184,30 @@ struct MusicTheoryTests {
         )
         #expect(dorianAdvice.primaryTip == nil)
         #expect(dorianAdvice.scaleTip.contains("F♯"))
+        #expect(dorianAdvice.scaleTips.count == 4)
+
+        // Every scale should provide 4 distinct tips
+        for scale in ScaleType.allCases {
+            let sCtx = FretboardCalculator.activeContext(
+                key: .a,
+                selectedScale: scale,
+                overlayEnabled: false,
+                overlayScale: .majorPentatonic,
+                followChordScale: false,
+                v7Override: .none,
+                superimposition: .currentChord,
+                voicing: .tetrad,
+                activeBar: ChordBar(id: 0, root: .a, quality: .m7)
+            )
+            let sAdvice = ImprovAdvisor.advice(
+                context: sCtx,
+                superimposition: .currentChord,
+                voicing: .tetrad,
+                displayMode: .scaleOnly,
+                labelMode: .degree
+            )
+            #expect(sAdvice.scaleTips.count >= 4)
+            #expect(Set(sAdvice.scaleTips).count == sAdvice.scaleTips.count)
+        }
     }
 }

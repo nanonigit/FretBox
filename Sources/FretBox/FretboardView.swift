@@ -12,6 +12,7 @@ struct FretboardView: View {
     @State private var draftEndFret: Int? = nil
     @State private var resizingBoxID: UUID? = nil
     @State private var resizingEdge: ResizeEdge? = nil
+    @State private var tipIndex: Int = 0
 
     private enum ResizeEdge {
         case left
@@ -144,7 +145,7 @@ struct FretboardView: View {
             }
             .frame(height: cardHeight)
 
-            // Improvisation Advice + Hide/Show toggle
+            // Improvisation Advice + Tip Carousel + Hide/Show toggle
             let advice = ImprovAdvisor.advice(
                 context: state.activeContext,
                 superimposition: state.settings.superimposition,
@@ -152,23 +153,67 @@ struct FretboardView: View {
                 displayMode: state.settings.displayMode,
                 labelMode: state.settings.labelMode
             )
+            let tipCount = max(advice.scaleTips.count, 1)
+            let safeTipIndex = ((tipIndex % tipCount) + tipCount) % tipCount
+            let currentScaleTip = advice.scaleTips.isEmpty ? "" : advice.scaleTips[safeTipIndex]
 
             HStack(alignment: .top, spacing: 12) {
-                VStack(alignment: .leading, spacing: 4) {
+                VStack(alignment: .leading, spacing: 6) {
                     if let primaryTip = advice.primaryTip {
                         Text(primaryTip)
-                            .font(.system(size: 12 * textScale, weight: .bold))
+                            .font(.system(size: 15 * textScale, weight: .bold))
                             .foregroundStyle(theme.isDark ? Color(red: 0.99, green: 0.84, blue: 0.36) : Color(red: 0.14, green: 0.16, blue: 0.22))
                             .fixedSize(horizontal: false, vertical: true)
                     }
 
-                    Text(advice.scaleTip)
-                        .font(.system(size: 11.5 * textScale, weight: .medium))
-                        .foregroundStyle(theme.primaryText.opacity(0.88))
-                        .fixedSize(horizontal: false, vertical: true)
+                    HStack(alignment: .center, spacing: 8) {
+                        HStack(spacing: 3) {
+                            Button {
+                                tipIndex = (safeTipIndex - 1 + tipCount) % tipCount
+                            } label: {
+                                Text("◁")
+                                    .font(.system(size: 11 * min(textScale, 1.25), weight: .bold))
+                                    .frame(width: 24, height: 22)
+                                    .background(
+                                        RoundedRectangle(cornerRadius: 4)
+                                            .fill(theme.controlBackground)
+                                            .overlay(RoundedRectangle(cornerRadius: 4).stroke(theme.controlBorder, lineWidth: 1))
+                                    )
+                                    .foregroundStyle(theme.primaryText)
+                            }
+                            .buttonStyle(.plain)
+                            .help("前のヒント")
+
+                            Text("\(safeTipIndex + 1)/\(tipCount)")
+                                .font(.system(size: 11.5 * min(textScale, 1.25), weight: .semibold, design: .monospaced))
+                                .foregroundStyle(theme.secondaryText)
+                                .frame(minWidth: 28)
+
+                            Button {
+                                tipIndex = (safeTipIndex + 1) % tipCount
+                            } label: {
+                                Text("▷")
+                                    .font(.system(size: 11 * min(textScale, 1.25), weight: .bold))
+                                    .frame(width: 24, height: 22)
+                                    .background(
+                                        RoundedRectangle(cornerRadius: 4)
+                                            .fill(theme.controlBackground)
+                                            .overlay(RoundedRectangle(cornerRadius: 4).stroke(theme.controlBorder, lineWidth: 1))
+                                    )
+                                    .foregroundStyle(theme.primaryText)
+                            }
+                            .buttonStyle(.plain)
+                            .help("次のヒント")
+                        }
+
+                        Text("ヒント：\(currentScaleTip)")
+                            .font(.system(size: 14.5 * textScale, weight: .medium))
+                            .foregroundStyle(theme.primaryText.opacity(0.94))
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
 
                     Text("囲みの ● を動かして幅を調整、指板をドラッグして新しい囲みを作れます（最大6個）。")
-                        .font(.system(size: 10.5 * textScale))
+                        .font(.system(size: 12 * textScale))
                         .foregroundStyle(theme.secondaryText)
                 }
 
@@ -193,6 +238,9 @@ struct FretboardView: View {
                 }
                 .buttonStyle(.plain)
             }
+        }
+        .onChange(of: state.activeContext.scale) { _, _ in
+            tipIndex = 0
         }
     }
 
