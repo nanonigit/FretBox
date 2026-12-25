@@ -76,9 +76,15 @@ public struct PhraseRecord: Codable, Equatable, Sendable, Identifiable {
     public var resolvedBarCount: Int {
         if let bars { return bars }
         let defaultBeats = Self.parseRhythm(groove)?.beats ?? 0.5
-        let total = steps.reduce(0.0) { $0 + (Self.parseRhythm($1.r)?.beats ?? defaultBeats) }
-        if total > 8.5 { return 4 }
-        if total > 4.25 { return 2 }
+        var cursor = 0.0
+        var lastStart = 0.0
+        for step in steps {
+            lastStart = cursor
+            cursor += (Self.parseRhythm(step.r)?.beats ?? defaultBeats)
+        }
+        let barIdx = Int(floor((lastStart + 0.001) / 4.0)) + 1
+        if barIdx >= 3 { return 4 }
+        if barIdx == 2 { return 2 }
         return 1
     }
 

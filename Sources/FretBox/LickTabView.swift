@@ -18,8 +18,8 @@ struct LickTabView: View {
             ? ["e", "B", "G", "D", "A", "E"]
             : ["G", "D", "A", "E"]
 
-        let totalBeats = resolved.last.map { $0.beatPosition + $0.rhythm.beats } ?? 4.0
-        let totalBars = max(item.barCount, max(1, Int(ceil((totalBeats - 0.01) / 4.0))))
+        let lastNoteStartBar = resolved.last.map { Int(floor(($0.beatPosition + 0.001) / 4.0)) + 1 } ?? 1
+        let totalBars = max(1, lastNoteStartBar)
 
         let leftLabelWidth: CGFloat = 24.0
         let usableWidth = max(containerWidth - leftLabelWidth - 28.0, 260.0)
