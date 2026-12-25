@@ -202,29 +202,13 @@ struct ContentView: View {
 
                 TextField("BPM", value: $state.settings.bpm, format: .number)
                     .textFieldStyle(.roundedBorder)
-                    .font(.system(size: 14, weight: .bold, design: .monospaced))
+                    .font(.system(size: 13, weight: .bold, design: .monospaced))
                     .multilineTextAlignment(.center)
-                    .frame(width: 56)
+                    .frame(width: 54)
 
-                VStack(spacing: 1) {
-                    Button {
-                        state.adjustBPM(by: 1)
-                    } label: {
-                        Image(systemName: "chevron.up")
-                            .font(.system(size: 8, weight: .bold))
-                            .frame(width: 18, height: 11)
-                    }
-                    .buttonStyle(.bordered)
-
-                    Button {
-                        state.adjustBPM(by: -1)
-                    } label: {
-                        Image(systemName: "chevron.down")
-                            .font(.system(size: 8, weight: .bold))
-                            .frame(width: 18, height: 11)
-                    }
-                    .buttonStyle(.bordered)
-                }
+                Stepper("", value: $state.settings.bpm, in: 40...300)
+                    .labelsHidden()
+                    .controlSize(.small)
             }
 
             Spacer(minLength: 8)
