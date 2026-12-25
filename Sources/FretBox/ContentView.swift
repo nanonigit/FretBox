@@ -5,6 +5,7 @@ struct ContentView: View {
     @Bindable var state: AppState
     @Environment(\.colorScheme) private var colorScheme
     @State private var showFavoritesPopover: Bool = false
+    @State private var practiceTipIndex: Int = 0
 
     private var theme: AppTheme { AppTheme(colorScheme: colorScheme) }
     private var textScale: CGFloat { state.settings.textSize.scale }
@@ -32,6 +33,8 @@ struct ContentView: View {
                         SettingsPanelView(state: state)
                             .transition(.opacity.combined(with: .move(edge: .top)))
                     }
+
+                    practiceTipStrip
                 }
                 .padding(16)
             }
@@ -582,6 +585,88 @@ struct ContentView: View {
                     .foregroundStyle(isActive ? .white.opacity(0.82) : theme.secondaryText)
             }
         }
+    }
+
+    // MARK: - Practice Tip Strip (Book-Distilled Wisdom)
+
+    private var practiceTipStrip: some View {
+        let tips = PracticeTipLibrary.tips(for: state.settings.instrument)
+        let count = max(tips.count, 1)
+        let safeIdx = ((practiceTipIndex % count) + count) % count
+        let tip = tips[safeIdx]
+
+        return HStack(alignment: .center, spacing: 10) {
+            HStack(spacing: 4) {
+                Image(systemName: "lightbulb.fill")
+                    .font(.system(size: 12))
+                    .foregroundStyle(Color(red: 0.96, green: 0.76, blue: 0.16))
+                Text(tip.category)
+                    .font(.system(size: 10.5 * min(textScale, 1.2), weight: .bold))
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 2)
+                    .background(
+                        Capsule()
+                            .fill(Color(red: 0.96, green: 0.76, blue: 0.16).opacity(theme.isDark ? 0.22 : 0.18))
+                    )
+                    .foregroundStyle(theme.isDark ? Color(red: 0.99, green: 0.84, blue: 0.36) : Color(red: 0.56, green: 0.38, blue: 0.02))
+            }
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(tip.title)
+                    .font(.system(size: 12.5 * textScale, weight: .bold))
+                    .foregroundStyle(theme.primaryText)
+                Text(tip.body)
+                    .font(.system(size: 12 * textScale))
+                    .foregroundStyle(theme.secondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            Spacer(minLength: 8)
+
+            HStack(spacing: 3) {
+                Button {
+                    practiceTipIndex = (safeIdx - 1 + count) % count
+                } label: {
+                    Text("◁")
+                        .font(.system(size: 10.5, weight: .bold))
+                        .frame(width: 22, height: 20)
+                        .background(
+                            RoundedRectangle(cornerRadius: 4)
+                                .fill(theme.controlBackground)
+                                .overlay(RoundedRectangle(cornerRadius: 4).stroke(theme.controlBorder, lineWidth: 1))
+                        )
+                        .foregroundStyle(theme.primaryText)
+                }
+                .buttonStyle(.plain)
+
+                Text("\(safeIdx + 1)/\(count)")
+                    .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
+                    .foregroundStyle(theme.secondaryText)
+                    .frame(minWidth: 32)
+
+                Button {
+                    practiceTipIndex = (safeIdx + 1) % count
+                } label: {
+                    Text("▷")
+                        .font(.system(size: 10.5, weight: .bold))
+                        .frame(width: 22, height: 20)
+                        .background(
+                            RoundedRectangle(cornerRadius: 4)
+                                .fill(theme.controlBackground)
+                                .overlay(RoundedRectangle(cornerRadius: 4).stroke(theme.controlBorder, lineWidth: 1))
+                        )
+                        .foregroundStyle(theme.primaryText)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 9)
+        .background(
+            RoundedRectangle(cornerRadius: 8)
+                .fill(theme.cardBackground)
+                .overlay(RoundedRectangle(cornerRadius: 8).stroke(theme.cardBorder, lineWidth: 1))
+        )
     }
 
     // MARK: - Bottom Action Bar
