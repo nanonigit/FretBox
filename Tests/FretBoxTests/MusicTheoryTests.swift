@@ -110,6 +110,45 @@ struct MusicTheoryTests {
         #expect(shiftedLeft.endFret == 3)
     }
 
+    @Test("PositionBox transposes automatically on key change with octave wrap and 0...22 bounds")
+    func positionBoxKeyTransposition() {
+        let box1 = PositionBox(startFret: 5, endFret: 8) // Key A Box-1
+
+        // A -> E (-5 semitones): 5...8 -> 0...3
+        let inE = box1.transposed(from: .a, to: .e)
+        #expect(inE.startFret == 0 && inE.endFret == 3)
+        #expect(inE.id == box1.id)
+
+        // A -> G (-2 semitones): 5...8 -> 3...6
+        let inG = box1.transposed(from: .a, to: .g)
+        #expect(inG.startFret == 3 && inG.endFret == 6)
+
+        // Wrap below 0 (+12 octave wrap): Key A 2...5 -> Key E (-5 -> -3 -> +12 = 9...12)
+        let lowBox = PositionBox(startFret: 2, endFret: 5)
+        let wrappedUp = lowBox.transposed(from: .a, to: .e)
+        #expect(wrappedUp.startFret == 9 && wrappedUp.endFret == 12)
+
+        // Wrap above 22 (-12 octave wrap): Key A 17...20 -> Key D (+5 -> 22...25 -> -12 = 10...13)
+        let highBox = PositionBox(startFret: 17, endFret: 20)
+        let wrappedDown = highBox.transposed(from: .a, to: .d)
+        #expect(wrappedDown.startFret == 10 && wrappedDown.endFret == 13)
+
+        // Wide box fallback clamp preserves width within 0...22
+        let wideBox = PositionBox(startFret: 0, endFret: 18)
+        let wideTransposed = wideBox.transposed(from: .a, to: .e)
+        #expect(wideTransposed.startFret >= 0 && wideTransposed.endFret <= 22)
+        #expect(wideTransposed.endFret - wideTransposed.startFret == 18)
+
+        // All 12x12 key transitions preserve box width and stay within 0...22
+        for fromKey in PitchClass.allCases {
+            for toKey in PitchClass.allCases {
+                let moved = box1.transposed(from: fromKey, to: toKey)
+                #expect(moved.startFret >= 0 && moved.endFret <= 22)
+                #expect(moved.endFret - moved.startFret == 3)
+            }
+        }
+    }
+
     @Test("Organ and bass MIDI voicings sit in clearly audible frequency ranges")
     func audibleAudioRegisters() {
         let aOrganFreqs = ChordQuality.dom7.organMidiNotes(root: .a).map(BackingAudioConfig.midiToFrequency)

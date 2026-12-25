@@ -64,6 +64,15 @@ final class AppState {
     // MARK: - Persisted Settings
     var settings: PersistedSettings {
         didSet {
+            if oldValue.key != settings.key {
+                let transposedBoxes = settings.positionBoxes.map {
+                    $0.transposed(from: oldValue.key, to: settings.key)
+                }
+                if transposedBoxes != settings.positionBoxes {
+                    settings.positionBoxes = transposedBoxes
+                    return
+                }
+            }
             persistSettings()
             syncAudioConfig()
         }

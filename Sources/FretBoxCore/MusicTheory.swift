@@ -902,6 +902,25 @@ public struct PositionBox: Equatable, Hashable, Codable, Sendable, Identifiable 
         return PositionBox(id: id, startFret: newStart, endFret: newStart + width)
     }
 
+    public func transposed(from oldKey: PitchClass, to newKey: PitchClass) -> PositionBox {
+        guard oldKey != newKey else { return self }
+        var delta = (newKey.rawValue - oldKey.rawValue) % 12
+        if delta > 6 { delta -= 12 }
+        if delta < -6 { delta += 12 }
+
+        let width = endFret - startFret
+        var newStart = startFret + delta
+
+        if newStart < Self.minFret, newStart + 12 + width <= Self.maxFret {
+            newStart += 12
+        } else if newStart + width > Self.maxFret, newStart - 12 >= Self.minFret {
+            newStart -= 12
+        }
+
+        newStart = min(max(newStart, Self.minFret), Self.maxFret - width)
+        return PositionBox(id: id, startFret: newStart, endFret: newStart + width)
+    }
+
     public func resized(startDelta: Int = 0, endDelta: Int = 0) -> PositionBox {
         let newStart = min(max(startFret + startDelta, Self.minFret), endFret)
         let newEnd = max(min(endFret + endDelta, Self.maxFret), newStart)
