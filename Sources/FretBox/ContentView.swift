@@ -4,6 +4,7 @@ import SwiftUI
 struct ContentView: View {
     @Bindable var state: AppState
     @Environment(\.colorScheme) private var colorScheme
+    @State private var showFavoritesPopover: Bool = false
 
     private var theme: AppTheme { AppTheme(colorScheme: colorScheme) }
     private var textScale: CGFloat { state.settings.textSize.scale }
@@ -143,6 +144,36 @@ struct ContentView: View {
 
             Spacer()
 
+            // Quick Favorites Popover Button (★)
+            Button {
+                showFavoritesPopover.toggle()
+            } label: {
+                let favCount = state.settings.favoritePhraseIDs.count
+                HStack(spacing: 4) {
+                    Image(systemName: favCount > 0 ? "star.fill" : "star")
+                        .font(.system(size: 11))
+                        .foregroundStyle(favCount > 0 ? Color(red: 0.98, green: 0.78, blue: 0.16) : theme.secondaryText)
+                    if favCount > 0 {
+                        Text("\(favCount)")
+                            .font(.system(size: 11, weight: .bold, design: .monospaced))
+                            .foregroundStyle(theme.primaryText)
+                    }
+                }
+                .padding(.horizontal, 8)
+                .padding(.vertical, 4)
+                .background(
+                    RoundedRectangle(cornerRadius: 5)
+                        .fill(theme.controlBackground)
+                        .overlay(RoundedRectangle(cornerRadius: 5).stroke(theme.controlBorder, lineWidth: 1))
+                )
+            }
+            .buttonStyle(.plain)
+            .help("★ お気に入りフレーズをすぐ呼び出す")
+            .popover(isPresented: $showFavoritesPopover, arrowEdge: .bottom) {
+                favoritesPopoverContent
+                    .preferredColorScheme(state.settings.themeMode.colorScheme)
+            }
+
             // Text Size Control (A- / size / A+)
             HStack(spacing: 2) {
                 Button {
@@ -223,6 +254,133 @@ struct ContentView: View {
         .overlay(alignment: .bottom) {
             Rectangle().fill(theme.cardBorder).frame(height: 1)
         }
+    }
+
+    // MARK: - Favorites Quick Popover
+
+    private var favoritesPopoverContent: some View {
+        let favSet = Set(state.settings.favoritePhraseIDs)
+        let favRecords = PhraseDatabase.shared.allPhrases.filter { favSet.contains($0.id) }
+
+        return VStack(alignment: .leading, spacing: 0) {
+            HStack {
+                HStack(spacing: 5) {
+                    Image(systemName: "star.fill")
+                        .font(.system(size: 12))
+                        .foregroundStyle(Color(red: 0.98, green: 0.78, blue: 0.16))
+                    Text("お気に入りフレーズ（\(favRecords.count)）")
+                        .font(.system(size: 13, weight: .bold))
+                        .foregroundStyle(theme.primaryText)
+                }
+                Spacer()
+                Button("辞典で開く") {
+                    showFavoritesPopover = false
+                    state.openBrowserOnFavorites = true
+                    state.showPhraseBrowser = true
+                }
+                .font(.system(size: 11, weight: .semibold))
+                .buttonStyle(.plain)
+                .foregroundStyle(theme.accentBlue)
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
+
+            Divider()
+
+            if favRecords.isEmpty {
+                VStack(spacing: 6) {
+                    Text("お気に入りがまだありません")
+                        .font(.system(size: 12.5, weight: .semibold))
+                        .foregroundStyle(theme.primaryText)
+                    Text("フレーズ横の ☆ を押すと、ここから1クリックで呼び出せます。")
+                        .font(.system(size: 11))
+                        .foregroundStyle(theme.secondaryText)
+                        .multilineTextAlignment(.center)
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 24)
+                .padding(.horizontal, 14)
+            } else {
+                ScrollView {
+                    LazyVStack(spacing: 6) {
+                        ForEach(favRecords) { record in
+                            let tipItem = record.toScaleTipItem(
+                                root: state.settings.key,
+                                preferFlat: state.settings.key.prefersFlats,
+                                labelMode: state.settings.labelMode
+                            )
+                            HStack(spacing: 8) {
+                                Button {
+                                    state.applyPhraseRecord(record)
+                                    showFavoritesPopover = false
+                                } label: {
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        HStack(spacing: 5) {
+                                            Text(record.instrument.shortName)
+                                                .font(.system(size: 9.5, weight: .bold))
+                                                .padding(.horizontal, 5)
+                                                .padding(.vertical, 1)
+                                                .background(Capsule().fill(record.instrument == .guitar ? Color.orange.opacity(0.22) : Color.teal.opacity(0.24)))
+                                                .foregroundStyle(record.instrument == .guitar ? Color.orange : Color.teal)
+                                            Text(record.artistStyle)
+                                                .font(.system(size: 10.5, weight: .bold))
+                                                .foregroundStyle(theme.accentBlue)
+                                                .lineLimit(1)
+                                        }
+                                        Text(record.title)
+                                            .font(.system(size: 12, weight: .semibold))
+                                            .foregroundStyle(theme.primaryText)
+                                            .lineLimit(1)
+                                        Text(record.overlayScale != nil
+                                             ? "\(record.primaryScale.shortName) × \(record.overlayScale!.shortName)"
+                                             : record.primaryScale.shortName)
+                                            .font(.system(size: 10))
+                                            .foregroundStyle(theme.secondaryText)
+                                    }
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+
+                                Button {
+                                    state.previewLick(item: tipItem)
+                                } label: {
+                                    Image(systemName: "play.fill")
+                                        .font(.system(size: 10))
+                                        .foregroundStyle(.white)
+                                        .frame(width: 24, height: 24)
+                                        .background(Circle().fill(theme.accentBlue))
+                                }
+                                .buttonStyle(.plain)
+                                .help("試聴")
+
+                                Button {
+                                    state.toggleFavorite(phraseID: record.id)
+                                } label: {
+                                    Image(systemName: "xmark")
+                                        .font(.system(size: 10, weight: .semibold))
+                                        .foregroundStyle(theme.secondaryText)
+                                        .frame(width: 20, height: 20)
+                                }
+                                .buttonStyle(.plain)
+                                .help("お気に入りから外す")
+                            }
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 7)
+                            .background(
+                                RoundedRectangle(cornerRadius: 6)
+                                    .fill(theme.cardBackground)
+                                    .overlay(RoundedRectangle(cornerRadius: 6).stroke(theme.cardBorder, lineWidth: 1))
+                            )
+                        }
+                    }
+                    .padding(10)
+                }
+                .frame(maxHeight: 340)
+            }
+        }
+        .frame(width: 360)
+        .background(theme.windowBackground)
     }
 
     // MARK: - Top Controls Bar

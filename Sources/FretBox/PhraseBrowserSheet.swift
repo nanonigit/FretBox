@@ -150,7 +150,13 @@ struct PhraseBrowserSheet: View {
         .frame(width: 760, height: 600)
         .background(theme.windowBackground)
         .onAppear {
-            instrumentFilter = state.settings.instrument
+            if state.openBrowserOnFavorites {
+                scope = .favorites
+                instrumentFilter = nil
+                state.openBrowserOnFavorites = false
+            } else {
+                instrumentFilter = state.settings.instrument
+            }
         }
     }
 

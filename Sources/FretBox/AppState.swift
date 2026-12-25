@@ -64,6 +64,7 @@ final class AppState {
     var showSettings: Bool = true
     var showHelp: Bool = false
     var showPhraseBrowser: Bool = false
+    var openBrowserOnFavorites: Bool = false
     var selectedGenreFilter: PhraseGenre? = nil
     var favoritesOnlyFilter: Bool = false
     var pendingPhraseIDToFocus: String? = nil
