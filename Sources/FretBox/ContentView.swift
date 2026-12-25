@@ -6,7 +6,7 @@ struct ContentView: View {
     @Bindable var state: AppState
     @Environment(\.colorScheme) private var colorScheme
     @State private var showFavoritesPopover: Bool = false
-    @State private var practiceTipIndex: Int = 0
+    @AppStorage("com.nanonigit.FretBox.practiceTipIndex") private var practiceTipIndex: Int = 0
     @State private var draggingSection: WorkspaceSection? = nil
 
     private var theme: AppTheme { AppTheme(colorScheme: colorScheme) }

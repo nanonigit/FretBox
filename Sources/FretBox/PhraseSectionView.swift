@@ -5,8 +5,8 @@ struct PhraseSectionView: View {
     @Bindable var state: AppState
     @Environment(\.colorScheme) private var colorScheme
 
-    @State private var tipIndex: Int = 0
-    @State private var showLickTab: Bool = true
+    @AppStorage("com.nanonigit.FretBox.phraseTipIndex") private var tipIndex: Int = 0
+    @AppStorage("com.nanonigit.FretBox.showLickTab") private var showLickTab: Bool = true
 
     private var theme: AppTheme { AppTheme(colorScheme: colorScheme) }
     private var textScale: CGFloat { state.settings.textSize.scale }
