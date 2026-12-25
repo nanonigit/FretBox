@@ -907,21 +907,35 @@ public enum ImprovAdvisor {
         context: ActiveScaleContext,
         superimposition: SuperimpositionOption,
         voicing: VoicingSize,
-        displayMode: FretboardDisplayMode
+        displayMode: FretboardDisplayMode,
+        labelMode: MarkerLabelMode = .noteName
     ) -> ImprovAdvice {
         let preferFlat = context.root.prefersFlats
         let chordBar = context.chordBar
         let chordName = chordBar.symbol(preferFlat: preferFlat)
         let intervals = chordBar.quality.intervals(voicing: voicing)
 
+        func formatPitch(_ pc: PitchClass, relativeTo refRoot: PitchClass) -> String {
+            switch labelMode {
+            case .noteName:
+                return pc.displayName(preferFlat: preferFlat)
+            case .degree:
+                return context.scale.degreeLabel(forInterval: refRoot.interval(to: pc))
+            }
+        }
+
         // 1. Primary tip (chord-vs-scale diff, superimposition, or guide-tone focus)
         let primaryTip: String?
         if displayMode == .chordTonesOnly {
             let thirdInterval = chordBar.quality.triadIntervals.count > 1 ? chordBar.quality.triadIntervals[1] : 4
             let seventhInterval = chordBar.quality.seventhIntervals.count > 3 ? chordBar.quality.seventhIntervals[3] : 10
-            let thirdNote = chordBar.root.transposed(by: thirdInterval).displayName(preferFlat: preferFlat)
-            let seventhNote = chordBar.root.transposed(by: seventhInterval).displayName(preferFlat: preferFlat)
-            primaryTip = "※ コード「\(chordName)」のガイドトーン（3度: \(thirdNote)・7度: \(seventhNote)）をフレーズの着地点にするとコード進行がくっきり聴こえます。"
+            let thirdLabel = formatPitch(chordBar.root.transposed(by: thirdInterval), relativeTo: chordBar.root)
+            let seventhLabel = formatPitch(chordBar.root.transposed(by: seventhInterval), relativeTo: chordBar.root)
+            if labelMode == .degree {
+                primaryTip = "※ コード「\(chordName)」のガイドトーン（\(thirdLabel)・\(seventhLabel)）をフレーズの着地点にするとコード進行がくっきり聴こえます。"
+            } else {
+                primaryTip = "※ コード「\(chordName)」のガイドトーン（3度: \(thirdLabel)・7度: \(seventhLabel)）をフレーズの着地点にするとコード進行がくっきり聴こえます。"
+            }
         } else if superimposition != .currentChord && displayMode == .both {
             let resolved = superimposition.resolvedChord(over: chordBar)
             let upperChord = "\(resolved.root.displayName(preferFlat: preferFlat))\(resolved.quality.symbol)"
@@ -931,61 +945,79 @@ public enum ImprovAdvisor {
             let missingNotes: [String] = intervals.compactMap { interval in
                 let pc = chordBar.root.transposed(by: interval)
                 guard !context.primaryPitchClasses.contains(pc) else { return nil }
-                return pc.displayName(preferFlat: preferFlat)
+                return formatPitch(pc, relativeTo: context.root)
             }
             if !missingNotes.isEmpty {
                 let joined = missingNotes.joined(separator: "・")
-                primaryTip = "※ コード「\(chordName)」の音「\(joined)」は、\(context.scale.displayName)にない音です。混ぜるとコード感が出ます。"
+                let unit = (labelMode == .degree) ? "度数" : "音"
+                primaryTip = "※ コード「\(chordName)」の\(unit)「\(joined)」は、\(context.scale.displayName)にない音です。混ぜるとコード感が出ます。"
             } else {
                 primaryTip = nil
             }
         }
 
-        // 2. Scale-specific practical improvisation tip with live note names
-        let scaleTip = scalePracticeTip(scale: context.scale, root: context.root, preferFlat: preferFlat)
+        // 2. Scale-specific practical improvisation tip matching noteName or degree mode
+        let scaleTip = scalePracticeTip(
+            scale: context.scale,
+            root: context.root,
+            preferFlat: preferFlat,
+            labelMode: labelMode
+        )
         return ImprovAdvice(primaryTip: primaryTip, scaleTip: scaleTip)
     }
 
-    private static func scalePracticeTip(scale: ScaleType, root: PitchClass, preferFlat: Bool) -> String {
-        func note(_ semitones: Int) -> String {
-            root.transposed(by: semitones).displayName(preferFlat: preferFlat)
+    private static func scalePracticeTip(
+        scale: ScaleType,
+        root: PitchClass,
+        preferFlat: Bool,
+        labelMode: MarkerLabelMode
+    ) -> String {
+        func tok(_ semitones: Int, fallbackDegree: String? = nil) -> String {
+            switch labelMode {
+            case .degree:
+                return fallbackDegree ?? scale.degreeLabel(forInterval: semitones)
+            case .noteName:
+                let deg = fallbackDegree ?? scale.degreeLabel(forInterval: semitones)
+                let noteName = root.transposed(by: semitones).displayName(preferFlat: preferFlat)
+                return "\(deg)（\(noteName)）"
+            }
         }
 
         switch scale {
         case .minorPentatonic:
-            return "ヒント：♭3度（\(note(3))）をわずかにクォーターチョーキングしたり、5度（\(note(7))）からルート（\(note(0))）へ解決させるとブルージーに決まります。"
+            return "ヒント：\(tok(3))をわずかにクォーターチョーキングしたり、\(tok(7))から\(tok(0))へ解決させるとブルージーに決まります。"
         case .majorPentatonic:
-            return "ヒント：2度（\(note(2))）から長3度（\(note(4))）へのハンマリングやスライドを多用すると、明るく歌うようなフレーズになります。"
+            return "ヒント：\(tok(2))から\(tok(4))へのハンマリングやスライドを多用すると、明るく歌うようなフレーズになります。"
         case .blues:
-            return "ヒント：ブルーノート♭5度（\(note(6))）は伸ばしすぎず、4度（\(note(5))）↔ 5度（\(note(7))）の経過音として半音で繋ぐと自然です。"
+            return "ヒント：ブルーノート\(tok(6))は伸ばしすぎず、\(tok(5)) ↔ \(tok(7))の経過音として半音で繋ぐと自然です。"
         case .major:
-            return "ヒント：4度（\(note(5))）はアボイドになりやすいため経過音で使い、3度（\(note(4))）や7度（\(note(11))）に着地すると安定します。"
+            return "ヒント：\(tok(5))はアボイドになりやすいため経過音で使い、\(tok(4))や\(tok(11))に着地すると安定します。"
         case .naturalMinor:
-            return "ヒント：♭6度（\(note(8))）を5度（\(note(7))）へ半音下げて解決させると、マイナーらしい切ない表情が出ます。"
+            return "ヒント：\(tok(8))を\(tok(7))へ半音下げて解決させると、マイナーらしい切ない表情が出ます。"
         case .dorian:
-            return "ヒント：特性音のナチュラル6度（\(note(9))）を強調すると、マイナーペンタにはない都会的でおしゃれな響きになります。"
+            return "ヒント：特性音の\(tok(9))を強調すると、マイナーペンタにはない都会的でおしゃれな響きになります。"
         case .phrygian:
-            return "ヒント：特性音の♭2度（\(note(1))）からルート（\(note(0))）へ半音降りる動きを入れると、スパニッシュ／エキゾチックな雰囲気が出ます。"
+            return "ヒント：特性音の\(tok(1))から\(tok(0))へ半音降りる動きを入れると、スパニッシュ／エキゾチックな雰囲気が出ます。"
         case .lydian:
-            return "ヒント：特性音の♯4度（\(note(6))）をロングトーンやアルペジオの頂点に置くと、浮遊感のある広がりが生まれます。"
+            return "ヒント：特性音の\(tok(6, fallbackDegree: "♯4"))をロングトーンやアルペジオの頂点に置くと、浮遊感のある広がりが生まれます。"
         case .mixolydian:
-            return "ヒント：長3度（\(note(4))）と♭7度（\(note(10))）のトライトーンを意識すると、ブルースやファンクのドミナント感が際立ちます。"
+            return "ヒント：\(tok(4))と\(tok(10))のトライトーンを意識すると、ブルースやファンクのドミナント感が際立ちます。"
         case .locrian:
-            return "ヒント：♭5度（\(note(6))）と♭2度（\(note(1))）が不安定さを生むため、m7♭5コード上で次の V7 への橋渡しとして使うと効果的です。"
+            return "ヒント：\(tok(6))と\(tok(1))が不安定さを生むため、m7♭5コード上で次の V7 への橋渡しとして使うと効果的です。"
         case .harmonicMinor:
-            return "ヒント：♭6度（\(note(8))）→ 長7度（\(note(11))）の増2度インターバルを活かすと、クラシカルでドラマチックなフレーズになります。"
+            return "ヒント：\(tok(8)) → \(tok(11))の増2度インターバルを活かすと、クラシカルでドラマチックなフレーズになります。"
         case .melodicMinor:
-            return "ヒント：♭3度（\(note(3))）と長7度（\(note(11))）の対比が魅力。6度（\(note(9))）や9度（\(note(2))）を絡めるとジャズらしい洗練感が出ます。"
+            return "ヒント：\(tok(3))と\(tok(11))の対比が魅力。\(tok(9))や\(tok(2))を絡めるとジャズらしい洗練感が出ます。"
         case .altered:
-            return "ヒント：♭9（\(note(1))）・♯9（\(note(3))）・♭5（\(note(6))）・♯5（\(note(8))）の強い緊張音を、次の I コードの3度や5度へ半音解決させると決まります。"
+            return "ヒント：\(tok(1, fallbackDegree: "♭9"))・\(tok(3, fallbackDegree: "♯9"))・\(tok(6, fallbackDegree: "♭5"))・\(tok(8, fallbackDegree: "♯5"))の強い緊張音を、次の I コードの3度や5度へ半音解決させると決まります。"
         case .halfDiminished:
-            return "ヒント：ナチュラル2度（\(note(2))）が入ることでロクリアンより滑らか。m7♭5上で♭5（\(note(6))）と2度（\(note(2))）を絡めるとモダンに響きます。"
+            return "ヒント：ナチュラル\(tok(2))が入ることでロクリアンより滑らか。m7♭5上で\(tok(6))と\(tok(2))を絡めるとモダンに響きます。"
         case .wholeTone:
-            return "ヒント：すべて全音間隔の対称スケール。♯4（\(note(6))）や♯5（\(note(8))）を含む浮遊フレーズでドミナント7thに緊張感を作れます。"
+            return "ヒント：すべて全音間隔の対称スケール。\(tok(6, fallbackDegree: "♯4"))や\(tok(8, fallbackDegree: "♯5"))を含む浮遊フレーズでドミナント7thに緊張感を作れます。"
         case .combDim:
             return "ヒント：半音・全音が交互に並ぶ8音スケール。3フレット（短3度）ごとに同じ運指をずらして弾くとジャズ・フュージョン感が出ます。"
         case .hmp5Below:
-            return "ヒント：長3度（\(note(4))）と♭2度（\(note(1))）の増2度が特徴。マイナーキーの V7 から Im へ解決する直前で使うと強烈に映えます。"
+            return "ヒント：\(tok(4))と\(tok(1))の増2度が特徴。マイナーキーの V7 から Im へ解決する直前で使うと強烈に映えます。"
         }
     }
 }

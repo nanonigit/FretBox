@@ -6,8 +6,9 @@ struct SettingsPanelView: View {
     @Environment(\.colorScheme) private var colorScheme
 
     private var theme: AppTheme { AppTheme(colorScheme: colorScheme) }
-    private let leftLabelWidth: CGFloat = 78
-    private let rightLabelWidth: CGFloat = 78
+    private var controlTextScale: CGFloat { min(state.settings.textSize.scale, 1.2) }
+    private let leftLabelWidth: CGFloat = 84
+    private let rightLabelWidth: CGFloat = 84
 
     var body: some View {
         HStack(alignment: .top, spacing: 20) {
@@ -312,7 +313,7 @@ struct SettingsPanelView: View {
     private func pillButton(title: String, isSelected: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(title)
-                .font(.system(size: 11, weight: isSelected ? .bold : .medium))
+                .font(.system(size: 11 * controlTextScale, weight: isSelected ? .bold : .medium))
                 .lineLimit(1)
                 .padding(.horizontal, 8)
                 .padding(.vertical, 4)
@@ -342,7 +343,7 @@ struct SettingsPanelView: View {
                     selection.wrappedValue = item
                 } label: {
                     Text(item[keyPath: label])
-                        .font(.system(size: 10.5, weight: active ? .bold : .medium))
+                        .font(.system(size: 10.5 * controlTextScale, weight: active ? .bold : .medium))
                         .lineLimit(1)
                         .padding(.horizontal, 7)
                         .padding(.vertical, 3)

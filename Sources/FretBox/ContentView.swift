@@ -6,6 +6,7 @@ struct ContentView: View {
     @Environment(\.colorScheme) private var colorScheme
 
     private var theme: AppTheme { AppTheme(colorScheme: colorScheme) }
+    private var textScale: CGFloat { state.settings.textSize.scale }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -137,6 +138,50 @@ struct ContentView: View {
             }
 
             Spacer()
+
+            // Text Size Control (A- / size / A+)
+            HStack(spacing: 2) {
+                Button {
+                    state.decreaseTextSize()
+                } label: {
+                    Text("A-")
+                        .font(.system(size: 10.5, weight: .semibold))
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 3.5)
+                        .background(
+                            RoundedRectangle(cornerRadius: 4)
+                                .fill(theme.controlBackground)
+                                .overlay(RoundedRectangle(cornerRadius: 4).stroke(theme.controlBorder, lineWidth: 1))
+                        )
+                        .foregroundStyle(state.settings.textSize == .small ? theme.secondaryText : theme.primaryText)
+                }
+                .buttonStyle(.plain)
+                .disabled(state.settings.textSize == .small)
+                .help("文字を小さく（⌘-）")
+
+                Text(state.settings.textSize.displayName)
+                    .font(.system(size: 10.5, weight: .medium))
+                    .foregroundStyle(theme.secondaryText)
+                    .frame(minWidth: 26)
+
+                Button {
+                    state.increaseTextSize()
+                } label: {
+                    Text("A+")
+                        .font(.system(size: 10.5, weight: .semibold))
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 3.5)
+                        .background(
+                            RoundedRectangle(cornerRadius: 4)
+                                .fill(theme.controlBackground)
+                                .overlay(RoundedRectangle(cornerRadius: 4).stroke(theme.controlBorder, lineWidth: 1))
+                        )
+                        .foregroundStyle(state.settings.textSize == .extraLarge ? theme.secondaryText : theme.primaryText)
+                }
+                .buttonStyle(.plain)
+                .disabled(state.settings.textSize == .extraLarge)
+                .help("文字を大きく（⌘+）")
+            }
 
             // Theme Switcher (System / Light / Dark)
             Button {
@@ -359,19 +404,19 @@ struct ContentView: View {
         switch state.settings.chordBarDisplayStyle {
         case .chordName:
             Text(name)
-                .font(.system(size: 13, weight: .bold))
+                .font(.system(size: 13 * textScale, weight: .bold))
                 .foregroundStyle(isActive ? .white : theme.primaryText)
         case .degree:
             Text(degree)
-                .font(.system(size: 13, weight: .bold))
+                .font(.system(size: 13 * textScale, weight: .bold))
                 .foregroundStyle(isActive ? .white : theme.primaryText)
         case .both:
             HStack(spacing: 5) {
                 Text(name)
-                    .font(.system(size: 13, weight: .bold))
+                    .font(.system(size: 13 * textScale, weight: .bold))
                     .foregroundStyle(isActive ? .white : theme.primaryText)
                 Text(degree)
-                    .font(.system(size: 11, weight: .semibold))
+                    .font(.system(size: 11 * textScale, weight: .semibold))
                     .foregroundStyle(isActive ? .white.opacity(0.82) : theme.secondaryText)
             }
         }

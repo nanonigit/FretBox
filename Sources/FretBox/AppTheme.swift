@@ -40,6 +40,51 @@ enum ThemeMode: String, CaseIterable, Codable, Sendable, Identifiable {
     }
 }
 
+enum TextSizeOption: String, CaseIterable, Codable, Sendable, Identifiable {
+    case small
+    case medium
+    case large
+    case extraLarge
+
+    var id: String { rawValue }
+
+    var displayName: String {
+        switch self {
+        case .small: return "小"
+        case .medium: return "標準"
+        case .large: return "大"
+        case .extraLarge: return "特大"
+        }
+    }
+
+    var scale: CGFloat {
+        switch self {
+        case .small: return 0.90
+        case .medium: return 1.00
+        case .large: return 1.18
+        case .extraLarge: return 1.34
+        }
+    }
+
+    var smaller: TextSizeOption {
+        switch self {
+        case .small: return .small
+        case .medium: return .small
+        case .large: return .medium
+        case .extraLarge: return .large
+        }
+    }
+
+    var larger: TextSizeOption {
+        switch self {
+        case .small: return .medium
+        case .medium: return .large
+        case .large: return .extraLarge
+        case .extraLarge: return .extraLarge
+        }
+    }
+}
+
 struct AppTheme {
     let isDark: Bool
 

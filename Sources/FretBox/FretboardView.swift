@@ -6,6 +6,7 @@ struct FretboardView: View {
     @Environment(\.colorScheme) private var colorScheme
 
     private var theme: AppTheme { AppTheme(colorScheme: colorScheme) }
+    private var textScale: CGFloat { state.settings.textSize.scale }
 
     @State private var draftStartFret: Int? = nil
     @State private var draftEndFret: Int? = nil
@@ -37,7 +38,7 @@ struct FretboardView: View {
                         VStack(spacing: 0) {
                             ForEach(0..<stringCount, id: \.self) { sIdx in
                                 Text("\(sIdx + 1)弦")
-                                    .font(.system(size: 11, weight: .semibold))
+                                    .font(.system(size: 11 * textScale, weight: .semibold))
                                     .foregroundStyle(theme.secondaryText)
                                     .frame(width: labelColumnWidth, height: rowHeight)
                             }
@@ -119,7 +120,7 @@ struct FretboardView: View {
                         Spacer().frame(width: labelColumnWidth)
                         ForEach(0..<fretCount, id: \.self) { fret in
                             Text("\(fret)")
-                                .font(.system(size: 11, weight: inlayFrets.contains(fret) ? .bold : .medium))
+                                .font(.system(size: 11 * textScale, weight: inlayFrets.contains(fret) ? .bold : .medium))
                                 .foregroundStyle(inlayFrets.contains(fret) ? theme.primaryText : theme.secondaryText)
                                 .frame(width: cellWidth, height: 18)
                         }
@@ -143,25 +144,26 @@ struct FretboardView: View {
                 context: state.activeContext,
                 superimposition: state.settings.superimposition,
                 voicing: state.settings.voicing,
-                displayMode: state.settings.displayMode
+                displayMode: state.settings.displayMode,
+                labelMode: state.settings.labelMode
             )
 
             HStack(alignment: .top, spacing: 12) {
-                VStack(alignment: .leading, spacing: 3) {
+                VStack(alignment: .leading, spacing: 4) {
                     if let primaryTip = advice.primaryTip {
                         Text(primaryTip)
-                            .font(.system(size: 12, weight: .bold))
+                            .font(.system(size: 12 * textScale, weight: .bold))
                             .foregroundStyle(theme.isDark ? Color(red: 0.99, green: 0.84, blue: 0.36) : Color(red: 0.14, green: 0.16, blue: 0.22))
                             .fixedSize(horizontal: false, vertical: true)
                     }
 
                     Text(advice.scaleTip)
-                        .font(.system(size: 11.5, weight: .medium))
+                        .font(.system(size: 11.5 * textScale, weight: .medium))
                         .foregroundStyle(theme.primaryText.opacity(0.88))
                         .fixedSize(horizontal: false, vertical: true)
 
                     Text("囲みの ● を動かして幅を調整、指板をドラッグして新しい囲みを作れます（最大6個）。")
-                        .font(.system(size: 10.5))
+                        .font(.system(size: 10.5 * textScale))
                         .foregroundStyle(theme.secondaryText)
                 }
 
@@ -277,7 +279,7 @@ struct FretboardView: View {
 
     @ViewBuilder
     private func noteBadge(marker: FretCellMarker, size: CGFloat, emphasized: Bool) -> some View {
-        let fontSize = max(size * 0.44, 10)
+        let fontSize = min(max(size * 0.44 * textScale, 10), size * 0.62)
         Group {
             if marker.isRoot {
                 RoundedRectangle(cornerRadius: 4)

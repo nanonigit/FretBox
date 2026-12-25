@@ -147,10 +147,22 @@ struct MusicTheoryTests {
             context: ctx,
             superimposition: .currentChord,
             voicing: .tetrad,
-            displayMode: .scaleOnly
+            displayMode: .scaleOnly,
+            labelMode: .noteName
         )
         #expect(advice.primaryTip?.contains("C♯") == true)
         #expect(advice.primaryTip?.contains("A7") == true)
+
+        let degreeAdvice = ImprovAdvisor.advice(
+            context: ctx,
+            superimposition: .currentChord,
+            voicing: .tetrad,
+            displayMode: .scaleOnly,
+            labelMode: .degree
+        )
+        #expect(degreeAdvice.primaryTip?.contains("「3」") == true)
+        #expect(degreeAdvice.scaleTip.contains("♭3"))
+        #expect(!degreeAdvice.scaleTip.contains("（C）"))
 
         let dorianCtx = FretboardCalculator.activeContext(
             key: .a,
@@ -167,7 +179,8 @@ struct MusicTheoryTests {
             context: dorianCtx,
             superimposition: .currentChord,
             voicing: .tetrad,
-            displayMode: .scaleOnly
+            displayMode: .scaleOnly,
+            labelMode: .noteName
         )
         #expect(dorianAdvice.primaryTip == nil)
         #expect(dorianAdvice.scaleTip.contains("F♯"))

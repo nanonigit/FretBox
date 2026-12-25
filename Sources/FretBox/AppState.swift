@@ -36,12 +36,13 @@ struct PersistedSettings: Codable, Equatable {
     var accentBeatOne: Bool = true
     var themeMode: ThemeMode = .system
     var chordBarDisplayStyle: ChordBarDisplayStyle = .chordName
+    var textSize: TextSizeOption = .medium
 }
 
 @MainActor
 @Observable
 final class AppState {
-    private static let storageKey = "com.nanonigit.FretBox.settings.v4"
+    private static let storageKey = "com.nanonigit.FretBox.settings.v5"
 
     private let audioEngine = BackingAudioEngine()
 
@@ -164,6 +165,18 @@ final class AppState {
 
     func adjustBPM(by delta: Int) {
         settings.bpm = min(max(settings.bpm + delta, 40), 300)
+    }
+
+    func increaseTextSize() {
+        settings.textSize = settings.textSize.larger
+    }
+
+    func decreaseTextSize() {
+        settings.textSize = settings.textSize.smaller
+    }
+
+    func resetTextSize() {
+        settings.textSize = .medium
     }
 
     func selectQuickScale(_ scale: ScaleType) {

@@ -52,6 +52,23 @@ struct FretBoxApp: App {
                     appState.showHelp = true
                 }
                 .keyboardShortcut("?", modifiers: [.command])
+
+                Divider()
+
+                Button("文字を大きく") {
+                    appState.increaseTextSize()
+                }
+                .keyboardShortcut("+", modifiers: [.command])
+
+                Button("文字を小さく") {
+                    appState.decreaseTextSize()
+                }
+                .keyboardShortcut("-", modifiers: [.command])
+
+                Button("文字サイズを標準に戻す") {
+                    appState.resetTextSize()
+                }
+                .keyboardShortcut("0", modifiers: [.command])
             }
         }
     }
