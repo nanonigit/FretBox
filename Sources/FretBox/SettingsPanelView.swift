@@ -11,14 +11,26 @@ struct SettingsPanelView: View {
     private let rightLabelWidth: CGFloat = 84
 
     var body: some View {
-        HStack(alignment: .top, spacing: 20) {
-            leftColumn
-                .frame(maxWidth: .infinity, alignment: .leading)
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .top, spacing: 20) {
+                leftColumn
+                    .frame(minWidth: 380, maxWidth: .infinity, alignment: .leading)
 
-            Divider()
+                Divider()
 
-            rightColumn
-                .frame(maxWidth: .infinity, alignment: .leading)
+                rightColumn
+                    .frame(minWidth: 420, maxWidth: .infinity, alignment: .leading)
+            }
+
+            VStack(alignment: .leading, spacing: 14) {
+                leftColumn
+                    .frame(maxWidth: .infinity, alignment: .leading)
+
+                Divider()
+
+                rightColumn
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
         }
         .padding(14)
         .background(

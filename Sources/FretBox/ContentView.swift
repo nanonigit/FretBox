@@ -1,11 +1,13 @@
 import FretBoxCore
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct ContentView: View {
     @Bindable var state: AppState
     @Environment(\.colorScheme) private var colorScheme
     @State private var showFavoritesPopover: Bool = false
     @State private var practiceTipIndex: Int = 0
+    @State private var draggingSection: WorkspaceSection? = nil
 
     private var theme: AppTheme { AppTheme(colorScheme: colorScheme) }
     private var textScale: CGFloat { state.settings.textSize.scale }
@@ -21,18 +23,16 @@ struct ContentView: View {
                         chordProgressionStrip
                     }
                     legendLine
-                    FretboardView(state: state)
-                    practiceTipStrip
-
                     if let audioError = state.audioErrorMessage {
                         Text(audioError)
                             .font(.caption)
                             .foregroundStyle(.red)
                     }
 
-                    if state.showSettings {
-                        SettingsPanelView(state: state)
-                            .transition(.opacity.combined(with: .move(edge: .top)))
+                    ForEach(state.settings.sectionOrder) { section in
+                        if section != .settings || state.showSettings {
+                            reorderableRow(for: section)
+                        }
                     }
                 }
                 .padding(16)
@@ -41,7 +41,7 @@ struct ContentView: View {
 
             bottomActionBar
         }
-        .frame(minWidth: 960, minHeight: 620)
+        .frame(minWidth: 680, minHeight: 520)
         .preferredColorScheme(state.settings.themeMode.colorScheme)
         .sheet(isPresented: $state.showHelp) {
             HelpSheetView(state: state)
@@ -385,9 +385,26 @@ struct ContentView: View {
         .background(theme.windowBackground)
     }
 
-    // MARK: - Top Controls Bar
+    // MARK: - Top Controls Bar (Responsive)
 
     private var topControlsBar: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 10) {
+                keyAndTempoControls
+                Spacer(minLength: 8)
+                quickScaleButtonsRow
+            }
+
+            VStack(alignment: .leading, spacing: 8) {
+                keyAndTempoControls
+                ScrollView(.horizontal, showsIndicators: false) {
+                    quickScaleButtonsRow
+                }
+            }
+        }
+    }
+
+    private var keyAndTempoControls: some View {
         HStack(spacing: 10) {
             // Key Picker
             HStack(spacing: 4) {
@@ -419,24 +436,23 @@ struct ContentView: View {
                     .labelsHidden()
                     .controlSize(.small)
             }
+        }
+    }
 
-            Spacer(minLength: 8)
-
-            // Quick Scale & Chord Tone Buttons
-            HStack(spacing: 6) {
-                ForEach(ScaleType.primaryScales) { scale in
-                    let active = (state.settings.displayMode != .chordTonesOnly && state.settings.selectedScale == scale)
-                    quickButton(title: scale.shortName, isSelected: active) {
-                        state.selectQuickScale(scale)
-                    }
+    private var quickScaleButtonsRow: some View {
+        HStack(spacing: 6) {
+            ForEach(ScaleType.primaryScales) { scale in
+                let active = (state.settings.displayMode != .chordTonesOnly && state.settings.selectedScale == scale)
+                quickButton(title: scale.shortName, isSelected: active) {
+                    state.selectQuickScale(scale)
                 }
+            }
 
-                quickButton(
-                    title: "コードトーン",
-                    isSelected: state.settings.displayMode == .chordTonesOnly
-                ) {
-                    state.selectChordTonesQuickMode()
-                }
+            quickButton(
+                title: "コードトーン",
+                isSelected: state.settings.displayMode == .chordTonesOnly
+            ) {
+                state.selectChordTonesQuickMode()
             }
         }
     }
@@ -586,6 +602,56 @@ struct ContentView: View {
         }
     }
 
+    // MARK: - Reorderable Block Wrapper (⋮⋮ Drag Handle)
+
+    @ViewBuilder
+    private func reorderableRow(for section: WorkspaceSection) -> some View {
+        HStack(alignment: .center, spacing: 6) {
+            // Drag Handle (⋮⋮)
+            Text("⋮⋮")
+                .font(.system(size: 14, weight: .bold))
+                .foregroundStyle(draggingSection == section ? theme.accentBlue : theme.secondaryText.opacity(0.72))
+                .frame(width: 18, height: 34)
+                .background(
+                    RoundedRectangle(cornerRadius: 4)
+                        .fill(draggingSection == section ? theme.accentBlue.opacity(0.16) : Color.clear)
+                )
+                .contentShape(Rectangle())
+                .help("ドラッグしてブロックの上下を並べ替え")
+                .onDrag {
+                    draggingSection = section
+                    return NSItemProvider(object: section.rawValue as NSString)
+                }
+
+            sectionBody(for: section)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .opacity(draggingSection == section ? 0.6 : 1.0)
+        .onDrop(
+            of: [UTType.text],
+            delegate: SectionDropDelegate(
+                target: section,
+                sections: $state.settings.sectionOrder,
+                draggingSection: $draggingSection
+            )
+        )
+    }
+
+    @ViewBuilder
+    private func sectionBody(for section: WorkspaceSection) -> some View {
+        switch section {
+        case .fretboard:
+            FretboardView(state: state)
+        case .phraseTab:
+            PhraseSectionView(state: state)
+        case .practiceTip:
+            practiceTipStrip
+        case .settings:
+            SettingsPanelView(state: state)
+                .transition(.opacity.combined(with: .move(edge: .top)))
+        }
+    }
+
     // MARK: - Practice Tip Strip (Book-Distilled Wisdom)
 
     private var practiceTipStrip: some View {
@@ -697,7 +763,8 @@ struct ContentView: View {
             } label: {
                 Text(state.showSettings ? "設定を閉じる" : "設定を開く")
                     .font(.system(size: 13, weight: .semibold))
-                    .frame(width: 180)
+                    .frame(minWidth: 110, maxWidth: 180)
+                    .padding(.horizontal, 12)
                     .padding(.vertical, 10)
                     .background(
                         RoundedRectangle(cornerRadius: 7)
@@ -712,7 +779,8 @@ struct ContentView: View {
             } label: {
                 Text("使い方・楽器切替")
                     .font(.system(size: 13, weight: .semibold))
-                    .frame(width: 150)
+                    .frame(minWidth: 110, maxWidth: 150)
+                    .padding(.horizontal, 12)
                     .padding(.vertical, 10)
                     .background(
                         RoundedRectangle(cornerRadius: 7)
@@ -745,5 +813,31 @@ struct ContentView: View {
                 .foregroundStyle(theme.primaryText)
         }
         .buttonStyle(.plain)
+    }
+}
+
+private struct SectionDropDelegate: DropDelegate {
+    let target: WorkspaceSection
+    @Binding var sections: [WorkspaceSection]
+    @Binding var draggingSection: WorkspaceSection?
+
+    func dropEntered(info: DropInfo) {
+        guard let dragged = draggingSection, dragged != target,
+              let fromIndex = sections.firstIndex(of: dragged),
+              let toIndex = sections.firstIndex(of: target) else {
+            return
+        }
+        withAnimation(.easeInOut(duration: 0.16)) {
+            sections.move(fromOffsets: IndexSet(integer: fromIndex), toOffset: toIndex > fromIndex ? toIndex + 1 : toIndex)
+        }
+    }
+
+    func dropUpdated(info: DropInfo) -> DropProposal? {
+        DropProposal(operation: .move)
+    }
+
+    func performDrop(info: DropInfo) -> Bool {
+        draggingSection = nil
+        return true
     }
 }

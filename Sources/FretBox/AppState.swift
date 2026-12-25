@@ -2,6 +2,15 @@ import Foundation
 import FretBoxCore
 import Observation
 
+enum WorkspaceSection: String, CaseIterable, Codable, Sendable, Identifiable {
+    case fretboard
+    case phraseTab
+    case practiceTip
+    case settings
+
+    var id: String { rawValue }
+}
+
 struct PersistedSettings: Codable, Equatable {
     var instrument: Instrument = .guitar
     var key: PitchClass = .a
@@ -39,12 +48,13 @@ struct PersistedSettings: Codable, Equatable {
     var chordBarDisplayStyle: ChordBarDisplayStyle = .chordName
     var textSize: TextSizeOption = .medium
     var favoritePhraseIDs: [String] = []
+    var sectionOrder: [WorkspaceSection] = WorkspaceSection.allCases
 }
 
 @MainActor
 @Observable
 final class AppState {
-    private static let storageKey = "com.nanonigit.FretBox.settings.v7"
+    private static let storageKey = "com.nanonigit.FretBox.settings.v8"
 
     private let audioEngine = BackingAudioEngine()
     private let lickPreviewPlayer = LickPreviewPlayer()
