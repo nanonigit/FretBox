@@ -3,7 +3,7 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 APP_NAME="FretBox"
-APP_BUNDLE="${ROOT_DIR}/${APP_NAME}.app"
+APP_BUNDLE="/Applications/${APP_NAME}.app"
 ICONSET_DIR="${ROOT_DIR}/.build/AppIcon.iconset"
 BASE_ICON_PNG="${ROOT_DIR}/.build/AppIcon-1024.png"
 
