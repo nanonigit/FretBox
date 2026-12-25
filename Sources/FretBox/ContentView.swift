@@ -22,6 +22,7 @@ struct ContentView: View {
                     }
                     legendLine
                     FretboardView(state: state)
+                    practiceTipStrip
 
                     if let audioError = state.audioErrorMessage {
                         Text(audioError)
@@ -33,8 +34,6 @@ struct ContentView: View {
                         SettingsPanelView(state: state)
                             .transition(.opacity.combined(with: .move(edge: .top)))
                     }
-
-                    practiceTipStrip
                 }
                 .padding(16)
             }
