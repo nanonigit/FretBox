@@ -22,14 +22,18 @@ struct FretboardView: View {
     private let labelColumnWidth: CGFloat = 34
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        let fretNumberHeight: CGFloat = ceil(18 * textScale)
+        let cardHeight: CGFloat = (state.settings.instrument == .guitar ? 252 : 186) + fretNumberHeight
+
+        VStack(alignment: .leading, spacing: 10) {
             GeometryReader { geo in
                 let maxFret = state.settings.fretRange.resolvedMaxFret(availableWidth: geo.size.width)
                 let fretCount = maxFret + 1
                 let boardWidth = max(geo.size.width - labelColumnWidth - 8, 200)
                 let cellWidth = boardWidth / CGFloat(fretCount)
                 let stringCount = state.settings.instrument.stringCount
-                let rowHeight = max(min((geo.size.height - 26) / CGFloat(stringCount), 40), 28)
+                let availableForStrings = max(geo.size.height - fretNumberHeight - 24, CGFloat(stringCount) * 24)
+                let rowHeight = min(availableForStrings / CGFloat(stringCount), 38)
                 let boardHeight = rowHeight * CGFloat(stringCount)
 
                 VStack(spacing: 4) {
@@ -122,12 +126,13 @@ struct FretboardView: View {
                             Text("\(fret)")
                                 .font(.system(size: 11 * textScale, weight: inlayFrets.contains(fret) ? .bold : .medium))
                                 .foregroundStyle(inlayFrets.contains(fret) ? theme.primaryText : theme.secondaryText)
-                                .frame(width: cellWidth, height: 18)
+                                .frame(width: cellWidth, height: fretNumberHeight)
                         }
                     }
                 }
                 .padding(.vertical, 8)
                 .padding(.trailing, 8)
+                .frame(width: geo.size.width, height: geo.size.height, alignment: .center)
                 .background(
                     RoundedRectangle(cornerRadius: 8)
                         .fill(theme.cardBackground)
@@ -137,7 +142,7 @@ struct FretboardView: View {
                         )
                 )
             }
-            .frame(height: state.settings.instrument == .guitar ? 252 : 186)
+            .frame(height: cardHeight)
 
             // Improvisation Advice + Hide/Show toggle
             let advice = ImprovAdvisor.advice(
