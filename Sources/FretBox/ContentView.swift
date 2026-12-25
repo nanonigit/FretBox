@@ -1,0 +1,382 @@
+import FretBoxCore
+import SwiftUI
+
+struct ContentView: View {
+    @Bindable var state: AppState
+
+    var body: some View {
+        VStack(spacing: 0) {
+            pedalHeader
+
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    topControlsBar
+                    beatAndProgressionStrip
+                    legendLine
+                    FretboardView(state: state)
+
+                    if let audioError = state.audioErrorMessage {
+                        Text(audioError)
+                            .font(.caption)
+                            .foregroundStyle(.red)
+                    }
+
+                    if state.showSettings {
+                        SettingsPanelView(state: state)
+                            .transition(.opacity.combined(with: .move(edge: .top)))
+                    }
+                }
+                .padding(16)
+            }
+            .background(Color(red: 0.96, green: 0.96, blue: 0.97))
+
+            bottomActionBar
+        }
+        .frame(minWidth: 960, minHeight: 620)
+        .sheet(isPresented: $state.showHelp) {
+            HelpSheetView(state: state)
+        }
+        .overlay(alignment: .top) {
+            if let message = state.toastMessage {
+                Text(message)
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 8)
+                    .background(Capsule().fill(Color.black.opacity(0.84)))
+                    .padding(.top, 46)
+                    .transition(.move(edge: .top).combined(with: .opacity))
+            }
+        }
+        .animation(.easeInOut(duration: 0.18), value: state.showSettings)
+        .animation(.easeInOut(duration: 0.2), value: state.toastMessage)
+        .focusable()
+        .onKeyPress(.space) {
+            state.togglePlayback()
+            return .handled
+        }
+        .onKeyPress(keys: [.leftArrow, .rightArrow]) { press in
+            let delta = (press.key == .leftArrow) ? -1 : 1
+            if press.modifiers.contains(.shift) {
+                state.resizeLastBox(endDelta: delta)
+            } else {
+                state.moveLastBox(by: delta)
+            }
+            return .handled
+        }
+        .onKeyPress(.escape) {
+            state.showSettings.toggle()
+            return .handled
+        }
+    }
+
+    // MARK: - Pedal Header
+
+    private var pedalHeader: some View {
+        HStack(spacing: 10) {
+            HStack(spacing: 5) {
+                ForEach(0..<3, id: \.self) { _ in
+                    Circle()
+                        .fill(Color(red: 0.18, green: 0.20, blue: 0.24))
+                        .overlay(
+                            Rectangle()
+                                .fill(Color.white.opacity(0.8))
+                                .frame(width: 2, height: 6)
+                                .offset(y: -3)
+                                .rotationEffect(.degrees(-25))
+                        )
+                        .frame(width: 14, height: 14)
+                }
+            }
+
+            Text("多機能ギター練習ツール")
+                .font(.system(size: 13, weight: .bold))
+                .foregroundStyle(.primary)
+
+            Text("FretBox")
+                .font(.system(size: 13, weight: .black, design: .rounded))
+                .padding(.horizontal, 8)
+                .padding(.vertical, 2)
+                .background(
+                    RoundedRectangle(cornerRadius: 5)
+                        .fill(Color.white)
+                        .overlay(RoundedRectangle(cornerRadius: 5).stroke(Color.black.opacity(0.75), lineWidth: 1.5))
+                )
+
+            Text(state.settings.instrument.displayName)
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(.secondary)
+
+            Spacer()
+
+            // Live LED indicator
+            Circle()
+                .fill(state.isPlaying
+                      ? (state.currentBeatIndex == 0 ? Color.red : Color.orange)
+                      : Color.red.opacity(0.35))
+                .frame(width: 10, height: 10)
+                .shadow(color: state.isPlaying ? .red.opacity(0.7) : .clear, radius: 4)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 9)
+        .background(Color(red: 0.89, green: 0.90, blue: 0.92))
+        .overlay(alignment: .bottom) {
+            Rectangle().fill(Color.black.opacity(0.15)).frame(height: 1)
+        }
+    }
+
+    // MARK: - Top Controls Bar
+
+    private var topControlsBar: some View {
+        HStack(spacing: 10) {
+            // Key Picker
+            HStack(spacing: 4) {
+                Text("キー")
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(.secondary)
+                Picker("", selection: $state.settings.key) {
+                    ForEach(PitchClass.allCases) { pc in
+                        Text(pc.keySelectorLabel).tag(pc)
+                    }
+                }
+                .labelsHidden()
+                .frame(width: 82)
+            }
+
+            // Tempo Control
+            HStack(spacing: 4) {
+                Text("テンポ")
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(.secondary)
+
+                TextField("BPM", value: $state.settings.bpm, format: .number)
+                    .textFieldStyle(.roundedBorder)
+                    .font(.system(size: 14, weight: .bold, design: .monospaced))
+                    .multilineTextAlignment(.center)
+                    .frame(width: 56)
+
+                VStack(spacing: 1) {
+                    Button {
+                        state.adjustBPM(by: 1)
+                    } label: {
+                        Image(systemName: "chevron.up")
+                            .font(.system(size: 8, weight: .bold))
+                            .frame(width: 18, height: 11)
+                    }
+                    .buttonStyle(.bordered)
+
+                    Button {
+                        state.adjustBPM(by: -1)
+                    } label: {
+                        Image(systemName: "chevron.down")
+                            .font(.system(size: 8, weight: .bold))
+                            .frame(width: 18, height: 11)
+                    }
+                    .buttonStyle(.bordered)
+                }
+            }
+
+            Spacer(minLength: 8)
+
+            // Quick Scale & Chord Tone Buttons
+            HStack(spacing: 6) {
+                ForEach(ScaleType.primaryScales) { scale in
+                    let active = (state.settings.displayMode != .chordTonesOnly && state.settings.selectedScale == scale)
+                    quickButton(title: scale.shortName, isSelected: active) {
+                        state.selectQuickScale(scale)
+                    }
+                }
+
+                quickButton(
+                    title: "コードトーン",
+                    isSelected: state.settings.displayMode == .chordTonesOnly
+                ) {
+                    state.selectChordTonesQuickMode()
+                }
+            }
+        }
+    }
+
+    // MARK: - Beat & Chord Progression Strip
+
+    private var beatAndProgressionStrip: some View {
+        VStack(spacing: 6) {
+            // 4-beat indicator bar
+            HStack(spacing: 6) {
+                ForEach(0..<4, id: \.self) { beat in
+                    let isLit = state.isPlaying && state.currentBeatIndex == beat
+                    RoundedRectangle(cornerRadius: 3)
+                        .fill(isLit
+                              ? (beat == 0 ? Color(red: 0.96, green: 0.76, blue: 0.16) : Color(red: 0.14, green: 0.42, blue: 0.86))
+                              : Color.white)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 3)
+                                .stroke(Color.black.opacity(0.2), lineWidth: 1)
+                        )
+                        .frame(height: 8)
+                }
+            }
+
+            // Multi-bar clickable chord progression strip
+            if state.settings.progression.isMultiBar {
+                let allBars = state.bars
+                let columns = allBars.count > 4 ? 4 : allBars.count
+                LazyVGrid(
+                    columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: columns),
+                    spacing: 6
+                ) {
+                    ForEach(Array(allBars.enumerated()), id: \.offset) { idx, bar in
+                        let isActive = idx == state.currentBarIndex
+                        Button {
+                            state.selectBar(idx)
+                        } label: {
+                            HStack {
+                                Text("\(idx + 1)")
+                                    .font(.system(size: 10, weight: .medium, design: .monospaced))
+                                    .foregroundStyle(isActive ? .white.opacity(0.75) : .secondary)
+                                Spacer()
+                                Text(bar.symbol(preferFlat: state.settings.key.prefersFlats))
+                                    .font(.system(size: 13, weight: .bold))
+                                    .foregroundStyle(isActive ? .white : .primary)
+                                Spacer()
+                            }
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 6)
+                            .background(
+                                RoundedRectangle(cornerRadius: 6)
+                                    .fill(isActive ? Color(red: 0.14, green: 0.42, blue: 0.86) : Color.white)
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: 6)
+                                            .stroke(isActive ? Color.blue : Color.black.opacity(0.18), lineWidth: 1)
+                                    )
+                            )
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+        }
+    }
+
+    // MARK: - Legend Line
+
+    private var legendLine: some View {
+        HStack(spacing: 12) {
+            HStack(spacing: 4) {
+                RoundedRectangle(cornerRadius: 2)
+                    .fill(Color(red: 0.12, green: 0.14, blue: 0.18))
+                    .frame(width: 11, height: 11)
+                Text("ルート")
+                    .font(.system(size: 12, weight: .semibold))
+            }
+
+            HStack(spacing: 4) {
+                Circle()
+                    .stroke(Color.black, lineWidth: 1.5)
+                    .frame(width: 11, height: 11)
+                Text(state.legendDescription)
+                    .font(.system(size: 12, weight: .semibold))
+            }
+
+            if state.settings.displayMode != .scaleOnly {
+                HStack(spacing: 4) {
+                    Circle()
+                        .fill(Color(red: 0.98, green: 0.80, blue: 0.24))
+                        .overlay(Circle().stroke(Color.black.opacity(0.7), lineWidth: 1))
+                        .frame(width: 11, height: 11)
+                    Text(state.settings.superimposition.label(over: state.activeBar, preferFlat: state.settings.key.prefersFlats))
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+            }
+
+            Spacer()
+
+            Text("コード: \(state.activeBar.symbol(preferFlat: state.settings.key.prefersFlats))")
+                .font(.system(size: 12, weight: .bold))
+                .padding(.horizontal, 8)
+                .padding(.vertical, 2)
+                .background(Capsule().fill(Color.black.opacity(0.08)))
+        }
+    }
+
+    // MARK: - Bottom Action Bar
+
+    private var bottomActionBar: some View {
+        HStack(spacing: 12) {
+            Button {
+                state.togglePlayback()
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: state.isPlaying ? "stop.fill" : "play.fill")
+                    Text(state.isPlaying ? "ストップ" : "スタート")
+                        .font(.system(size: 14, weight: .bold))
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 10)
+                .background(
+                    RoundedRectangle(cornerRadius: 7)
+                        .fill(state.isPlaying
+                              ? Color(red: 0.86, green: 0.24, blue: 0.22)
+                              : Color(red: 0.98, green: 0.80, blue: 0.20))
+                )
+                .foregroundStyle(state.isPlaying ? .white : .black)
+            }
+            .buttonStyle(.plain)
+
+            Button {
+                state.showSettings.toggle()
+            } label: {
+                Text(state.showSettings ? "設定を閉じる" : "設定を開く")
+                    .font(.system(size: 13, weight: .semibold))
+                    .frame(width: 180)
+                    .padding(.vertical, 10)
+                    .background(
+                        RoundedRectangle(cornerRadius: 7)
+                            .fill(Color.white)
+                    )
+                    .foregroundStyle(.black)
+            }
+            .buttonStyle(.plain)
+
+            Button {
+                state.showHelp = true
+            } label: {
+                Text("使い方・楽器切替")
+                    .font(.system(size: 13, weight: .semibold))
+                    .frame(width: 150)
+                    .padding(.vertical, 10)
+                    .background(
+                        RoundedRectangle(cornerRadius: 7)
+                            .fill(Color.white)
+                    )
+                    .foregroundStyle(.black)
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
+        .background(Color(red: 0.10, green: 0.11, blue: 0.14))
+    }
+
+    @ViewBuilder
+    private func quickButton(title: String, isSelected: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(.system(size: 12, weight: isSelected ? .bold : .medium))
+                .padding(.horizontal, 10)
+                .padding(.vertical, 6)
+                .background(
+                    RoundedRectangle(cornerRadius: 6)
+                        .fill(isSelected ? Color(red: 0.88, green: 0.91, blue: 0.96) : Color.white)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 6)
+                                .stroke(isSelected ? Color(red: 0.14, green: 0.42, blue: 0.86) : Color.black.opacity(0.22), lineWidth: isSelected ? 1.8 : 1)
+                        )
+                )
+                .foregroundStyle(.primary)
+        }
+        .buttonStyle(.plain)
+    }
+}

@@ -1,0 +1,112 @@
+import Testing
+@testable import FretBoxCore
+
+@Suite("Music Theory Tests")
+struct MusicTheoryTests {
+
+    @Test("PitchClass transposition wraps cleanly across octaves")
+    func pitchTransposition() {
+        #expect(PitchClass.a.transposed(by: 3) == .c)
+        #expect(PitchClass.c.transposed(by: -1) == .b)
+        #expect(PitchClass.a.interval(to: .e) == 7)
+        #expect(PitchClass.e.interval(to: .a) == 5)
+    }
+
+    @Test("Guitar and bass open string tuning maps fret pitches accurately")
+    func instrumentTuning() {
+        // Guitar 6th string (index 5) open is E, 5th fret is A
+        #expect(Instrument.guitar.pitchClass(stringIndex: 5, fret: 0) == .e)
+        #expect(Instrument.guitar.pitchClass(stringIndex: 5, fret: 5) == .a)
+        // Guitar 1st string (index 0) open is E, 12th fret is E
+        #expect(Instrument.guitar.pitchClass(stringIndex: 0, fret: 12) == .e)
+        // Bass 4th string (index 3) open is E, 3rd fret is G
+        #expect(Instrument.bass.pitchClass(stringIndex: 3, fret: 0) == .e)
+        #expect(Instrument.bass.pitchClass(stringIndex: 3, fret: 3) == .g)
+    }
+
+    @Test("A minor pentatonic contains A, C, D, E, G")
+    func minorPentatonicNotes() {
+        let notes = ScaleType.minorPentatonic.pitchClasses(root: .a)
+        #expect(notes == Set([.a, .c, .d, .e, .g]))
+    }
+
+    @Test("1625 Major in A produces Amaj7, F#m7, Bm7, E7")
+    func turnaround1625Major() {
+        let bars = ProgressionType.turnaround1625Major.bars(key: .a, oneChordQuality: .m7)
+        #expect(bars.count == 4)
+        #expect(bars[0].root == .a && bars[0].quality == .maj7)
+        #expect(bars[1].root == .fSharp && bars[1].quality == .m7)
+        #expect(bars[2].root == .b && bars[2].quality == .m7)
+        #expect(bars[3].root == .e && bars[3].quality == .dom7 && bars[3].isDominantV7)
+    }
+
+    @Test("3rd up superimposition over Am7 yields Cmaj7 chord tones (C, E, G, B)")
+    func thirdUpSuperimposition() {
+        let am7 = ChordBar(id: 0, root: .a, quality: .m7)
+        let tones = SuperimpositionOption.thirdUp.pitchClasses(over: am7, voicing: .tetrad)
+        #expect(tones == Set([.c, .e, .g, .b]))
+    }
+
+    @Test("V7 bar override switches active scale to E altered on E7 bar")
+    func v7OverrideContext() {
+        let e7Bar = ChordBar(id: 3, root: .e, quality: .dom7, isDominantV7: true)
+        let ctx = FretboardCalculator.activeContext(
+            key: .a,
+            selectedScale: .major,
+            overlayEnabled: false,
+            overlayScale: .minorPentatonic,
+            followChordScale: false,
+            v7Override: .altered,
+            superimposition: .currentChord,
+            voicing: .tetrad,
+            activeBar: e7Bar
+        )
+        #expect(ctx.root == .e)
+        #expect(ctx.scale == .altered)
+    }
+
+    @Test("Hide non-roots mode only returns root markers")
+    func hideNonRoots() {
+        let am7 = ChordBar(id: 0, root: .a, quality: .m7)
+        let ctx = FretboardCalculator.activeContext(
+            key: .a,
+            selectedScale: .minorPentatonic,
+            overlayEnabled: false,
+            overlayScale: .blues,
+            followChordScale: false,
+            v7Override: .none,
+            superimposition: .currentChord,
+            voicing: .tetrad,
+            activeBar: am7
+        )
+        let rootMarker = FretboardCalculator.marker(
+            for: .a,
+            context: ctx,
+            displayMode: .scaleOnly,
+            labelMode: .degree,
+            hideNonRoots: true
+        )
+        let nonRootMarker = FretboardCalculator.marker(
+            for: .c,
+            context: ctx,
+            displayMode: .scaleOnly,
+            labelMode: .degree,
+            hideNonRoots: true
+        )
+        #expect(rootMarker?.isRoot == true)
+        #expect(rootMarker?.label == "R")
+        #expect(nonRootMarker == nil)
+    }
+
+    @Test("PositionBox clamps and shifts within 0...22 frets")
+    func positionBoxBounds() {
+        let box = PositionBox(startFret: 5, endFret: 8)
+        let shiftedRight = box.shifted(by: 20)
+        #expect(shiftedRight.startFret == 19)
+        #expect(shiftedRight.endFret == 22)
+
+        let shiftedLeft = box.shifted(by: -10)
+        #expect(shiftedLeft.startFret == 0)
+        #expect(shiftedLeft.endFret == 3)
+    }
+}

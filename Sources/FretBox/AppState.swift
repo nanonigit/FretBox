@@ -1,0 +1,268 @@
+import Foundation
+import FretBoxCore
+import Observation
+
+struct PersistedSettings: Codable, Equatable {
+    var instrument: Instrument = .guitar
+    var key: PitchClass = .a
+    var bpm: Int = 108
+    var selectedScale: ScaleType = .minorPentatonic
+    var overlayEnabled: Bool = false
+    var overlayScale: ScaleType = .majorPentatonic
+    var progression: ProgressionType = .oneChord
+    var oneChordQuality: ChordQuality = .m7
+    var followChordScale: Bool = false
+    var v7Override: V7ScaleOverride = .none
+    var displayMode: FretboardDisplayMode = .scaleOnly
+    var superimposition: SuperimpositionOption = .currentChord
+    var voicing: VoicingSize = .tetrad
+    var labelMode: MarkerLabelMode = .degree
+    var fretRange: FretRangeOption = .auto
+    var hideNonRoots: Bool = false
+    var positionBoxes: [PositionBox] = [
+        PositionBox(startFret: 5, endFret: 8),
+        PositionBox(startFret: 12, endFret: 15)
+    ]
+    var organEnabled: Bool = false
+    var organStyle: PlayStyle = .staccato
+    var organVolume: Double = 60
+    var bassEnabled: Bool = true
+    var bassStyle: PlayStyle = .staccato
+    var bassVolume: Double = 80
+    var rhythmEnabled: Bool = true
+    var rhythmMode: RhythmMode = .click
+    var rhythmVolume: Double = 80
+    var clickSound: ClickSound = .electronic
+    var accentBeatOne: Bool = true
+}
+
+@MainActor
+@Observable
+final class AppState {
+    private static let storageKey = "com.nanonigit.FretBox.settings.v1"
+
+    private let audioEngine = BackingAudioEngine()
+
+    // MARK: - Persisted Settings
+    var settings: PersistedSettings {
+        didSet {
+            persistSettings()
+            syncAudioConfig()
+        }
+    }
+
+    // MARK: - Ephemeral UI & Transport State
+    var isPlaying: Bool = false
+    var currentBarIndex: Int = 0
+    var currentBeatIndex: Int = -1
+    var showSettings: Bool = true
+    var showHelp: Bool = false
+    var toastMessage: String? = nil
+    var audioErrorMessage: String? = nil
+
+    private var toastTask: Task<Void, Never>?
+
+    init() {
+        if let data = UserDefaults.standard.data(forKey: Self.storageKey),
+           let decoded = try? JSONDecoder().decode(PersistedSettings.self, from: data) {
+            self.settings = decoded
+        } else {
+            self.settings = PersistedSettings()
+        }
+
+        audioEngine.setOnBeat { [weak self] barIndex, beatIndex in
+            Task { @MainActor [weak self] in
+                guard let self, self.isPlaying else { return }
+                self.currentBarIndex = barIndex
+                self.currentBeatIndex = beatIndex
+            }
+        }
+        syncAudioConfig()
+    }
+
+    // MARK: - Derived Music Theory State
+
+    var bars: [ChordBar] {
+        settings.progression.bars(key: settings.key, oneChordQuality: settings.oneChordQuality)
+    }
+
+    var activeBar: ChordBar {
+        let all = bars
+        guard !all.isEmpty else {
+            return ChordBar(id: 0, root: settings.key, quality: settings.oneChordQuality)
+        }
+        let safeIndex = min(max(currentBarIndex, 0), all.count - 1)
+        return all[safeIndex]
+    }
+
+    var activeContext: ActiveScaleContext {
+        FretboardCalculator.activeContext(
+            key: settings.key,
+            selectedScale: settings.selectedScale,
+            overlayEnabled: settings.overlayEnabled,
+            overlayScale: settings.overlayScale,
+            followChordScale: settings.progression.isMultiBar && settings.followChordScale,
+            v7Override: settings.progression.isMultiBar ? settings.v7Override : .none,
+            superimposition: settings.superimposition,
+            voicing: settings.voicing,
+            activeBar: activeBar
+        )
+    }
+
+    var dominantBarLabel: String {
+        let vRoot = settings.key.transposed(by: 7)
+        return "\(vRoot.displayName(preferFlat: settings.key.prefersFlats))7の小節"
+    }
+
+    var legendDescription: String {
+        let rootName = activeContext.root.displayName(preferFlat: activeContext.root.prefersFlats)
+        if settings.displayMode == .chordTonesOnly {
+            let chord = activeBar.symbol(preferFlat: settings.key.prefersFlats)
+            return "\(chord) コードトーン"
+        }
+        return "\(rootName) \(activeContext.scale.displayName)"
+    }
+
+    // MARK: - Actions
+
+    func togglePlayback() {
+        if isPlaying {
+            stopPlayback()
+        } else {
+            startPlayback()
+        }
+    }
+
+    func startPlayback() {
+        audioErrorMessage = nil
+        syncAudioConfig()
+        do {
+            try audioEngine.start(fromBar: currentBarIndex)
+            isPlaying = true
+        } catch {
+            isPlaying = false
+            audioErrorMessage = "オーディオの再生を開始できませんでした: \(error.localizedDescription)"
+        }
+    }
+
+    func stopPlayback() {
+        audioEngine.stop()
+        isPlaying = false
+        currentBeatIndex = -1
+    }
+
+    func selectBar(_ index: Int) {
+        let all = bars
+        guard all.indices.contains(index) else { return }
+        currentBarIndex = index
+        if isPlaying {
+            audioEngine.jumpToBar(index)
+        }
+    }
+
+    func adjustBPM(by delta: Int) {
+        settings.bpm = min(max(settings.bpm + delta, 40), 300)
+    }
+
+    func selectQuickScale(_ scale: ScaleType) {
+        settings.selectedScale = scale
+        if settings.displayMode == .chordTonesOnly {
+            settings.displayMode = .scaleOnly
+        }
+    }
+
+    func selectChordTonesQuickMode() {
+        settings.displayMode = .chordTonesOnly
+    }
+
+    func switchInstrument(_ instrument: Instrument) {
+        guard settings.instrument != instrument else { return }
+        settings.instrument = instrument
+        switch instrument {
+        case .bass:
+            settings.bassEnabled = false
+            settings.organEnabled = true
+            showToast("ベース（4弦）に切替えました（バッキングベースをOFF・オルガンをONにしました）")
+        case .guitar:
+            settings.bassEnabled = true
+            settings.organEnabled = false
+            showToast("ギター（6弦）に切替えました")
+        }
+    }
+
+    func addPositionBox(startFret: Int, endFret: Int) {
+        guard settings.positionBoxes.count < PositionBox.maxBoxCount else {
+            showToast("囲みは最大\(PositionBox.maxBoxCount)個まで作成できます")
+            return
+        }
+        let box = PositionBox(startFret: startFret, endFret: endFret)
+        settings.positionBoxes.append(box)
+    }
+
+    func removePositionBox(id: UUID) {
+        settings.positionBoxes.removeAll { $0.id == id }
+    }
+
+    func updatePositionBox(_ updated: PositionBox) {
+        guard let idx = settings.positionBoxes.firstIndex(where: { $0.id == updated.id }) else { return }
+        settings.positionBoxes[idx] = updated
+    }
+
+    func moveLastBox(by delta: Int) {
+        guard let last = settings.positionBoxes.last else { return }
+        settings.positionBoxes[settings.positionBoxes.count - 1] = last.shifted(by: delta)
+    }
+
+    func resizeLastBox(endDelta: Int) {
+        guard let last = settings.positionBoxes.last else { return }
+        settings.positionBoxes[settings.positionBoxes.count - 1] = last.resized(endDelta: endDelta)
+    }
+
+    func resetToDefaults() {
+        stopPlayback()
+        currentBarIndex = 0
+        settings = PersistedSettings()
+        showToast("設定を初期状態に戻しました")
+    }
+
+    func showToast(_ message: String) {
+        toastTask?.cancel()
+        toastMessage = message
+        toastTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(2.8))
+            guard !Task.isCancelled else { return }
+            self?.toastMessage = nil
+        }
+    }
+
+    // MARK: - Persistence & Audio Sync
+
+    private func persistSettings() {
+        if let encoded = try? JSONEncoder().encode(settings) {
+            UserDefaults.standard.set(encoded, forKey: Self.storageKey)
+        }
+    }
+
+    private func syncAudioConfig() {
+        let currentBars = bars
+        if currentBarIndex >= currentBars.count {
+            currentBarIndex = 0
+        }
+        let config = BackingAudioConfig(
+            bpm: Double(settings.bpm),
+            bars: currentBars,
+            organEnabled: settings.organEnabled,
+            organStyle: settings.organStyle,
+            organVolume: Float(settings.organVolume / 100.0),
+            bassEnabled: settings.bassEnabled,
+            bassStyle: settings.bassStyle,
+            bassVolume: Float(settings.bassVolume / 100.0),
+            rhythmEnabled: settings.rhythmEnabled,
+            rhythmMode: settings.rhythmMode,
+            rhythmVolume: Float(settings.rhythmVolume / 100.0),
+            clickSound: settings.clickSound,
+            accentBeatOne: settings.accentBeatOne
+        )
+        audioEngine.updateConfig(config)
+    }
+}

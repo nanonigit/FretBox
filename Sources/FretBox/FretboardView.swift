@@ -1,0 +1,390 @@
+import FretBoxCore
+import SwiftUI
+
+struct FretboardView: View {
+    @Bindable var state: AppState
+
+    @State private var draftStartFret: Int? = nil
+    @State private var draftEndFret: Int? = nil
+    @State private var resizingBoxID: UUID? = nil
+    @State private var resizingEdge: ResizeEdge? = nil
+
+    private enum ResizeEdge {
+        case left
+        case right
+    }
+
+    private let inlayFrets: Set<Int> = [3, 5, 7, 9, 12, 15, 17, 19, 21]
+    private let labelColumnWidth: CGFloat = 34
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            GeometryReader { geo in
+                let maxFret = state.settings.fretRange.resolvedMaxFret(availableWidth: geo.size.width)
+                let fretCount = maxFret + 1
+                let boardWidth = max(geo.size.width - labelColumnWidth - 8, 200)
+                let cellWidth = boardWidth / CGFloat(fretCount)
+                let stringCount = state.settings.instrument.stringCount
+                let rowHeight = max(min((geo.size.height - 26) / CGFloat(stringCount), 40), 28)
+                let boardHeight = rowHeight * CGFloat(stringCount)
+
+                VStack(spacing: 4) {
+                    HStack(spacing: 0) {
+                        // String labels (1弦 ... N弦)
+                        VStack(spacing: 0) {
+                            ForEach(0..<stringCount, id: \.self) { sIdx in
+                                Text("\(sIdx + 1)弦")
+                                    .font(.system(size: 11, weight: .medium))
+                                    .foregroundStyle(.secondary)
+                                    .frame(width: labelColumnWidth, height: rowHeight)
+                            }
+                        }
+
+                        // Fretboard canvas + markers + position boxes
+                        ZStack(alignment: .topLeading) {
+                            // 1. Fret wires, nut, inlays, strings
+                            fretboardGrid(
+                                stringCount: stringCount,
+                                fretCount: fretCount,
+                                cellWidth: cellWidth,
+                                rowHeight: rowHeight,
+                                boardWidth: boardWidth,
+                                boardHeight: boardHeight
+                            )
+
+                            // 2. Draft drag selection box
+                            if let dStart = draftStartFret, let dEnd = draftEndFret {
+                                let lo = min(dStart, dEnd)
+                                let hi = max(dStart, dEnd)
+                                RoundedRectangle(cornerRadius: 4)
+                                    .fill(Color.blue.opacity(0.14))
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: 4)
+                                            .stroke(Color.blue, style: StrokeStyle(lineWidth: 2, dash: [5, 3]))
+                                    )
+                                    .frame(width: CGFloat(hi - lo + 1) * cellWidth, height: boardHeight)
+                                    .offset(x: CGFloat(lo) * cellWidth, y: 0)
+                                    .allowsHitTesting(false)
+                            }
+
+                            // 3. Note markers
+                            noteMarkersLayer(
+                                stringCount: stringCount,
+                                fretCount: fretCount,
+                                cellWidth: cellWidth,
+                                rowHeight: rowHeight
+                            )
+                            .allowsHitTesting(false)
+
+                            // 4. Existing interactive PositionBoxes
+                            ForEach(state.settings.positionBoxes) { box in
+                                if box.startFret <= maxFret {
+                                    positionBoxOverlay(
+                                        box: box,
+                                        maxFret: maxFret,
+                                        cellWidth: cellWidth,
+                                        boardHeight: boardHeight
+                                    )
+                                }
+                            }
+                        }
+                        .frame(width: boardWidth, height: boardHeight)
+                        .coordinateSpace(name: "fretboardSpace")
+                        .contentShape(Rectangle())
+                        .gesture(
+                            DragGesture(minimumDistance: 6, coordinateSpace: .local)
+                                .onChanged { value in
+                                    guard resizingBoxID == nil else { return }
+                                    let startF = fretIndex(atX: value.startLocation.x, cellWidth: cellWidth, maxFret: maxFret)
+                                    let currF = fretIndex(atX: value.location.x, cellWidth: cellWidth, maxFret: maxFret)
+                                    draftStartFret = startF
+                                    draftEndFret = currF
+                                }
+                                .onEnded { value in
+                                    guard resizingBoxID == nil else { return }
+                                    let startF = fretIndex(atX: value.startLocation.x, cellWidth: cellWidth, maxFret: maxFret)
+                                    let endF = fretIndex(atX: value.location.x, cellWidth: cellWidth, maxFret: maxFret)
+                                    draftStartFret = nil
+                                    draftEndFret = nil
+                                    state.addPositionBox(startFret: startF, endFret: endF)
+                                }
+                        )
+                    }
+
+                    // Fret numbers row
+                    HStack(spacing: 0) {
+                        Spacer().frame(width: labelColumnWidth)
+                        ForEach(0..<fretCount, id: \.self) { fret in
+                            Text("\(fret)")
+                                .font(.system(size: 11, weight: inlayFrets.contains(fret) ? .bold : .regular))
+                                .foregroundStyle(inlayFrets.contains(fret) ? .primary : .secondary)
+                                .frame(width: cellWidth, height: 18)
+                        }
+                    }
+                }
+                .padding(.vertical, 8)
+                .padding(.trailing, 8)
+                .background(
+                    RoundedRectangle(cornerRadius: 8)
+                        .fill(Color.white)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 8)
+                                .stroke(Color.black.opacity(0.22), lineWidth: 1.5)
+                        )
+                )
+            }
+            .frame(height: state.settings.instrument == .guitar ? 252 : 186)
+
+            // Footer hint + Hide/Show toggle
+            HStack {
+                Text("囲みの ● を動かして幅を調整、指板をドラッグして新しい囲みを作れます（最大6個）。")
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
+                Spacer()
+                Button {
+                    state.settings.hideNonRoots.toggle()
+                } label: {
+                    Text(state.settings.hideNonRoots ? "見る" : "隠す")
+                        .font(.system(size: 12, weight: .semibold))
+                        .frame(minWidth: 58)
+                }
+                .buttonStyle(.bordered)
+                .tint(state.settings.hideNonRoots ? .orange : .primary)
+            }
+        }
+    }
+
+    // MARK: - Subviews
+
+    @ViewBuilder
+    private func fretboardGrid(
+        stringCount: Int,
+        fretCount: Int,
+        cellWidth: CGFloat,
+        rowHeight: CGFloat,
+        boardWidth: CGFloat,
+        boardHeight: CGFloat
+    ) -> some View {
+        Canvas { context, _ in
+            // Inlay dots
+            for fret in 1..<fretCount where inlayFrets.contains(fret) {
+                let cx = (CGFloat(fret) + 0.5) * cellWidth
+                let dotColor = Color.black.opacity(0.08)
+                if fret == 12 {
+                    let y1 = boardHeight * 0.30
+                    let y2 = boardHeight * 0.70
+                    context.fill(Path(ellipseIn: CGRect(x: cx - 5, y: y1 - 5, width: 10, height: 10)), with: .color(dotColor))
+                    context.fill(Path(ellipseIn: CGRect(x: cx - 5, y: y2 - 5, width: 10, height: 10)), with: .color(dotColor))
+                } else {
+                    let cy = boardHeight * 0.5
+                    context.fill(Path(ellipseIn: CGRect(x: cx - 5, y: cy - 5, width: 10, height: 10)), with: .color(dotColor))
+                }
+            }
+
+            // Fret wires (vertical lines)
+            for fret in 1...fretCount {
+                let x = CGFloat(fret) * cellWidth
+                var path = Path()
+                path.move(to: CGPoint(x: x, y: rowHeight * 0.5))
+                path.addLine(to: CGPoint(x: x, y: boardHeight - rowHeight * 0.5))
+                if fret == 1 {
+                    // Nut
+                    context.stroke(path, with: .color(Color.black.opacity(0.85)), lineWidth: 3.5)
+                } else {
+                    context.stroke(path, with: .color(Color.black.opacity(0.28)), lineWidth: 1.0)
+                }
+            }
+
+            // Strings (horizontal lines)
+            for sIdx in 0..<stringCount {
+                let y = (CGFloat(sIdx) + 0.5) * rowHeight
+                var path = Path()
+                path.move(to: CGPoint(x: cellWidth * 0.5, y: y))
+                path.addLine(to: CGPoint(x: boardWidth, y: y))
+                let thickness = 1.0 + CGFloat(sIdx) * 0.28
+                context.stroke(path, with: .color(Color.black.opacity(0.55)), lineWidth: thickness)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func noteMarkersLayer(
+        stringCount: Int,
+        fretCount: Int,
+        cellWidth: CGFloat,
+        rowHeight: CGFloat
+    ) -> some View {
+        let ctx = state.activeContext
+        let boxes = state.settings.positionBoxes
+        let hasBoxes = !boxes.isEmpty
+        let badgeSize = min(min(cellWidth * 0.78, rowHeight * 0.78), 28.0)
+
+        ForEach(0..<stringCount, id: \.self) { sIdx in
+            ForEach(0..<fretCount, id: \.self) { fret in
+                let pc = state.settings.instrument.pitchClass(stringIndex: sIdx, fret: fret)
+                if let marker = FretboardCalculator.marker(
+                    for: pc,
+                    context: ctx,
+                    displayMode: state.settings.displayMode,
+                    labelMode: state.settings.labelMode,
+                    hideNonRoots: state.settings.hideNonRoots
+                ) {
+                    let isInsideBox = !hasBoxes || boxes.contains(where: { $0.contains(fret: fret) })
+                    noteBadge(marker: marker, size: badgeSize, emphasized: isInsideBox)
+                        .position(
+                            x: (CGFloat(fret) + 0.5) * cellWidth,
+                            y: (CGFloat(sIdx) + 0.5) * rowHeight
+                        )
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func noteBadge(marker: FretCellMarker, size: CGFloat, emphasized: Bool) -> some View {
+        let fontSize = max(size * 0.44, 10)
+        Group {
+            if marker.isRoot {
+                RoundedRectangle(cornerRadius: 4)
+                    .fill(Color(red: 0.12, green: 0.14, blue: 0.18))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 4)
+                            .stroke(marker.inChordTones ? Color(red: 0.96, green: 0.74, blue: 0.18) : Color.clear, lineWidth: 2)
+                    )
+                    .overlay(
+                        Text(marker.label)
+                            .font(.system(size: fontSize, weight: .bold))
+                            .foregroundStyle(.white)
+                    )
+            } else if marker.inChordTones {
+                Circle()
+                    .fill(Color(red: 0.98, green: 0.80, blue: 0.24))
+                    .overlay(
+                        Circle()
+                            .stroke(Color.black.opacity(0.75), lineWidth: 1.5)
+                    )
+                    .overlay(
+                        Text(marker.label)
+                            .font(.system(size: fontSize, weight: .bold))
+                            .foregroundStyle(.black)
+                    )
+            } else if marker.inPrimaryScale {
+                Circle()
+                    .fill(Color.white)
+                    .overlay(
+                        Circle()
+                            .stroke(Color.black.opacity(0.85), lineWidth: 1.6)
+                    )
+                    .overlay(
+                        Text(marker.label)
+                            .font(.system(size: fontSize, weight: .semibold))
+                            .foregroundStyle(.black)
+                    )
+            } else {
+                // Secondary overlaid scale note
+                Circle()
+                    .fill(Color(red: 0.86, green: 0.94, blue: 1.0))
+                    .overlay(
+                        Circle()
+                            .stroke(Color.blue.opacity(0.75), style: StrokeStyle(lineWidth: 1.4, dash: [3, 2]))
+                    )
+                    .overlay(
+                        Text(marker.label)
+                            .font(.system(size: fontSize, weight: .semibold))
+                            .foregroundStyle(Color.blue.opacity(0.9))
+                    )
+            }
+        }
+        .frame(width: size, height: size)
+        .opacity(emphasized ? 1.0 : 0.36)
+    }
+
+    @ViewBuilder
+    private func positionBoxOverlay(
+        box: PositionBox,
+        maxFret: Int,
+        cellWidth: CGFloat,
+        boardHeight: CGFloat
+    ) -> some View {
+        let clampedEnd = min(box.endFret, maxFret)
+        let xStart = CGFloat(box.startFret) * cellWidth
+        let width = max(CGFloat(clampedEnd - box.startFret + 1) * cellWidth, cellWidth)
+
+        ZStack(alignment: .topTrailing) {
+            RoundedRectangle(cornerRadius: 4)
+                .fill(Color.blue.opacity(0.05))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 4)
+                        .stroke(Color(red: 0.14, green: 0.42, blue: 0.86), lineWidth: 2.2)
+                )
+                .allowsHitTesting(false)
+
+            // Delete (×) button
+            Button {
+                state.removePositionBox(id: box.id)
+            } label: {
+                Image(systemName: "xmark")
+                    .font(.system(size: 9, weight: .bold))
+                    .foregroundStyle(.white)
+                    .frame(width: 17, height: 17)
+                    .background(Color(red: 0.14, green: 0.42, blue: 0.86), in: RoundedRectangle(cornerRadius: 3))
+            }
+            .buttonStyle(.plain)
+            .offset(x: 2, y: -9)
+            .help("\(box.startFret)〜\(box.endFret)フレットの囲みを消す")
+
+            // Left resize handle
+            Circle()
+                .fill(Color(red: 0.14, green: 0.42, blue: 0.86))
+                .overlay(Circle().stroke(Color.white, lineWidth: 1.5))
+                .frame(width: 12, height: 12)
+                .position(x: 0, y: boardHeight / 2)
+                .gesture(
+                    DragGesture(coordinateSpace: .named("fretboardSpace"))
+                        .onChanged { value in
+                            resizingBoxID = box.id
+                            resizingEdge = .left
+                            let targetFret = fretIndex(atX: value.location.x, cellWidth: cellWidth, maxFret: maxFret)
+                            let newStart = min(targetFret, box.endFret)
+                            if newStart != box.startFret {
+                                state.updatePositionBox(PositionBox(id: box.id, startFret: newStart, endFret: box.endFret))
+                            }
+                        }
+                        .onEnded { _ in
+                            resizingBoxID = nil
+                            resizingEdge = nil
+                        }
+                )
+
+            // Right resize handle
+            Circle()
+                .fill(Color(red: 0.14, green: 0.42, blue: 0.86))
+                .overlay(Circle().stroke(Color.white, lineWidth: 1.5))
+                .frame(width: 12, height: 12)
+                .position(x: width, y: boardHeight / 2)
+                .gesture(
+                    DragGesture(coordinateSpace: .named("fretboardSpace"))
+                        .onChanged { value in
+                            resizingBoxID = box.id
+                            resizingEdge = .right
+                            let targetFret = fretIndex(atX: value.location.x, cellWidth: cellWidth, maxFret: maxFret)
+                            let newEnd = max(targetFret, box.startFret)
+                            if newEnd != box.endFret {
+                                state.updatePositionBox(PositionBox(id: box.id, startFret: box.startFret, endFret: newEnd))
+                            }
+                        }
+                        .onEnded { _ in
+                            resizingBoxID = nil
+                            resizingEdge = nil
+                        }
+                )
+        }
+        .frame(width: width, height: boardHeight)
+        .offset(x: xStart, y: 0)
+    }
+
+    private func fretIndex(atX x: CGFloat, cellWidth: CGFloat, maxFret: Int) -> Int {
+        let raw = Int(floor(x / max(cellWidth, 1)))
+        return min(max(raw, 0), maxFret)
+    }
+}
