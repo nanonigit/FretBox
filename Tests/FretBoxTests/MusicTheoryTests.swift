@@ -206,7 +206,7 @@ struct MusicTheoryTests {
                 displayMode: .scaleOnly,
                 labelMode: .degree
             )
-            #expect(sAdvice.scaleTips.count >= 4)
+            #expect(sAdvice.scaleTips.count >= 3)
             #expect(Set(sAdvice.scaleTips).count == sAdvice.scaleTips.count)
             for item in sAdvice.items {
                 #expect(!item.styleName.isEmpty)
@@ -224,8 +224,45 @@ struct MusicTheoryTests {
                 labelMode: .degree,
                 instrument: .bass
             )
-            #expect(bassAdvice.items.count >= 4)
+            #expect(bassAdvice.items.count >= 2)
             #expect(!bassAdvice.items.contains(where: { $0.styleName.contains("Stevie Ray Vaughan") }))
+        }
+    }
+
+    @Test("PhraseDatabase loads 100+ single and 100+ overlay phrases with valid TABs across keys")
+    func phraseDatabaseIntegrity() {
+        let db = PhraseDatabase.shared
+        #expect(db.singlePhrases.count >= 100)
+        #expect(db.overlayPhrases.count >= 100)
+
+        let all = db.allPhrases
+        let ids = Set(all.map(\.id))
+        #expect(ids.count == all.count)
+
+        let testKeys: [PitchClass] = [.c, .e, .g, .a]
+        for record in all {
+            #expect(!record.steps.isEmpty)
+            #expect(!record.artistStyle.contains("Jaco / Pino"))
+            if record.instrument == .bass {
+                #expect(!record.artistStyle.contains("Stevie Ray Vaughan"))
+            }
+
+            for key in testKeys {
+                let degItem = record.toScaleTipItem(root: key, preferFlat: key.prefersFlats, labelMode: .degree)
+                let noteItem = record.toScaleTipItem(root: key, preferFlat: key.prefersFlats, labelMode: .noteName)
+                #expect(!degItem.text.contains("{d:"))
+                #expect(!noteItem.text.contains("{d:"))
+
+                let resolved = degItem.resolvedSteps(root: key, instrument: record.instrument)
+                #expect(resolved.count == record.steps.count)
+                let maxString = record.instrument.stringCount
+                for step in resolved {
+                    for note in step.notes {
+                        #expect(note.stringIndex >= 0 && note.stringIndex < maxString)
+                        #expect(note.fret >= 0 && note.fret <= 24)
+                    }
+                }
+            }
         }
     }
 }

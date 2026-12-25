@@ -154,7 +154,10 @@ struct FretboardView: View {
                 displayMode: state.settings.displayMode,
                 labelMode: state.settings.labelMode,
                 instrument: state.settings.instrument,
-                overlayScale: state.settings.overlayEnabled ? state.settings.overlayScale : nil
+                overlayScale: state.settings.overlayEnabled ? state.settings.overlayScale : nil,
+                genreFilter: state.selectedGenreFilter,
+                favoritesOnly: state.favoritesOnlyFilter,
+                favoriteIDs: Set(state.settings.favoritePhraseIDs)
             )
             let tipCount = max(advice.items.count, 1)
             let safeTipIndex = ((tipIndex % tipCount) + tipCount) % tipCount
@@ -221,6 +224,30 @@ struct FretboardView: View {
                                 )
                                 .foregroundStyle(theme.isDark ? Color(red: 0.72, green: 0.87, blue: 1.0) : theme.accentBlue)
 
+                            if let genre = item.genre {
+                                Text(genre.displayName)
+                                    .font(.system(size: 10.5 * min(textScale, 1.2), weight: .semibold))
+                                    .padding(.horizontal, 6)
+                                    .padding(.vertical, 2)
+                                    .background(
+                                        Capsule()
+                                            .fill(theme.controlBackground)
+                                            .overlay(Capsule().stroke(theme.controlBorder, lineWidth: 1))
+                                    )
+                                    .foregroundStyle(theme.secondaryText)
+                            }
+
+                            Button {
+                                state.toggleFavorite(phraseID: item.id)
+                            } label: {
+                                let fav = state.isFavorite(phraseID: item.id)
+                                Image(systemName: fav ? "star.fill" : "star")
+                                    .font(.system(size: 12))
+                                    .foregroundStyle(fav ? Color(red: 0.98, green: 0.78, blue: 0.16) : theme.secondaryText)
+                            }
+                            .buttonStyle(.plain)
+                            .help("お気に入りに登録 / 解除")
+
                             Text(item.text)
                                 .font(.system(size: 14.5 * textScale, weight: .medium))
                                 .foregroundStyle(theme.primaryText.opacity(0.94))
@@ -271,7 +298,7 @@ struct FretboardView: View {
                         Text(showLickTab ? "TAB隠す" : "TAB表示")
                             .font(.system(size: 11, weight: .semibold))
                             .foregroundStyle(theme.primaryText)
-                            .frame(minWidth: 68)
+                            .frame(minWidth: 74)
                             .padding(.horizontal, 10)
                             .padding(.vertical, 4)
                             .background(
@@ -284,20 +311,57 @@ struct FretboardView: View {
                             )
                     }
                     .buttonStyle(.plain)
+
+                    Button {
+                        state.showPhraseBrowser = true
+                    } label: {
+                        Text("辞典(\(PhraseDatabase.shared.allPhrases.count))")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(theme.isDark ? Color(red: 0.72, green: 0.87, blue: 1.0) : theme.accentBlue)
+                            .frame(minWidth: 74)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 4)
+                            .background(
+                                RoundedRectangle(cornerRadius: 5)
+                                    .fill(theme.accentBlue.opacity(theme.isDark ? 0.20 : 0.10))
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: 5)
+                                            .stroke(theme.accentBlue.opacity(0.55), lineWidth: 1)
+                                    )
+                            )
+                    }
+                    .buttonStyle(.plain)
+                    .help("全フレーズ辞典（ジャンル検索・お気に入り・重ね技一覧）を開く")
                 }
             }
         }
         .onChange(of: state.activeContext.scale) { _, _ in
-            tipIndex = 0
+            if state.pendingPhraseIDToFocus == nil { tipIndex = 0 }
         }
         .onChange(of: state.settings.instrument) { _, _ in
-            tipIndex = 0
+            if state.pendingPhraseIDToFocus == nil { tipIndex = 0 }
         }
         .onChange(of: state.settings.overlayEnabled) { _, _ in
-            tipIndex = 0
+            if state.pendingPhraseIDToFocus == nil { tipIndex = 0 }
         }
         .onChange(of: state.settings.overlayScale) { _, _ in
-            tipIndex = 0
+            if state.pendingPhraseIDToFocus == nil { tipIndex = 0 }
+        }
+        .onChange(of: state.pendingPhraseIDToFocus) { _, newID in
+            guard let targetID = newID else { return }
+            let currentAdvice = ImprovAdvisor.advice(
+                context: state.activeContext,
+                superimposition: state.settings.superimposition,
+                voicing: state.settings.voicing,
+                displayMode: state.settings.displayMode,
+                labelMode: state.settings.labelMode,
+                instrument: state.settings.instrument,
+                overlayScale: state.settings.overlayEnabled ? state.settings.overlayScale : nil
+            )
+            if let idx = currentAdvice.items.firstIndex(where: { $0.id == targetID }) {
+                tipIndex = idx
+            }
+            state.pendingPhraseIDToFocus = nil
         }
     }
 

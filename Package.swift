@@ -13,7 +13,10 @@ let package = Package(
     targets: [
         .target(
             name: "FretBoxCore",
-            path: "Sources/FretBoxCore"
+            path: "Sources/FretBoxCore",
+            resources: [
+                .process("Resources")
+            ]
         ),
         .executableTarget(
             name: "FretBox",

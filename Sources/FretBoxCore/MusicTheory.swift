@@ -918,7 +918,10 @@ public enum ImprovAdvisor {
         displayMode: FretboardDisplayMode,
         labelMode: MarkerLabelMode = .noteName,
         instrument: Instrument = .guitar,
-        overlayScale: ScaleType? = nil
+        overlayScale: ScaleType? = nil,
+        genreFilter: PhraseGenre? = nil,
+        favoritesOnly: Bool = false,
+        favoriteIDs: Set<String> = []
     ) -> ImprovAdvice {
         let preferFlat = context.root.prefersFlats
         let chordBar = context.chordBar
@@ -951,7 +954,6 @@ public enum ImprovAdvisor {
             let upperChord = "\(resolved.root.displayName(preferFlat: preferFlat))\(resolved.quality.symbol)"
             primaryTip = "※ 黄色い丸「\(upperChord)」のアルペジオを混ぜると、\(chordName) 上で「\(resolved.degreesSummary)」のテンション感が出ます。"
         } else {
-            // Detect chord tones of activeBar that are outside the active primary scale
             let missingNotes: [String] = intervals.compactMap { interval in
                 let pc = chordBar.root.transposed(by: interval)
                 guard !context.primaryPitchClasses.contains(pc) else { return nil }
@@ -966,35 +968,67 @@ public enum ImprovAdvisor {
             }
         }
 
-        // 2. Hybrid overlay licks first when a secondary scale is overlaid, followed by instrument-specific scale licks
+        // 2. Load curated phrases from PhraseDatabase (overlay first if active, then single-scale)
         var items: [ScaleTipItem] = []
+        let db = PhraseDatabase.shared
+
         if let secondary = overlayScale, secondary != context.scale {
-            items.append(contentsOf: OverlayLickGenerator.hybridTips(
+            let curatedOverlays = db.overlayItems(
                 primary: context.scale,
                 secondary: secondary,
+                instrument: instrument,
                 root: context.root,
                 preferFlat: preferFlat,
                 labelMode: labelMode,
-                instrument: instrument
-            ))
+                genre: genreFilter
+            )
+            if !curatedOverlays.isEmpty {
+                items.append(contentsOf: curatedOverlays)
+            } else if genreFilter == nil {
+                items.append(contentsOf: OverlayLickGenerator.hybridTips(
+                    primary: context.scale,
+                    secondary: secondary,
+                    root: context.root,
+                    preferFlat: preferFlat,
+                    labelMode: labelMode,
+                    instrument: instrument
+                ))
+            }
         }
 
-        switch instrument {
-        case .guitar:
-            items.append(contentsOf: LickLibrary.tips(
-                for: context.scale,
-                root: context.root,
-                preferFlat: preferFlat,
-                labelMode: labelMode
-            ))
-        case .bass:
-            items.append(contentsOf: BassLickLibrary.tips(
-                for: context.scale,
-                root: context.root,
-                preferFlat: preferFlat,
-                labelMode: labelMode
-            ))
+        let curatedSingles = db.singleItems(
+            for: context.scale,
+            instrument: instrument,
+            root: context.root,
+            preferFlat: preferFlat,
+            labelMode: labelMode,
+            genre: genreFilter
+        )
+        if !curatedSingles.isEmpty {
+            items.append(contentsOf: curatedSingles)
+        } else if genreFilter == nil {
+            switch instrument {
+            case .guitar:
+                items.append(contentsOf: LickLibrary.tips(
+                    for: context.scale,
+                    root: context.root,
+                    preferFlat: preferFlat,
+                    labelMode: labelMode
+                ))
+            case .bass:
+                items.append(contentsOf: BassLickLibrary.tips(
+                    for: context.scale,
+                    root: context.root,
+                    preferFlat: preferFlat,
+                    labelMode: labelMode
+                ))
+            }
         }
+
+        if favoritesOnly {
+            items = items.filter { favoriteIDs.contains($0.id) }
+        }
+
         return ImprovAdvice(primaryTip: primaryTip, items: items)
     }
 }

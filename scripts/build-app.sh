@@ -10,7 +10,8 @@ BASE_ICON_PNG="${ROOT_DIR}/.build/AppIcon-1024.png"
 cd "${ROOT_DIR}"
 swift build -c release
 
-BIN_PATH="$(swift build -c release --show-bin-path)/${APP_NAME}"
+BIN_DIR="$(swift build -c release --show-bin-path)"
+BIN_PATH="${BIN_DIR}/${APP_NAME}"
 
 # Generate guitar fretboard app icon (.icns)
 mkdir -p "${ROOT_DIR}/.build"
@@ -29,6 +30,14 @@ mkdir -p "${APP_BUNDLE}/Contents/MacOS" "${APP_BUNDLE}/Contents/Resources"
 cp "${BIN_PATH}" "${APP_BUNDLE}/Contents/MacOS/${APP_NAME}"
 iconutil -c icns "${ICONSET_DIR}" -o "${APP_BUNDLE}/Contents/Resources/AppIcon.icns"
 
+# Copy SwiftPM resource bundles (contains licks_single.json & licks_overlay.json)
+for bundle in "${BIN_DIR}"/*.bundle; do
+    if [ -d "${bundle}" ]; then
+        cp -R "${bundle}" "${APP_BUNDLE}/Contents/Resources/"
+        cp -R "${bundle}" "${APP_BUNDLE}/"
+    fi
+done
+
 cat > "${APP_BUNDLE}/Contents/Info.plist" <<'EOF'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -45,9 +54,9 @@ cat > "${APP_BUNDLE}/Contents/Info.plist" <<'EOF'
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
-    <string>1.0.0</string>
+    <string>1.1.0</string>
     <key>CFBundleVersion</key>
-    <string>1</string>
+    <string>2</string>
     <key>LSMinimumSystemVersion</key>
     <string>15.0</string>
     <key>NSHighResolutionCapable</key>

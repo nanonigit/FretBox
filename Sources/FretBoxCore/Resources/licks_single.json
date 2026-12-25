@@ -1,0 +1,9797 @@
+[
+  {
+    "id": "g-mp-01",
+    "instrument": "guitar",
+    "primaryScale": "minorPentatonic",
+    "overlayScale": null,
+    "artistStyle": "B.B. King 風",
+    "genre": "blues",
+    "difficulty": 1,
+    "title": "クォーターベンド＆ルート解決",
+    "tipTemplate": "{d:3}をわずかにクォーターチョーキングし、{d:7}から{d:0}へ解決させるとブルージーに決まります。",
+    "groove": "8",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 0,
+            "t": "¼"
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 0,
+            "t": "¼"
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 1,
+            "o": 0,
+            "t": "~"
+          }
+        ],
+        "r": "q"
+      }
+    ],
+    "sourceTag": "ブルース常套句"
+  },
+  {
+    "id": "g-mp-02",
+    "instrument": "guitar",
+    "primaryScale": "minorPentatonic",
+    "overlayScale": null,
+    "artistStyle": "Stevie Ray Vaughan 風",
+    "genre": "blues",
+    "difficulty": 2,
+    "title": "3弦ベンド〜1・2弦ユニゾン",
+    "tipTemplate": "{d:5}を全音チョーキングして{d:7}へ持ち上げ、1・2弦を力強く弾き抜くと王道クライマックスが作れます。",
+    "groove": "8",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 2,
+            "t": "b"
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 1,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 3,
+            "t": "p"
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 2,
+            "t": "b"
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 2,
+            "t": "~"
+          }
+        ],
+        "r": "q"
+      }
+    ],
+    "sourceTag": "ブルース常套句"
+  },
+  {
+    "id": "g-mp-03",
+    "instrument": "guitar",
+    "primaryScale": "minorPentatonic",
+    "overlayScale": null,
+    "artistStyle": "Jimmy Page 風",
+    "genre": "rock",
+    "difficulty": 2,
+    "title": "ハードブルース・3連プリング反復",
+    "tipTemplate": "3連符のプリングオフを反復して推進力を作り、最後に{d:0}へ強く着地します。",
+    "groove": "t",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 3,
+            "t": "p"
+          }
+        ],
+        "r": "t"
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 0
+          }
+        ],
+        "r": "t"
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 2
+          }
+        ],
+        "r": "t"
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 3,
+            "t": "p"
+          }
+        ],
+        "r": "t"
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 0
+          }
+        ],
+        "r": "t"
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 2
+          }
+        ],
+        "r": "t"
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 0
+          }
+        ],
+        "r": "8"
+      },
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 2,
+            "t": "~"
+          }
+        ],
+        "r": "q"
+      }
+    ],
+    "sourceTag": "ギター名手"
+  },
+  {
+    "id": "g-mp-04",
+    "instrument": "guitar",
+    "primaryScale": "minorPentatonic",
+    "overlayScale": null,
+    "artistStyle": "Jimi Hendrix 風",
+    "genre": "rnb",
+    "difficulty": 2,
+    "title": "4度ダブルストップ・ハンマリングフィル",
+    "tipTemplate": "2本同時（4度ダブルストップ）にハンマリングを混ぜると、バッキングとソロが一体化したR&B／ソウル感が出ます。",
+    "groove": "8",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 0,
+            "t": "h"
+          },
+          {
+            "s": 4,
+            "o": 0,
+            "t": "h"
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 2
+          },
+          {
+            "s": 4,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 0
+          },
+          {
+            "s": 3,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 0,
+            "t": "h"
+          },
+          {
+            "s": 4,
+            "o": 0,
+            "t": "h"
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 2,
+            "t": "~"
+          }
+        ],
+        "r": "q"
+      }
+    ],
+    "sourceTag": "R&B技法"
+  },
+  {
+    "id": "g-mp-05",
+    "instrument": "guitar",
+    "primaryScale": "minorPentatonic",
+    "overlayScale": null,
+    "artistStyle": "Eric Clapton 風",
+    "genre": "blues",
+    "difficulty": 1,
+    "title": "3音限定・歌心フレーズ",
+    "tipTemplate": "5音全部を弾かず{d:0}・{d:3}・{d:5}の3音だけに絞り、休符とチョーキングで歌わせるのがコツです。",
+    "groove": "8",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 0,
+            "t": "h"
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 2,
+            "t": "b"
+          }
+        ],
+        "r": "q"
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 2,
+            "t": "~"
+          }
+        ],
+        "r": "q"
+      }
+    ],
+    "sourceTag": "次世代ペンタ"
+  },
+  {
+    "id": "g-mp-06",
+    "instrument": "guitar",
+    "primaryScale": "minorPentatonic",
+    "overlayScale": null,
+    "artistStyle": "Eric Johnson 風",
+    "genre": "fusion",
+    "difficulty": 3,
+    "title": "音飛ばし（ストリングスキッピング）ペンタ",
+    "tipTemplate": "隣り合う音ばかり弾かず1弦飛ばしにすると、同じマイナーペンタでも一気にモダンでトリッキーに聴こえます。",
+    "groove": "8",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 5,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 1,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 3
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 1,
+            "o": 0,
+            "t": "~"
+          }
+        ],
+        "r": "q"
+      }
+    ],
+    "sourceTag": "次世代ペンタ"
+  },
+  {
+    "id": "g-mp-07",
+    "instrument": "guitar",
+    "primaryScale": "minorPentatonic",
+    "overlayScale": null,
+    "artistStyle": "Wes Montgomery 風",
+    "genre": "jazz",
+    "difficulty": 2,
+    "title": "オクターブ奏法・マイナーペンタ",
+    "tipTemplate": "1オクターブ離れた2音を同時に鳴らすと、シンプルなペンタでも太く歌うジャズ／ソウル表現になります。",
+    "groove": "q",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 5,
+            "o": 2
+          },
+          {
+            "s": 3,
+            "o": 4
+          }
+        ],
+        "r": "q"
+      },
+      {
+        "n": [
+          {
+            "s": 5,
+            "o": 0
+          },
+          {
+            "s": 3,
+            "o": 2
+          }
+        ],
+        "r": "q"
+      },
+      {
+        "n": [
+          {
+            "s": 6,
+            "o": 3
+          },
+          {
+            "s": 4,
+            "o": 5
+          }
+        ],
+        "r": "q"
+      },
+      {
+        "n": [
+          {
+            "s": 6,
+            "o": 0,
+            "t": "~"
+          },
+          {
+            "s": 4,
+            "o": 2,
+            "t": "~"
+          }
+        ],
+        "r": "h"
+      }
+    ],
+    "sourceTag": "ジャズ巨匠"
+  },
+  {
+    "id": "g-mp-08",
+    "instrument": "guitar",
+    "primaryScale": "minorPentatonic",
+    "overlayScale": null,
+    "artistStyle": "John Mayer 風",
+    "genre": "rnb",
+    "difficulty": 2,
+    "title": "横移動スライド連結ライン",
+    "tipTemplate": "{d:5} → {d:7}をスライドで隣のポジションへ繋ぐと、1つのボックスに閉じこもらず持ちネタが広がります。",
+    "groove": "8",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 5,
+            "o": 0,
+            "t": "/"
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 5,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 2,
+            "t": "/"
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 4
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 3,
+            "t": "~"
+          }
+        ],
+        "r": "q"
+      }
+    ],
+    "sourceTag": "次世代ペンタ"
+  },
+  {
+    "id": "g-mp-09",
+    "instrument": "guitar",
+    "primaryScale": "minorPentatonic",
+    "overlayScale": null,
+    "artistStyle": "Cory Wong 風",
+    "genre": "funk",
+    "difficulty": 2,
+    "title": "単音♭7thファンク・カッティング",
+    "tipTemplate": "R&Bやファンクの単音カッティングでは{d:10}を鉄板の軸にし、{d:0}と{d:3}を16ビートで跳ねさせます。",
+    "groove": "16",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 0
+          }
+        ],
+        "r": "16"
+      },
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 2
+          }
+        ],
+        "r": "16"
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 0
+          }
+        ],
+        "r": "16"
+      },
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 2
+          }
+        ],
+        "r": "16"
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 3
+          }
+        ],
+        "r": "16"
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 0
+          }
+        ],
+        "r": "16"
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 2
+          }
+        ],
+        "r": "16"
+      },
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 2,
+            "t": "~"
+          }
+        ],
+        "r": "q"
+      }
+    ],
+    "sourceTag": "R&B技法"
+  },
+  {
+    "id": "g-mp-10",
+    "instrument": "guitar",
+    "primaryScale": "minorPentatonic",
+    "overlayScale": null,
+    "artistStyle": "Angus Young 風",
+    "genre": "rock",
+    "difficulty": 1,
+    "title": "ロック定番・5度〜ルート反復リフ",
+    "tipTemplate": "{d:7}・{d:10}・{d:0}の力強い3音でリズミカルに押すと、ハードロックの熱いソロが簡単に作れます。",
+    "groove": "8",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 3,
+            "t": "b"
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 1,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 3,
+            "t": "p"
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 2,
+            "t": "~"
+          }
+        ],
+        "r": "q"
+      }
+    ],
+    "sourceTag": "ロック定番"
+  },
+  {
+    "id": "g-majp-01",
+    "instrument": "guitar",
+    "primaryScale": "majorPentatonic",
+    "overlayScale": null,
+    "artistStyle": "Cornell Dupree 風",
+    "genre": "rnb",
+    "difficulty": 2,
+    "title": "R&B 6度ダブルストップ・フィル",
+    "tipTemplate": "6度音程のダブルストップで上下にスライドすると、R&Bやソウルの極上フィル・インが簡単に作れます。",
+    "groove": "q",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 1,
+            "t": "/"
+          },
+          {
+            "s": 1,
+            "o": 0,
+            "t": "/"
+          }
+        ],
+        "r": "q"
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 2
+          },
+          {
+            "s": 1,
+            "o": 2
+          }
+        ],
+        "r": "q"
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 4
+          },
+          {
+            "s": 1,
+            "o": 4
+          }
+        ],
+        "r": "q"
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 1,
+            "t": "~"
+          },
+          {
+            "s": 1,
+            "o": 0,
+            "t": "~"
+          }
+        ],
+        "r": "h"
+      }
+    ],
+    "sourceTag": "R&B技法"
+  },
+  {
+    "id": "g-majp-02",
+    "instrument": "guitar",
+    "primaryScale": "majorPentatonic",
+    "overlayScale": null,
+    "artistStyle": "Duane Allman 風",
+    "genre": "rock",
+    "difficulty": 2,
+    "title": "サザンロック・スライドフレーズ",
+    "tipTemplate": "{d:2}から{d:4}へのハンマリングやスライドを多用すると、明るく歌うようなサザンロック風フレーズになります。",
+    "groove": "8",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": -1,
+            "t": "/"
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 1
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 1,
+            "o": 0,
+            "t": "~"
+          }
+        ],
+        "r": "q"
+      }
+    ],
+    "sourceTag": "ギター名手"
+  },
+  {
+    "id": "g-majp-03",
+    "instrument": "guitar",
+    "primaryScale": "majorPentatonic",
+    "overlayScale": null,
+    "artistStyle": "John Mayer 風",
+    "genre": "rnb",
+    "difficulty": 2,
+    "title": "ネオソウル・ハンマリングこぶし",
+    "tipTemplate": "{d:9}から{d:0}へ解決させ、ハンマリングで「こぶし」を効かせるとR&B／ネオソウルらしいメロウさが出ます。",
+    "groove": "8",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 5,
+            "o": 2,
+            "t": "h"
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 5,
+            "o": 4
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": -1,
+            "t": "h"
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 1
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 2,
+            "t": "~"
+          }
+        ],
+        "r": "q"
+      }
+    ],
+    "sourceTag": "R&B技法"
+  },
+  {
+    "id": "g-majp-04",
+    "instrument": "guitar",
+    "primaryScale": "majorPentatonic",
+    "overlayScale": null,
+    "artistStyle": "Derek Trucks 風",
+    "genre": "blues",
+    "difficulty": 2,
+    "title": "2度→長3度 泣きのベンド",
+    "tipTemplate": "{d:2}を全音チョーキングして{d:4}へ滑らかに届かせると、感情のこもったメロディックなリードになります。",
+    "groove": "8",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": -1,
+            "t": "b"
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 2,
+            "t": "b"
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 1,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 0,
+            "t": "~"
+          }
+        ],
+        "r": "q"
+      }
+    ],
+    "sourceTag": "ギター名手"
+  },
+  {
+    "id": "g-majp-05",
+    "instrument": "guitar",
+    "primaryScale": "majorPentatonic",
+    "overlayScale": null,
+    "artistStyle": "Jeff Beck 風",
+    "genre": "rock",
+    "difficulty": 2,
+    "title": "ボーカル風スライド＆ベンド",
+    "tipTemplate": "スライドと繊細なベンドで{d:7}・{d:9}・{d:0}を滑らかに繋ぐと、歌うような表情豊かなラインになります。",
+    "groove": "8",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 0,
+            "t": "/"
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 1,
+            "o": 0,
+            "t": "b"
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 1,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 0,
+            "t": "~"
+          }
+        ],
+        "r": "q"
+      }
+    ],
+    "sourceTag": "ギター名手"
+  },
+  {
+    "id": "g-majp-06",
+    "instrument": "guitar",
+    "primaryScale": "majorPentatonic",
+    "overlayScale": null,
+    "artistStyle": "Curtis Mayfield 風",
+    "genre": "rnb",
+    "difficulty": 1,
+    "title": "5度ダブルストップ・ソウルフィル",
+    "tipTemplate": "トップノートを動かしながら5度／4度の2音和音でフィルを入れると、ゴスペル＆ソウル風の温かみが出ます。",
+    "groove": "8",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": -1,
+            "t": "h"
+          },
+          {
+            "s": 2,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 1
+          },
+          {
+            "s": 2,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 1
+          },
+          {
+            "s": 2,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 2,
+            "t": "~"
+          },
+          {
+            "s": 3,
+            "o": 1,
+            "t": "~"
+          }
+        ],
+        "r": "q"
+      }
+    ],
+    "sourceTag": "R&B技法"
+  },
+  {
+    "id": "g-majp-07",
+    "instrument": "guitar",
+    "primaryScale": "majorPentatonic",
+    "overlayScale": null,
+    "artistStyle": "B.B. King 風",
+    "genre": "blues",
+    "difficulty": 1,
+    "title": "スイート・メジャーペンタ着地",
+    "tipTemplate": "明るいコード上で{d:4}と{d:9}を優しく伸ばすと、B.B. King特有の甘く上品なブルースサウンドになります。",
+    "groove": "8",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 2,
+            "t": "~"
+          }
+        ],
+        "r": "q"
+      },
+      {
+        "n": [
+          {
+            "s": 1,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 1,
+            "t": "~"
+          }
+        ],
+        "r": "q"
+      }
+    ],
+    "sourceTag": "ブルース常套句"
+  },
+  {
+    "id": "g-bl-01",
+    "instrument": "guitar",
+    "primaryScale": "blues",
+    "overlayScale": null,
+    "artistStyle": "Robert Johnson 風",
+    "genre": "blues",
+    "difficulty": 2,
+    "title": "6度半音下降ターンアラウンド",
+    "tipTemplate": "ブルース最終小節（V7）で6度音程を半音ずつ下降させる定番ターンアラウンドを入れると一気に本場感が出ます。",
+    "groove": "q",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 4
+          },
+          {
+            "s": 1,
+            "o": 3
+          }
+        ],
+        "r": "q"
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 3
+          },
+          {
+            "s": 1,
+            "o": 2
+          }
+        ],
+        "r": "q"
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 2
+          },
+          {
+            "s": 1,
+            "o": 1
+          }
+        ],
+        "r": "q"
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 1
+          },
+          {
+            "s": 1,
+            "o": 0
+          }
+        ],
+        "r": "q"
+      },
+      {
+        "n": [
+          {
+            "s": 5,
+            "o": 2,
+            "t": "~"
+          }
+        ],
+        "r": "h"
+      }
+    ],
+    "sourceTag": "ブルース常套句"
+  },
+  {
+    "id": "g-bl-02",
+    "instrument": "guitar",
+    "primaryScale": "blues",
+    "overlayScale": null,
+    "artistStyle": "Gary Moore 風",
+    "genre": "blues",
+    "difficulty": 2,
+    "title": "ブルーノート経過リック（山椒スパイス）",
+    "tipTemplate": "ブルーノート{d:6}は山椒のようなスパイス。伸ばしすぎず{d:5} ↔ {d:7}の経過音で効かせると自然です。",
+    "groove": "8",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 3
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 2,
+            "t": "~"
+          }
+        ],
+        "r": "q"
+      }
+    ],
+    "sourceTag": "アドリブ理論"
+  },
+  {
+    "id": "g-bl-03",
+    "instrument": "guitar",
+    "primaryScale": "blues",
+    "overlayScale": null,
+    "artistStyle": "Albert King 風",
+    "genre": "blues",
+    "difficulty": 2,
+    "title": "半音ベンド＆鋭いビブラート",
+    "tipTemplate": "{d:5}から半音チョーキングで{d:6}に触れてすぐ戻すと、鋭い泣きのブルースニュアンスが出ます。",
+    "groove": "8",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 3,
+            "t": "b"
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 1,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 3
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 3,
+            "t": "p"
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 0,
+            "t": "~"
+          }
+        ],
+        "r": "q"
+      }
+    ],
+    "sourceTag": "ブルース常套句"
+  },
+  {
+    "id": "g-bl-04",
+    "instrument": "guitar",
+    "primaryScale": "blues",
+    "overlayScale": null,
+    "artistStyle": "Joe Bonamassa 風",
+    "genre": "blues",
+    "difficulty": 3,
+    "title": "ブルーノート高速下降ラン",
+    "tipTemplate": "下降フレーズで{d:7} → {d:6} → {d:5} → {d:3} → {d:0}と一気に駆け降りると王道のキメになります。",
+    "groove": "16",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 0
+          }
+        ],
+        "r": "16"
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 3,
+            "t": "p"
+          }
+        ],
+        "r": "16"
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 2,
+            "t": "p"
+          }
+        ],
+        "r": "16"
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 0
+          }
+        ],
+        "r": "16"
+      },
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 2
+          }
+        ],
+        "r": "16"
+      },
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 0
+          }
+        ],
+        "r": "16"
+      },
+      {
+        "n": [
+          {
+            "s": 5,
+            "o": 2
+          }
+        ],
+        "r": "16"
+      },
+      {
+        "n": [
+          {
+            "s": 5,
+            "o": 1
+          }
+        ],
+        "r": "16"
+      },
+      {
+        "n": [
+          {
+            "s": 5,
+            "o": 0
+          }
+        ],
+        "r": "8"
+      },
+      {
+        "n": [
+          {
+            "s": 6,
+            "o": 0,
+            "t": "~"
+          }
+        ],
+        "r": "q"
+      }
+    ],
+    "sourceTag": "ブルース常套句"
+  },
+  {
+    "id": "g-bl-05",
+    "instrument": "guitar",
+    "primaryScale": "blues",
+    "overlayScale": null,
+    "artistStyle": "Eric Gales 風",
+    "genre": "blues",
+    "difficulty": 2,
+    "title": "裏拍ブルーノート・シンコペーション",
+    "tipTemplate": "{d:6}を拍の表ではなく裏拍に置くと、濁らずにカッコいいモダンブルースのうねりが生まれます。",
+    "groove": "8",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 5,
+            "o": 0,
+            "t": "h"
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 5,
+            "o": 1
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 5,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 3
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 2,
+            "t": "~"
+          }
+        ],
+        "r": "q"
+      }
+    ],
+    "sourceTag": "次世代ペンタ"
+  },
+  {
+    "id": "g-bl-06",
+    "instrument": "guitar",
+    "primaryScale": "blues",
+    "overlayScale": null,
+    "artistStyle": "T-Bone Walker 風",
+    "genre": "blues",
+    "difficulty": 2,
+    "title": "スウィング3連・ジャズブルース",
+    "tipTemplate": "3連符のスウィング感で{d:6} → {d:7} → {d:10} → {d:0}を繋ぐと、おしゃれなジャンプブルースになります。",
+    "groove": "t",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 3
+          }
+        ],
+        "r": "t"
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 0
+          }
+        ],
+        "r": "t"
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 3
+          }
+        ],
+        "r": "t"
+      },
+      {
+        "n": [
+          {
+            "s": 1,
+            "o": 0
+          }
+        ],
+        "r": "t"
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 3
+          }
+        ],
+        "r": "t"
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 0
+          }
+        ],
+        "r": "t"
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 0,
+            "t": "~"
+          }
+        ],
+        "r": "q"
+      }
+    ],
+    "sourceTag": "ブルース常套句"
+  },
+  {
+    "id": "g-bl-07",
+    "instrument": "guitar",
+    "primaryScale": "blues",
+    "overlayScale": null,
+    "artistStyle": "Freddie King 風",
+    "genre": "blues",
+    "difficulty": 1,
+    "title": "低音弦ブルース・ターンアラウンド",
+    "tipTemplate": "5・6弦で{d:0} → {d:3} → {d:5} → {d:6} → {d:7}と太く駆け上がると、イントロやソロ頭で映えます。",
+    "groove": "8",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 6,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 6,
+            "o": 3
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 5,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 5,
+            "o": 1
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 5,
+            "o": 2,
+            "t": "~"
+          }
+        ],
+        "r": "q"
+      },
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 2,
+            "t": "~"
+          }
+        ],
+        "r": "q"
+      }
+    ],
+    "sourceTag": "ブルース常套句"
+  },
+  {
+    "id": "g-maj-01",
+    "instrument": "guitar",
+    "primaryScale": "major",
+    "overlayScale": null,
+    "artistStyle": "Steve Lukather 風",
+    "genre": "rock",
+    "difficulty": 2,
+    "title": "AOR・長3度＆長7度着地",
+    "tipTemplate": "{d:5}はアボイドになりやすいため経過音で使い、{d:4}や{d:11}に着地すると美しく安定します。",
+    "groove": "8",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 1,
+            "t": "h"
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": -1
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 1
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 1,
+            "t": "~"
+          }
+        ],
+        "r": "q"
+      }
+    ],
+    "sourceTag": "アドリブ理論"
+  },
+  {
+    "id": "g-maj-02",
+    "instrument": "guitar",
+    "primaryScale": "major",
+    "overlayScale": null,
+    "artistStyle": "Eric Johnson 風",
+    "genre": "fusion",
+    "difficulty": 3,
+    "title": "3度インターバル・カスケード",
+    "tipTemplate": "1音飛ばしの3度インターバルで弾くと、単調なスケール練習から脱却して美しいメロディになります。",
+    "groove": "8",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 1
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": -1
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 1
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 1,
+            "o": 0,
+            "t": "~"
+          }
+        ],
+        "r": "q"
+      }
+    ],
+    "sourceTag": "モード攻略"
+  },
+  {
+    "id": "g-maj-03",
+    "instrument": "guitar",
+    "primaryScale": "major",
+    "overlayScale": null,
+    "artistStyle": "John Petrucci 風",
+    "genre": "rock",
+    "difficulty": 2,
+    "title": "長7度→ルート半音解決",
+    "tipTemplate": "{d:11}をロングトーンで響かせてから{d:0}へ半音上げると、爽やかで壮大なメロディになります。",
+    "groove": "8",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 1
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 4,
+            "t": "~"
+          }
+        ],
+        "r": "q"
+      },
+      {
+        "n": [
+          {
+            "s": 1,
+            "o": 0,
+            "t": "~"
+          }
+        ],
+        "r": "q"
+      }
+    ],
+    "sourceTag": "ギター名手"
+  },
+  {
+    "id": "g-maj-04",
+    "instrument": "guitar",
+    "primaryScale": "major",
+    "overlayScale": null,
+    "artistStyle": "Tom Quayle 風",
+    "genre": "fusion",
+    "difficulty": 3,
+    "title": "モダンフュージョン・9th着地",
+    "tipTemplate": "{d:2}や{d:9}をフレーズの着地点に使うと、フュージョン風の洒落た響きになります。",
+    "groove": "8",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 1
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 1,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 1,
+            "o": 2,
+            "t": "~"
+          }
+        ],
+        "r": "q"
+      }
+    ],
+    "sourceTag": "モード攻略"
+  },
+  {
+    "id": "g-maj-05",
+    "instrument": "guitar",
+    "primaryScale": "major",
+    "overlayScale": null,
+    "artistStyle": "Wes Montgomery 風",
+    "genre": "jazz",
+    "difficulty": 2,
+    "title": "3度上アルペジオ・maj9ライン",
+    "tipTemplate": "3度上（IIIm7）のアルペジオを重ねる意識で{d:4}・{d:7}・{d:11}・{d:2}を弾くと極上のmaj9サウンドになります。",
+    "groove": "8",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 1
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 4
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 1,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 1,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 4,
+            "t": "~"
+          }
+        ],
+        "r": "q"
+      }
+    ],
+    "sourceTag": "ジャズ巨匠"
+  },
+  {
+    "id": "g-nm-01",
+    "instrument": "guitar",
+    "primaryScale": "naturalMinor",
+    "overlayScale": null,
+    "artistStyle": "David Gilmour 風",
+    "genre": "rock",
+    "difficulty": 2,
+    "title": "♭6→5 切ない泣きの解決",
+    "tipTemplate": "{d:8}を{d:7}へ半音下げて解決させると、マイナーらしい切ない表情が出ます。",
+    "groove": "8",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 1,
+            "t": "~"
+          }
+        ],
+        "r": "q"
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 0,
+            "t": "~"
+          }
+        ],
+        "r": "q"
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 2,
+            "t": "~"
+          }
+        ],
+        "r": "q"
+      }
+    ],
+    "sourceTag": "ギター名手"
+  },
+  {
+    "id": "g-nm-02",
+    "instrument": "guitar",
+    "primaryScale": "naturalMinor",
+    "overlayScale": null,
+    "artistStyle": "Gary Moore 風",
+    "genre": "rock",
+    "difficulty": 2,
+    "title": "9thロングトーン・マイナーバラード",
+    "tipTemplate": "{d:2}を強調して伸ばすと、マイナーペンタにはない哀愁のあるメロウな響きになります。",
+    "groove": "8",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 1,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 1,
+            "o": 2,
+            "t": "~"
+          }
+        ],
+        "r": "q"
+      }
+    ],
+    "sourceTag": "ギター名手"
+  },
+  {
+    "id": "g-nm-03",
+    "instrument": "guitar",
+    "primaryScale": "naturalMinor",
+    "overlayScale": null,
+    "artistStyle": "Slash 風",
+    "genre": "rock",
+    "difficulty": 2,
+    "title": "ロックバラード・♭6アクセント",
+    "tipTemplate": "{d:3}と{d:7}を軸にしつつ、アクセントとして{d:8}を1回だけ混ぜるとドラマチックに映えます。",
+    "groove": "8",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 0,
+            "t": "h"
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 1,
+            "t": "p"
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 2,
+            "t": "~"
+          }
+        ],
+        "r": "q"
+      }
+    ],
+    "sourceTag": "ロック定番"
+  },
+  {
+    "id": "g-nm-04",
+    "instrument": "guitar",
+    "primaryScale": "naturalMinor",
+    "overlayScale": null,
+    "artistStyle": "Carlos Santana 風",
+    "genre": "rock",
+    "difficulty": 2,
+    "title": "ラテンロック・サステインライン",
+    "tipTemplate": "{d:10} → {d:0}の柔らかい解決を使うと、歌うようなマイナーフレーズになります。",
+    "groove": "8",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 3
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 1
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 1,
+            "o": 0,
+            "t": "~"
+          }
+        ],
+        "r": "q"
+      }
+    ],
+    "sourceTag": "ギター名手"
+  },
+  {
+    "id": "g-nm-05",
+    "instrument": "guitar",
+    "primaryScale": "naturalMinor",
+    "overlayScale": null,
+    "artistStyle": "John Frusciante 風",
+    "genre": "rock",
+    "difficulty": 1,
+    "title": "ペンタ＋9th/♭6 エモーショナル拡張",
+    "tipTemplate": "マイナーペンタの合間に{d:2}と{d:8}を1音ずつ足すだけで、スケール臭くならずに表現幅が広がります。",
+    "groove": "8",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": -1,
+            "t": "h"
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 1,
+            "t": "p"
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 2,
+            "t": "~"
+          }
+        ],
+        "r": "q"
+      }
+    ],
+    "sourceTag": "次世代ペンタ"
+  },
+  {
+    "id": "g-dor-01",
+    "instrument": "guitar",
+    "primaryScale": "dorian",
+    "overlayScale": null,
+    "artistStyle": "Carlos Santana 風",
+    "genre": "rock",
+    "difficulty": 1,
+    "title": "ドリアン6度・歌うモチーフ",
+    "tipTemplate": "特性音の{d:9}を強調すると、マイナーペンタにはない都会的でおしゃれな響きになります。",
+    "groove": "8",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 2,
+            "t": "~"
+          }
+        ],
+        "r": "q"
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 2,
+            "t": "~"
+          }
+        ],
+        "r": "q"
+      }
+    ],
+    "sourceTag": "モード攻略"
+  },
+  {
+    "id": "g-dor-02",
+    "instrument": "guitar",
+    "primaryScale": "dorian",
+    "overlayScale": null,
+    "artistStyle": "Robben Ford 風",
+    "genre": "fusion",
+    "difficulty": 2,
+    "title": "♭3と6度のトライトーン・ライン",
+    "tipTemplate": "{d:3}と{d:9}のトライトーンを意識して絡めると、ファンキー＆ジャジーなドリアン感が際立ちます。",
+    "groove": "8",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": -1
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 2,
+            "t": "~"
+          }
+        ],
+        "r": "q"
+      }
+    ],
+    "sourceTag": "モード攻略"
+  },
+  {
+    "id": "g-dor-03",
+    "instrument": "guitar",
+    "primaryScale": "dorian",
+    "overlayScale": null,
+    "artistStyle": "Larry Carlton 風",
+    "genre": "fusion",
+    "difficulty": 2,
+    "title": "都会的9th/13th着地",
+    "tipTemplate": "フレーズの着地点に{d:2}（9th）や{d:9}（13th）を選ぶと、一発モノのグルーヴが洗練されます。",
+    "groove": "8",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 0,
+            "t": "h"
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 1,
+            "o": 2,
+            "t": "~"
+          }
+        ],
+        "r": "q"
+      }
+    ],
+    "sourceTag": "モード攻略"
+  },
+  {
+    "id": "g-dor-04",
+    "instrument": "guitar",
+    "primaryScale": "dorian",
+    "overlayScale": null,
+    "artistStyle": "Cory Wong 風",
+    "genre": "funk",
+    "difficulty": 2,
+    "title": "16ビート・ドリアン単音カッティング",
+    "tipTemplate": "{d:10}を軸に{d:3}と{d:9}を16ビートで跳ねさせると、極上ファンクの単音リフになります。",
+    "groove": "16",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 2
+          }
+        ],
+        "r": "16"
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 0
+          }
+        ],
+        "r": "16"
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 0
+          }
+        ],
+        "r": "16"
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 2,
+            "t": "p"
+          }
+        ],
+        "r": "16"
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 0
+          }
+        ],
+        "r": "16"
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 3
+          }
+        ],
+        "r": "16"
+      },
+      {
+        "n": [
+          {
+            "s": 1,
+            "o": 0,
+            "t": "~"
+          }
+        ],
+        "r": "q"
+      }
+    ],
+    "sourceTag": "R&B技法"
+  },
+  {
+    "id": "g-dor-05",
+    "instrument": "guitar",
+    "primaryScale": "dorian",
+    "overlayScale": null,
+    "artistStyle": "Nile Rodgers 風",
+    "genre": "cityPop",
+    "difficulty": 2,
+    "title": "ドリアン6度ダブルストップ",
+    "tipTemplate": "ドリアン上で6度音程の2音和音を滑らせると、R&Bやシティポップでおしゃれなフィルが作れます。",
+    "groove": "q",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 0
+          },
+          {
+            "s": 1,
+            "o": 0
+          }
+        ],
+        "r": "q"
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 2
+          },
+          {
+            "s": 1,
+            "o": 2
+          }
+        ],
+        "r": "q"
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 4
+          },
+          {
+            "s": 1,
+            "o": 3
+          }
+        ],
+        "r": "q"
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 2,
+            "t": "~"
+          },
+          {
+            "s": 1,
+            "o": 2,
+            "t": "~"
+          }
+        ],
+        "r": "h"
+      }
+    ],
+    "sourceTag": "R&B技法"
+  },
+  {
+    "id": "g-dor-06",
+    "instrument": "guitar",
+    "primaryScale": "dorian",
+    "overlayScale": null,
+    "artistStyle": "Grant Green 風",
+    "genre": "jazz",
+    "difficulty": 2,
+    "title": "ブルージー・ジャズドリアン",
+    "tipTemplate": "マイナーペンタに{d:9}を1音だけ足してスウィングさせると、渋く踊れるソウルジャズになります。",
+    "groove": "8",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 3
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 0,
+            "t": "~"
+          }
+        ],
+        "r": "q"
+      }
+    ],
+    "sourceTag": "ジャズ巨匠"
+  },
+  {
+    "id": "g-mix-01",
+    "instrument": "guitar",
+    "primaryScale": "mixolydian",
+    "overlayScale": null,
+    "artistStyle": "Cornell Dupree 風",
+    "genre": "rnb",
+    "difficulty": 2,
+    "title": "全音下トライアド（♭VII）フィル",
+    "tipTemplate": "ドミナント7th上で全音下のメジャートライアド（{d:10}・{d:2}・{d:5}）を弾くと、極上の9th/11th R&Bサウンドになります。",
+    "groove": "8",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": -1
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 3
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 0,
+            "t": "~"
+          }
+        ],
+        "r": "q"
+      }
+    ],
+    "sourceTag": "R&B技法"
+  },
+  {
+    "id": "g-mix-02",
+    "instrument": "guitar",
+    "primaryScale": "mixolydian",
+    "overlayScale": null,
+    "artistStyle": "Jerry Garcia 風",
+    "genre": "rock",
+    "difficulty": 2,
+    "title": "ジャムバンド・トライトーンライン",
+    "tipTemplate": "{d:4}と{d:10}のトライトーンを意識すると、ブルースやファンクのドミナント感が際立ちます。",
+    "groove": "8",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 1
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 3
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 1,
+            "o": 0,
+            "t": "~"
+          }
+        ],
+        "r": "q"
+      }
+    ],
+    "sourceTag": "モード攻略"
+  },
+  {
+    "id": "g-mix-03",
+    "instrument": "guitar",
+    "primaryScale": "mixolydian",
+    "overlayScale": null,
+    "artistStyle": "Robben Ford 風",
+    "genre": "blues",
+    "difficulty": 2,
+    "title": "♭3→3 ブルース・ミクソリディアン融合",
+    "tipTemplate": "{d:3}から{d:4}への半音ハンマリングを混ぜると、ブルースとミクソリディアンが自然に融合します。",
+    "groove": "8",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 0,
+            "t": "h"
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 1
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 3
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 1,
+            "t": "~"
+          }
+        ],
+        "r": "q"
+      }
+    ],
+    "sourceTag": "ブルース常套句"
+  },
+  {
+    "id": "g-mix-04",
+    "instrument": "guitar",
+    "primaryScale": "mixolydian",
+    "overlayScale": null,
+    "artistStyle": "Cory Wong 風",
+    "genre": "funk",
+    "difficulty": 2,
+    "title": "ファンキー13thアクセント",
+    "tipTemplate": "{d:9}（13th）をカッティングや単音フレーズのアクセントにすると、ファンキーな躍動感が出ます。",
+    "groove": "16",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 2
+          }
+        ],
+        "r": "16"
+      },
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 0
+          }
+        ],
+        "r": "16"
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 1
+          }
+        ],
+        "r": "16"
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 0
+          }
+        ],
+        "r": "16"
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 2
+          }
+        ],
+        "r": "16"
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 3
+          }
+        ],
+        "r": "16"
+      },
+      {
+        "n": [
+          {
+            "s": 1,
+            "o": 0,
+            "t": "~"
+          }
+        ],
+        "r": "q"
+      }
+    ],
+    "sourceTag": "R&B技法"
+  },
+  {
+    "id": "g-mix-05",
+    "instrument": "guitar",
+    "primaryScale": "mixolydian",
+    "overlayScale": null,
+    "artistStyle": "Larry Carlton 風",
+    "genre": "fusion",
+    "difficulty": 2,
+    "title": "♭7→6→5 王道ドミナント下降",
+    "tipTemplate": "{d:10} → {d:9} → {d:7}の下降ラインは、ロック〜ジャズまで幅広く使える万能フレーズです。",
+    "groove": "8",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 3
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 1
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 2,
+            "t": "~"
+          }
+        ],
+        "r": "q"
+      }
+    ],
+    "sourceTag": "モード攻略"
+  },
+  {
+    "id": "g-mix-06",
+    "instrument": "guitar",
+    "primaryScale": "mixolydian",
+    "overlayScale": null,
+    "artistStyle": "Toshiki Kadomatsu 風",
+    "genre": "cityPop",
+    "difficulty": 2,
+    "title": "シティポップ・4度上トライアド",
+    "tipTemplate": "ドミナント上で4度上のメジャートライアド（{d:5}・{d:9}・{d:0}）を響かせると、爽やかな9th/13th感が出ます。",
+    "groove": "8",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 1,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 3
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 0,
+            "t": "~"
+          }
+        ],
+        "r": "q"
+      }
+    ],
+    "sourceTag": "R&B技法"
+  },
+  {
+    "id": "g-phr-01",
+    "instrument": "guitar",
+    "primaryScale": "phrygian",
+    "overlayScale": null,
+    "artistStyle": "Paco de Lucía 風",
+    "genre": "fusion",
+    "difficulty": 2,
+    "title": "フラメンコ・♭2→R トリル解決",
+    "tipTemplate": "特性音の{d:1}から{d:0}へ半音降りる動きを入れると、スパニッシュ／エキゾチックな雰囲気が出ます。",
+    "groove": "8",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 1,
+            "o": 1,
+            "t": "p"
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 1,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 3
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 1
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 1,
+            "o": 1,
+            "t": "p"
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 1,
+            "o": 0,
+            "t": "~"
+          }
+        ],
+        "r": "q"
+      }
+    ],
+    "sourceTag": "モード攻略"
+  },
+  {
+    "id": "g-phr-02",
+    "instrument": "guitar",
+    "primaryScale": "phrygian",
+    "overlayScale": null,
+    "artistStyle": "Marty Friedman 風",
+    "genre": "rock",
+    "difficulty": 3,
+    "title": "エキゾチック・半音アプローチ",
+    "tipTemplate": "{d:0}と{d:1}を交互に絡めると、エキゾチックでスリリングなメタルリードになります。",
+    "groove": "8",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 3
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 1
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 1,
+            "o": 1
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 1,
+            "o": 0,
+            "t": "~"
+          }
+        ],
+        "r": "q"
+      }
+    ],
+    "sourceTag": "ギター名手"
+  },
+  {
+    "id": "g-phr-03",
+    "instrument": "guitar",
+    "primaryScale": "phrygian",
+    "overlayScale": null,
+    "artistStyle": "Kirk Hammett 風",
+    "genre": "rock",
+    "difficulty": 2,
+    "title": "スラッシュメタル・フリジアンリフ",
+    "tipTemplate": "{d:8} → {d:7}と{d:1} → {d:0}の2箇所の半音下降を組み合わせると強烈な個性が出ます。",
+    "groove": "8",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 6,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 6,
+            "o": 1
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 6,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 5,
+            "o": 3
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 5,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 5,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 6,
+            "o": 1
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 6,
+            "o": 0,
+            "t": "~"
+          }
+        ],
+        "r": "q"
+      }
+    ],
+    "sourceTag": "ロック定番"
+  },
+  {
+    "id": "g-lyd-01",
+    "instrument": "guitar",
+    "primaryScale": "lydian",
+    "overlayScale": null,
+    "artistStyle": "Steve Vai 風",
+    "genre": "rock",
+    "difficulty": 2,
+    "title": "浮遊感♯4トップノート・リック",
+    "tipTemplate": "特性音の{d:6:♯4}をロングトーンやアルペジオの頂点に置くと、浮遊感のある広がりが生まれます。",
+    "groove": "8",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 1
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 1,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 1,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 3,
+            "t": "~"
+          }
+        ],
+        "r": "q"
+      }
+    ],
+    "sourceTag": "モード攻略"
+  },
+  {
+    "id": "g-lyd-02",
+    "instrument": "guitar",
+    "primaryScale": "lydian",
+    "overlayScale": null,
+    "artistStyle": "Joe Satriani 風",
+    "genre": "rock",
+    "difficulty": 2,
+    "title": "♯4→5 幻想的レガートライン",
+    "tipTemplate": "{d:6:♯4}から{d:7}へ半音解決させると、映画音楽のような幻想的な響きになります。",
+    "groove": "8",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 1,
+            "t": "h"
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 3
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 4
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 1,
+            "o": 0,
+            "t": "~"
+          }
+        ],
+        "r": "q"
+      }
+    ],
+    "sourceTag": "モード攻略"
+  },
+  {
+    "id": "g-lyd-03",
+    "instrument": "guitar",
+    "primaryScale": "lydian",
+    "overlayScale": null,
+    "artistStyle": "Plini 風",
+    "genre": "fusion",
+    "difficulty": 3,
+    "title": "モダンプログレ・全音上トライアド",
+    "tipTemplate": "メジャートライアドに全音上のトライアドを重ねると、リディアン特有の明るい浮遊フレーズが作れます。",
+    "groove": "8",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 1
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 4
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 3
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 2,
+            "t": "~"
+          }
+        ],
+        "r": "q"
+      }
+    ],
+    "sourceTag": "モード攻略"
+  },
+  {
+    "id": "g-loc-01",
+    "instrument": "guitar",
+    "primaryScale": "locrian",
+    "overlayScale": null,
+    "artistStyle": "Joe Pass 風",
+    "genre": "jazz",
+    "difficulty": 2,
+    "title": "ジャズ・m7♭5アルペジオライン",
+    "tipTemplate": "m7♭5のコードトーン（{d:0}・{d:3}・{d:6}・{d:10}）を軸に、{d:5}を加えると綺麗にまとまります。",
+    "groove": "8",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 3
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 3
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 0,
+            "t": "~"
+          }
+        ],
+        "r": "q"
+      }
+    ],
+    "sourceTag": "ジャズ理論"
+  },
+  {
+    "id": "g-loc-02",
+    "instrument": "guitar",
+    "primaryScale": "locrian",
+    "overlayScale": null,
+    "artistStyle": "Kurt Rosenwinkel 風",
+    "genre": "jazz",
+    "difficulty": 3,
+    "title": "モダンジャズ・♭5強調フレーズ",
+    "tipTemplate": "{d:6}と{d:1}が不安定さを生むため、m7♭5上で次の V7 への橋渡しとして使うと効果的です。",
+    "groove": "8",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 3
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 3
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 0,
+            "t": "~"
+          }
+        ],
+        "r": "q"
+      }
+    ],
+    "sourceTag": "ジャズ理論"
+  },
+  {
+    "id": "g-loc-03",
+    "instrument": "guitar",
+    "primaryScale": "locrian",
+    "overlayScale": null,
+    "artistStyle": "Allan Holdsworth 風",
+    "genre": "fusion",
+    "difficulty": 3,
+    "title": "レガート・ハーフディミニッシュ",
+    "tipTemplate": "{d:1}は経過音として扱い、{d:3}や{d:6}に着地させるとコード感が保てます。",
+    "groove": "8",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 0,
+            "t": "h"
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 3
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 0,
+            "t": "h"
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 3,
+            "t": "~"
+          }
+        ],
+        "r": "q"
+      }
+    ],
+    "sourceTag": "モード攻略"
+  },
+  {
+    "id": "g-hm-01",
+    "instrument": "guitar",
+    "primaryScale": "harmonicMinor",
+    "overlayScale": null,
+    "artistStyle": "Yngwie Malmsteen 風",
+    "genre": "rock",
+    "difficulty": 3,
+    "title": "ネオクラシカル・増2度シーケンス",
+    "tipTemplate": "{d:8} → {d:11}の増2度インターバルを活かすと、クラシカルでドラマチックなフレーズになります。",
+    "groove": "16",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 1
+          }
+        ],
+        "r": "16"
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 4
+          }
+        ],
+        "r": "16"
+      },
+      {
+        "n": [
+          {
+            "s": 1,
+            "o": 0
+          }
+        ],
+        "r": "16"
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 4
+          }
+        ],
+        "r": "16"
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 1
+          }
+        ],
+        "r": "16"
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 0
+          }
+        ],
+        "r": "16"
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 2
+          }
+        ],
+        "r": "8"
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 0,
+            "t": "~"
+          }
+        ],
+        "r": "q"
+      }
+    ],
+    "sourceTag": "ギター名手"
+  },
+  {
+    "id": "g-hm-02",
+    "instrument": "guitar",
+    "primaryScale": "harmonicMinor",
+    "overlayScale": null,
+    "artistStyle": "Ritchie Blackmore 風",
+    "genre": "rock",
+    "difficulty": 2,
+    "title": "様式美ハードロック・導音解決",
+    "tipTemplate": "{d:11}から{d:0}へ半音上がる強い導音の動きを意識すると、メロディに明確な終止感が出ます。",
+    "groove": "8",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 1,
+            "t": "h"
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 1
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 4
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 1,
+            "o": 0,
+            "t": "~"
+          }
+        ],
+        "r": "q"
+      }
+    ],
+    "sourceTag": "ロック定番"
+  },
+  {
+    "id": "g-hm-03",
+    "instrument": "guitar",
+    "primaryScale": "harmonicMinor",
+    "overlayScale": null,
+    "artistStyle": "Django Reinhardt 風",
+    "genre": "jazz",
+    "difficulty": 2,
+    "title": "ジプシースウィング・マイナー解決",
+    "tipTemplate": "{d:8}を強調してから{d:7}へ落とす動きは、ジプシージャズの情熱的なマイナーに相性抜群です。",
+    "groove": "t",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 4
+          }
+        ],
+        "r": "t"
+      },
+      {
+        "n": [
+          {
+            "s": 1,
+            "o": 0
+          }
+        ],
+        "r": "t"
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 1
+          }
+        ],
+        "r": "t"
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 0
+          }
+        ],
+        "r": "t"
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 2
+          }
+        ],
+        "r": "t"
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 0
+          }
+        ],
+        "r": "t"
+      },
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 2,
+            "t": "~"
+          }
+        ],
+        "r": "q"
+      }
+    ],
+    "sourceTag": "ジャズ巨匠"
+  },
+  {
+    "id": "g-mm-01",
+    "instrument": "guitar",
+    "primaryScale": "melodicMinor",
+    "overlayScale": null,
+    "artistStyle": "Pat Metheny 風",
+    "genre": "jazz",
+    "difficulty": 2,
+    "title": "リリカル・ジャズマイナー9th",
+    "tipTemplate": "{d:3}と{d:11}の対比が魅力。{d:9}や{d:2}を絡めるとジャズらしい洗練感が出ます。",
+    "groove": "8",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 4
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 1,
+            "o": 2,
+            "t": "~"
+          }
+        ],
+        "r": "q"
+      }
+    ],
+    "sourceTag": "ジャズ理論"
+  },
+  {
+    "id": "g-mm-02",
+    "instrument": "guitar",
+    "primaryScale": "melodicMinor",
+    "overlayScale": null,
+    "artistStyle": "John Scofield 風",
+    "genre": "fusion",
+    "difficulty": 3,
+    "title": "ジャズファンク・mM7アウト感",
+    "tipTemplate": "mM7コード上で{d:11}をトップノートに置くと、ミステリアスで大人っぽい響きになります。",
+    "groove": "8",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 4,
+            "t": "~"
+          }
+        ],
+        "r": "q"
+      },
+      {
+        "n": [
+          {
+            "s": 1,
+            "o": 0,
+            "t": "~"
+          }
+        ],
+        "r": "q"
+      }
+    ],
+    "sourceTag": "ジャズ理論"
+  },
+  {
+    "id": "g-mm-03",
+    "instrument": "guitar",
+    "primaryScale": "melodicMinor",
+    "overlayScale": null,
+    "artistStyle": "Mike Stern 風",
+    "genre": "fusion",
+    "difficulty": 3,
+    "title": "ビバップ・オーギュメント展開",
+    "tipTemplate": "3度上（{d:3}）から始まるオーギュメントトライアドを意識すると、モダンジャズ風のラインが作れます。",
+    "groove": "8",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 4
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 1,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 0,
+            "t": "~"
+          }
+        ],
+        "r": "q"
+      }
+    ],
+    "sourceTag": "ジャズ理論"
+  },
+  {
+    "id": "g-alt-01",
+    "instrument": "guitar",
+    "primaryScale": "altered",
+    "overlayScale": null,
+    "artistStyle": "John Scofield 風",
+    "genre": "jazz",
+    "difficulty": 3,
+    "title": "オルタードテンション緊張→解決",
+    "tipTemplate": "{d:1:♭9}・{d:3:♯9}・{d:6:♭5}・{d:8:♯5}の緊張音を、次の I コードへ半音解決させると決まります。",
+    "groove": "8",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 1
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 3
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 1
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 3
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 1,
+            "o": 1
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 1,
+            "o": 3
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 1,
+            "o": 0,
+            "t": "~"
+          }
+        ],
+        "r": "q"
+      }
+    ],
+    "sourceTag": "ジャズ理論"
+  },
+  {
+    "id": "g-alt-02",
+    "instrument": "guitar",
+    "primaryScale": "altered",
+    "overlayScale": null,
+    "artistStyle": "Pat Martino 風",
+    "genre": "jazz",
+    "difficulty": 3,
+    "title": "半音上マイナー思考ビバップ",
+    "tipTemplate": "半音上のメロディックマイナーと同じ指板配置なので、慣れた運指を1フレット上げる感覚で弾けます。",
+    "groove": "8",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 3
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 1
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 3
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 1
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 3
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 1,
+            "o": 1,
+            "t": "~"
+          }
+        ],
+        "r": "q"
+      }
+    ],
+    "sourceTag": "ジャズ理論"
+  },
+  {
+    "id": "g-alt-03",
+    "instrument": "guitar",
+    "primaryScale": "altered",
+    "overlayScale": null,
+    "artistStyle": "Mike Stern 風",
+    "genre": "fusion",
+    "difficulty": 3,
+    "title": "ガイドトーン軸オルタードライン",
+    "tipTemplate": "{d:4}と{d:10}のガイドトーンを押さえつつオルタードテンションを散らすと説得力が出ます。",
+    "groove": "8",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 1
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 3
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 1
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 3
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 1
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 0,
+            "t": "~"
+          }
+        ],
+        "r": "q"
+      }
+    ],
+    "sourceTag": "ジャズ理論"
+  },
+  {
+    "id": "g-hd-01",
+    "instrument": "guitar",
+    "primaryScale": "halfDiminished",
+    "overlayScale": null,
+    "artistStyle": "Pat Martino 風",
+    "genre": "jazz",
+    "difficulty": 2,
+    "title": "ロクリアン♮2 スムースライン",
+    "tipTemplate": "ナチュラル{d:2}が入ることでロクリアンより滑らか。m7♭5上で{d:6}と{d:2}を絡めるとモダンに響きます。",
+    "groove": "8",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": -1
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 3
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 1
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 3,
+            "t": "~"
+          }
+        ],
+        "r": "q"
+      }
+    ],
+    "sourceTag": "ジャズ理論"
+  },
+  {
+    "id": "g-hd-02",
+    "instrument": "guitar",
+    "primaryScale": "halfDiminished",
+    "overlayScale": null,
+    "artistStyle": "Julian Lage 風",
+    "genre": "jazz",
+    "difficulty": 2,
+    "title": "歌うハーフディミニッシュ9th",
+    "tipTemplate": "短3度上のメロディックマイナーと同じ配置なので、3フレット上の運指イメージで素早く展開できます。",
+    "groove": "8",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 3
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 1
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 3
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 0,
+            "t": "~"
+          }
+        ],
+        "r": "q"
+      }
+    ],
+    "sourceTag": "ジャズ理論"
+  },
+  {
+    "id": "g-hd-03",
+    "instrument": "guitar",
+    "primaryScale": "halfDiminished",
+    "overlayScale": null,
+    "artistStyle": "Jonathan Kreisberg 風",
+    "genre": "jazz",
+    "difficulty": 3,
+    "title": "9th→♭3 モダン2-5-1アプローチ",
+    "tipTemplate": "{d:2}（9th）から{d:3}へ繋ぐ動きを入れると、ジャズのマイナー2-5-1が一気に垢抜けます。",
+    "groove": "8",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": -1,
+            "t": "h"
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 3
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 3
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 1
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 3,
+            "t": "~"
+          }
+        ],
+        "r": "q"
+      }
+    ],
+    "sourceTag": "ジャズ理論"
+  },
+  {
+    "id": "g-wt-01",
+    "instrument": "guitar",
+    "primaryScale": "wholeTone",
+    "overlayScale": null,
+    "artistStyle": "Thelonious Monk 風",
+    "genre": "jazz",
+    "difficulty": 2,
+    "title": "全音上昇・浮遊ターンアラウンド",
+    "tipTemplate": "すべて全音間隔の対称スケール。{d:6:♯4}や{d:8:♯5}を含む浮遊フレーズで緊張感を作れます。",
+    "groove": "8",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 4
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 1
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 3
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 1
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 3,
+            "t": "~"
+          }
+        ],
+        "r": "q"
+      }
+    ],
+    "sourceTag": "ジャズ理論"
+  },
+  {
+    "id": "g-wt-02",
+    "instrument": "guitar",
+    "primaryScale": "wholeTone",
+    "overlayScale": null,
+    "artistStyle": "Allan Holdsworth 風",
+    "genre": "fusion",
+    "difficulty": 3,
+    "title": "全音シフト・対称レガート",
+    "tipTemplate": "2フレット（全音）ずつ同じパターンを横にずらせるため、印象的なシーケンスフレーズが作れます。",
+    "groove": "8",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 1,
+            "t": "h"
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 3
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 1,
+            "t": "h"
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 3
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 1,
+            "o": 0,
+            "t": "h"
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 1,
+            "o": 2,
+            "t": "~"
+          }
+        ],
+        "r": "q"
+      }
+    ],
+    "sourceTag": "モード攻略"
+  },
+  {
+    "id": "g-wt-03",
+    "instrument": "guitar",
+    "primaryScale": "wholeTone",
+    "overlayScale": null,
+    "artistStyle": "Wayne Krantz 風",
+    "genre": "fusion",
+    "difficulty": 3,
+    "title": "オーギュメント分散フレーズ",
+    "tipTemplate": "オーギュメントトライアド（{d:0}・{d:4}・{d:8:♯5}）の分散和音から入ると綺麗にハマります。",
+    "groove": "8",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 1
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 1
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 1,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 3
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 3,
+            "t": "~"
+          }
+        ],
+        "r": "q"
+      }
+    ],
+    "sourceTag": "ジャズ理論"
+  },
+  {
+    "id": "g-cd-01",
+    "instrument": "guitar",
+    "primaryScale": "combDim",
+    "overlayScale": null,
+    "artistStyle": "Robben Ford 風",
+    "genre": "fusion",
+    "difficulty": 3,
+    "title": "短3度シフト・コンディミリリック",
+    "tipTemplate": "半音・全音が交互に並ぶ8音スケール。3フレット（短3度）ごとに同じ運指をずらすとジャズ・フュージョン感が出ます。",
+    "groove": "8",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 3
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 1
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 3
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 2,
+            "t": "~"
+          }
+        ],
+        "r": "q"
+      }
+    ],
+    "sourceTag": "ジャズ理論"
+  },
+  {
+    "id": "g-cd-02",
+    "instrument": "guitar",
+    "primaryScale": "combDim",
+    "overlayScale": null,
+    "artistStyle": "Scott Henderson 風",
+    "genre": "fusion",
+    "difficulty": 3,
+    "title": "13th＆♯11 モダンドミナント",
+    "tipTemplate": "ドミナント7thの{d:4}・{d:10}に加え、♭9・♯9・♯11・13をすべて含む万能ドミナントスケールです。",
+    "groove": "8",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 1
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 3
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 3
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 1,
+            "o": 1
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 1,
+            "o": 0,
+            "t": "~"
+          }
+        ],
+        "r": "q"
+      }
+    ],
+    "sourceTag": "ジャズ理論"
+  },
+  {
+    "id": "g-cd-03",
+    "instrument": "guitar",
+    "primaryScale": "combDim",
+    "overlayScale": null,
+    "artistStyle": "Greg Howe 風",
+    "genre": "fusion",
+    "difficulty": 3,
+    "title": "フュージョン・対称上昇ラン",
+    "tipTemplate": "3フレット飛ばしの対称パターンで駆け上がってからトニックへ着地すると、スリリングな展開が作れます。",
+    "groove": "8",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 0,
+            "t": "h"
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 3
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 0,
+            "t": "h"
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 1
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 3
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 2,
+            "t": "~"
+          }
+        ],
+        "r": "q"
+      }
+    ],
+    "sourceTag": "モード攻略"
+  },
+  {
+    "id": "g-hmp-01",
+    "instrument": "guitar",
+    "primaryScale": "hmp5Below",
+    "overlayScale": null,
+    "artistStyle": "Django Reinhardt 風",
+    "genre": "jazz",
+    "difficulty": 2,
+    "title": "ジプシージャズ・V7増2度下降",
+    "tipTemplate": "{d:4}と{d:1}の増2度が特徴。マイナーキーの V7 から Im へ解決する直前で使うと強烈に映えます。",
+    "groove": "t",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 0
+          }
+        ],
+        "r": "t"
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 2
+          }
+        ],
+        "r": "t"
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 1
+          }
+        ],
+        "r": "t"
+      },
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 3
+          }
+        ],
+        "r": "t"
+      },
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 2
+          }
+        ],
+        "r": "t"
+      },
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 0,
+            "t": "~"
+          }
+        ],
+        "r": "q"
+      }
+    ],
+    "sourceTag": "ジャズ巨匠"
+  },
+  {
+    "id": "g-hmp-02",
+    "instrument": "guitar",
+    "primaryScale": "hmp5Below",
+    "overlayScale": null,
+    "artistStyle": "Yngwie Malmsteen 風",
+    "genre": "rock",
+    "difficulty": 3,
+    "title": "ネオクラシカル・スパニッシュV7",
+    "tipTemplate": "完全4度上のハーモニックマイナーと同じ音並びなので、解決先マイナーキーの響きを先取りできます。",
+    "groove": "16",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 1,
+            "o": 0
+          }
+        ],
+        "r": "16"
+      },
+      {
+        "n": [
+          {
+            "s": 1,
+            "o": 1
+          }
+        ],
+        "r": "16"
+      },
+      {
+        "n": [
+          {
+            "s": 1,
+            "o": 4
+          }
+        ],
+        "r": "16"
+      },
+      {
+        "n": [
+          {
+            "s": 1,
+            "o": 1
+          }
+        ],
+        "r": "16"
+      },
+      {
+        "n": [
+          {
+            "s": 1,
+            "o": 0
+          }
+        ],
+        "r": "16"
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 3
+          }
+        ],
+        "r": "16"
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 1
+          }
+        ],
+        "r": "8"
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 0,
+            "t": "~"
+          }
+        ],
+        "r": "q"
+      }
+    ],
+    "sourceTag": "ギター名手"
+  },
+  {
+    "id": "g-hmp-03",
+    "instrument": "guitar",
+    "primaryScale": "hmp5Below",
+    "overlayScale": null,
+    "artistStyle": "Al Di Meola 風",
+    "genre": "fusion",
+    "difficulty": 3,
+    "title": "フラメンコフュージョン・速弾きモチーフ",
+    "tipTemplate": "{d:4} → {d:1} → {d:0}の下降ラインは、スパニッシュ系の王道フレーズです。",
+    "groove": "16",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 1
+          }
+        ],
+        "r": "16"
+      },
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 3
+          }
+        ],
+        "r": "16"
+      },
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 2
+          }
+        ],
+        "r": "16"
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 1
+          }
+        ],
+        "r": "16"
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 2
+          }
+        ],
+        "r": "16"
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 0
+          }
+        ],
+        "r": "16"
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 1
+          }
+        ],
+        "r": "8"
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 0,
+            "t": "~"
+          }
+        ],
+        "r": "q"
+      }
+    ],
+    "sourceTag": "モード攻略"
+  },
+  {
+    "id": "b-mp-01",
+    "instrument": "bass",
+    "primaryScale": "minorPentatonic",
+    "overlayScale": null,
+    "artistStyle": "Marcus Miller 風",
+    "genre": "funk",
+    "difficulty": 2,
+    "title": "スラップ・オクターブ＆♭7ハンマリング",
+    "tipTemplate": "ルート（{d:0}）とオクターブを行き来しつつ、{d:10} → {d:0}のハンマリングを入れると極上ファンク感が出ます。",
+    "groove": "8",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 0,
+            "t": "h"
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 1,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 0
+          }
+        ]
+      }
+    ],
+    "sourceTag": "脱オクターヴスラップ"
+  },
+  {
+    "id": "b-mp-02",
+    "instrument": "bass",
+    "primaryScale": "minorPentatonic",
+    "overlayScale": null,
+    "artistStyle": "Chuck Rainey 風",
+    "genre": "rnb",
+    "difficulty": 2,
+    "title": "ルートと♭7だけでカッコいい！R&Bライン",
+    "tipTemplate": "音数を絞って{d:0}と{d:10}の2音だけでシンコペーションを作ると、王道70's R&Bの深いグルーヴが出ます。",
+    "groove": "8",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 0
+          }
+        ],
+        "r": "q"
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 2,
+            "t": "~"
+          }
+        ],
+        "r": "q"
+      }
+    ],
+    "sourceTag": "R&Bベースの技法"
+  },
+  {
+    "id": "b-mp-03",
+    "instrument": "bass",
+    "primaryScale": "minorPentatonic",
+    "overlayScale": null,
+    "artistStyle": "Pino Palladino 風",
+    "genre": "rnb",
+    "difficulty": 2,
+    "title": "5th抜きペンタ・ネオソウルポケット",
+    "tipTemplate": "あえて5度を抜いたマイナーペンタ（{d:0}・{d:3}・{d:5}・{d:10}）にすると、隙間が活きたモダンR&Bになります。",
+    "groove": "8",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 0
+          }
+        ],
+        "r": "q"
+      },
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 3
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 1,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 2,
+            "t": "~"
+          }
+        ],
+        "r": "q"
+      }
+    ],
+    "sourceTag": "R&Bベースの技法"
+  },
+  {
+    "id": "b-mp-04",
+    "instrument": "bass",
+    "primaryScale": "minorPentatonic",
+    "overlayScale": null,
+    "artistStyle": "Flea 風",
+    "genre": "funk",
+    "difficulty": 2,
+    "title": "16ビート・ファンキーペンタライン",
+    "tipTemplate": "16分音符の跳ねるリズムで{d:0}・{d:10}・{d:7}を鋭く刻むと、バンド全体を牽引するドライブ感が生まれます。",
+    "groove": "16",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 0
+          }
+        ],
+        "r": "16"
+      },
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 0
+          }
+        ],
+        "r": "16"
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 0
+          }
+        ],
+        "r": "16"
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 2
+          }
+        ],
+        "r": "16"
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 2
+          }
+        ],
+        "r": "16"
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 0
+          }
+        ],
+        "r": "16"
+      },
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 3
+          }
+        ],
+        "r": "8"
+      },
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 0,
+            "t": "~"
+          }
+        ],
+        "r": "q"
+      }
+    ],
+    "sourceTag": "ベース名手"
+  },
+  {
+    "id": "b-mp-05",
+    "instrument": "bass",
+    "primaryScale": "minorPentatonic",
+    "overlayScale": null,
+    "artistStyle": "Joe Dart 風",
+    "genre": "funk",
+    "difficulty": 3,
+    "title": "16ビート・タイトペンタフィル",
+    "tipTemplate": "{d:5} → {d:7} → {d:10} → {d:0}を16分でタイトに駆け上がると、モダンファンクの定番フィルになります。",
+    "groove": "16",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 0
+          }
+        ],
+        "r": "16"
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 2
+          }
+        ],
+        "r": "16"
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 0
+          }
+        ],
+        "r": "16"
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 2
+          }
+        ],
+        "r": "16"
+      },
+      {
+        "n": [
+          {
+            "s": 1,
+            "o": 0
+          }
+        ],
+        "r": "16"
+      },
+      {
+        "n": [
+          {
+            "s": 1,
+            "o": 2
+          }
+        ],
+        "r": "16"
+      },
+      {
+        "n": [
+          {
+            "s": 1,
+            "o": 0
+          }
+        ],
+        "r": "8"
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 2,
+            "t": "~"
+          }
+        ],
+        "r": "q"
+      }
+    ],
+    "sourceTag": "ベース名手"
+  },
+  {
+    "id": "b-mp-06",
+    "instrument": "bass",
+    "primaryScale": "minorPentatonic",
+    "overlayScale": null,
+    "artistStyle": "Willie Weeks 風",
+    "genre": "rnb",
+    "difficulty": 2,
+    "title": "m7th着地・2音クロマチックアプローチ",
+    "tipTemplate": "小節の要所で{d:10}へ下から半音2音で滑り込むクロマチックアプローチは、R&Bベースの最重要技法のひとつです。",
+    "groove": "8",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 3
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 4
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 0,
+            "t": "~"
+          }
+        ],
+        "r": "q"
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 0,
+            "t": "~"
+          }
+        ],
+        "r": "q"
+      }
+    ],
+    "sourceTag": "R&Bベースの技法"
+  },
+  {
+    "id": "b-mp-07",
+    "instrument": "bass",
+    "primaryScale": "minorPentatonic",
+    "overlayScale": null,
+    "artistStyle": "Louis Johnson 風",
+    "genre": "funk",
+    "difficulty": 2,
+    "title": "オクターヴ＆m3抜きスラップ",
+    "tipTemplate": "♭3度を抜いて{d:0}・{d:5}・{d:7}・{d:10}に絞ると、メジャー／マイナーどちらにもハマる力強いスラップになります。",
+    "groove": "8",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 0
+          }
+        ]
+      }
+    ],
+    "sourceTag": "R&Bベースの技法"
+  },
+  {
+    "id": "b-mp-08",
+    "instrument": "bass",
+    "primaryScale": "minorPentatonic",
+    "overlayScale": null,
+    "artistStyle": "Verdine White 風",
+    "genre": "cityPop",
+    "difficulty": 2,
+    "title": "ディスコ＆シティポップ・オクターヴ跳躍",
+    "tipTemplate": "オクターヴと{d:7}・{d:10}を軽快に繋ぐと、踊れるディスコ／シティポップのベースラインになります。",
+    "groove": "8",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 1,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 0
+          }
+        ]
+      }
+    ],
+    "sourceTag": "シティポップ名フレーズ"
+  },
+  {
+    "id": "b-majp-01",
+    "instrument": "bass",
+    "primaryScale": "majorPentatonic",
+    "overlayScale": null,
+    "artistStyle": "James Jamerson 風",
+    "genre": "rnb",
+    "difficulty": 2,
+    "title": "60's R&B 鉄板 [R + 5th + 6th] ライン",
+    "tipTemplate": "{d:0}・{d:7}・{d:9}の3音だけで構成する60年代R&Bの鉄板パターン。どんな明るいソウルにもハマります。",
+    "groove": "8",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 4
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 4
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 0,
+            "t": "~"
+          }
+        ],
+        "r": "q"
+      }
+    ],
+    "sourceTag": "R&Bベースの技法"
+  },
+  {
+    "id": "b-majp-02",
+    "instrument": "bass",
+    "primaryScale": "majorPentatonic",
+    "overlayScale": null,
+    "artistStyle": "Donald \"Duck\" Dunn 風",
+    "genre": "rnb",
+    "difficulty": 1,
+    "title": "M3rd着地・2音クロマチックアプローチ",
+    "tipTemplate": "長3度（{d:4}）へ半音下から滑り込むクロマチックアプローチを入れると、ソウルフルな歌心がぐっと増します。",
+    "groove": "8",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 0
+          }
+        ],
+        "r": "q"
+      },
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 3
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 4
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 4
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 0,
+            "t": "~"
+          }
+        ],
+        "r": "q"
+      }
+    ],
+    "sourceTag": "R&Bベースの技法"
+  },
+  {
+    "id": "b-majp-03",
+    "instrument": "bass",
+    "primaryScale": "majorPentatonic",
+    "overlayScale": null,
+    "artistStyle": "Paul McCartney 風",
+    "genre": "rock",
+    "difficulty": 2,
+    "title": "メロディック・6度跳躍ライン",
+    "tipTemplate": "{d:0} → {d:4} → {d:7} → {d:9}と高音弦側へ跳躍して対旋律のように動くと、楽曲全体が華やかになります。",
+    "groove": "8",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": -1
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 4
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 4
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 0,
+            "t": "~"
+          }
+        ],
+        "r": "q"
+      }
+    ],
+    "sourceTag": "ベース名手"
+  },
+  {
+    "id": "b-majp-04",
+    "instrument": "bass",
+    "primaryScale": "majorPentatonic",
+    "overlayScale": null,
+    "artistStyle": "Nathan East 風",
+    "genre": "cityPop",
+    "difficulty": 2,
+    "title": "シティポップ・[R+5th]+9th スムースフィル",
+    "tipTemplate": "{d:0}と{d:7}の骨組みに{d:2}（9th）を添えると、AOR／シティポップ特有の都会的で洗練された響きになります。",
+    "groove": "8",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 1,
+            "o": -1,
+            "t": "/"
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 1,
+            "o": 1
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 1,
+            "o": -1
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 0,
+            "t": "~"
+          }
+        ],
+        "r": "q"
+      }
+    ],
+    "sourceTag": "シティポップ名フレーズ"
+  },
+  {
+    "id": "b-majp-05",
+    "instrument": "bass",
+    "primaryScale": "majorPentatonic",
+    "overlayScale": null,
+    "artistStyle": "Jerry Jemmott 風",
+    "genre": "rnb",
+    "difficulty": 2,
+    "title": "メジャートライアド分解グルーヴ",
+    "tipTemplate": "{d:0}・{d:4}・{d:7}のコード分解に{d:9}を1音添えるだけで、アレサ・フランクリン級のソウルグルーヴが作れます。",
+    "groove": "8",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": -1
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 4
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": -1
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 0,
+            "t": "~"
+          }
+        ],
+        "r": "q"
+      }
+    ],
+    "sourceTag": "R&Bベースの技法"
+  },
+  {
+    "id": "b-majp-06",
+    "instrument": "bass",
+    "primaryScale": "majorPentatonic",
+    "overlayScale": null,
+    "artistStyle": "Marvin Isley 風",
+    "genre": "rnb",
+    "difficulty": 2,
+    "title": "メロウ・スウィートソウル・フィル",
+    "tipTemplate": "高音弦で{d:9} → {d:0} → {d:2}を優しくスライドさせると、バラードやスロウR&Bで極上に映えます。",
+    "groove": "8",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 0
+          }
+        ],
+        "r": "q"
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": -1,
+            "t": "/"
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 1,
+            "o": -1
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 2,
+            "t": "~"
+          }
+        ],
+        "r": "q"
+      }
+    ],
+    "sourceTag": "R&Bベースの技法"
+  },
+  {
+    "id": "b-bl-01",
+    "instrument": "bass",
+    "primaryScale": "blues",
+    "overlayScale": null,
+    "artistStyle": "Tommy Shannon 風",
+    "genre": "blues",
+    "difficulty": 2,
+    "title": "テキサス・シャッフル3連ウォーキング",
+    "tipTemplate": "SRVを支えた名手流！3連符の跳ねるノリで{d:0} → {d:4} → {d:7} → {d:9} → {d:10}を力強くウォーキングします。",
+    "groove": "t",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 0
+          }
+        ],
+        "r": "t"
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": -1
+          }
+        ],
+        "r": "t"
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 2
+          }
+        ],
+        "r": "t"
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 4
+          }
+        ],
+        "r": "t"
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 0
+          }
+        ],
+        "r": "t"
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 4
+          }
+        ],
+        "r": "t"
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 2
+          }
+        ],
+        "r": "8"
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": -1,
+            "t": "~"
+          }
+        ],
+        "r": "q"
+      }
+    ],
+    "sourceTag": "ブルース定番"
+  },
+  {
+    "id": "b-bl-02",
+    "instrument": "bass",
+    "primaryScale": "blues",
+    "overlayScale": null,
+    "artistStyle": "Willie Dixon 風",
+    "genre": "blues",
+    "difficulty": 1,
+    "title": "シカゴブルース・4分ウォーキング",
+    "tipTemplate": "4分音符で{d:0}・{d:3}・{d:5}・{d:6}・{d:7}をどっしり歩くと、バンドの土台が安定します。",
+    "groove": "q",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 0
+          }
+        ],
+        "r": "q"
+      },
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 3
+          }
+        ],
+        "r": "q"
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 0
+          }
+        ],
+        "r": "q"
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 1
+          }
+        ],
+        "r": "q"
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 2,
+            "t": "~"
+          }
+        ],
+        "r": "h"
+      }
+    ],
+    "sourceTag": "ウォーキング超入門"
+  },
+  {
+    "id": "b-bl-03",
+    "instrument": "bass",
+    "primaryScale": "blues",
+    "overlayScale": null,
+    "artistStyle": "Donald \"Duck\" Dunn 風",
+    "genre": "blues",
+    "difficulty": 2,
+    "title": "ブルーノート半音アプローチ・フィル",
+    "tipTemplate": "ブルーノート{d:6}を5度（{d:7}）への半音アプローチとして1発だけ混ぜると、ソウルブルースの渋い味が出ます。",
+    "groove": "8",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 1
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 2,
+            "t": "~"
+          }
+        ],
+        "r": "q"
+      }
+    ],
+    "sourceTag": "R&Bベースの技法"
+  },
+  {
+    "id": "b-bl-04",
+    "instrument": "bass",
+    "primaryScale": "blues",
+    "overlayScale": null,
+    "artistStyle": "Rocco Prestia 風",
+    "genre": "funk",
+    "difficulty": 3,
+    "title": "16ビート・フィンガーファンク・ブルース",
+    "tipTemplate": "左手でしっかりミュートしながら16ビートで{d:0}・{d:5}・{d:6}・{d:7}を刻むとタイトなファンクブルースになります。",
+    "groove": "16",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 0
+          }
+        ],
+        "r": "16"
+      },
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 0
+          }
+        ],
+        "r": "16"
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 0
+          }
+        ],
+        "r": "16"
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 1
+          }
+        ],
+        "r": "16"
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 2
+          }
+        ],
+        "r": "16"
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 0
+          }
+        ],
+        "r": "16"
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 2
+          }
+        ],
+        "r": "8"
+      },
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 0,
+            "t": "~"
+          }
+        ],
+        "r": "q"
+      }
+    ],
+    "sourceTag": "R&Bベースの技法"
+  },
+  {
+    "id": "b-bl-05",
+    "instrument": "bass",
+    "primaryScale": "blues",
+    "overlayScale": null,
+    "artistStyle": "Jack Bruce 風",
+    "genre": "rock",
+    "difficulty": 2,
+    "title": "ブルースロック・クロマチック下降",
+    "tipTemplate": "{d:7} → {d:6} → {d:5} → {d:3} → {d:0}と太く下降すると、クリーム風の迫力あるブルースロックになります。",
+    "groove": "8",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 1
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 3
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 0,
+            "t": "~"
+          }
+        ],
+        "r": "q"
+      }
+    ],
+    "sourceTag": "ベース名手"
+  },
+  {
+    "id": "b-maj-01",
+    "instrument": "bass",
+    "primaryScale": "major",
+    "overlayScale": null,
+    "artistStyle": "Ray Brown 風",
+    "genre": "jazz",
+    "difficulty": 1,
+    "title": "王道4分ウォーキング・ベース",
+    "tipTemplate": "1・3拍目にコードトーン（{d:0}・{d:4}・{d:7}）を置き、4拍目から次のルートへ半音で繋ぐのがウォーキングの基本です。",
+    "groove": "q",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 0
+          }
+        ],
+        "r": "q"
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": -1
+          }
+        ],
+        "r": "q"
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 2
+          }
+        ],
+        "r": "q"
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 1
+          }
+        ],
+        "r": "q"
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 2,
+            "t": "~"
+          }
+        ],
+        "r": "h"
+      }
+    ],
+    "sourceTag": "ウォーキング超入門"
+  },
+  {
+    "id": "b-maj-02",
+    "instrument": "bass",
+    "primaryScale": "major",
+    "overlayScale": null,
+    "artistStyle": "亀田誠治 風",
+    "genre": "cityPop",
+    "difficulty": 2,
+    "title": "オクターブ＆9th 歌うフィルイン",
+    "tipTemplate": "オクターブ跳躍と{d:2}・{d:9}を絡めたフィルインを小節末に入れると、J-POP／シティポップの疾走感が出ます。",
+    "groove": "8",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 1,
+            "o": -1
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 1,
+            "o": 1
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 1,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 1,
+            "o": 1
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 0,
+            "t": "~"
+          }
+        ],
+        "r": "q"
+      }
+    ],
+    "sourceTag": "シティポップ名フレーズ"
+  },
+  {
+    "id": "b-maj-03",
+    "instrument": "bass",
+    "primaryScale": "major",
+    "overlayScale": null,
+    "artistStyle": "John Patitucci 風",
+    "genre": "fusion",
+    "difficulty": 3,
+    "title": "ワイドインターバル・フュージョン",
+    "tipTemplate": "1・5・9（{d:0}・{d:7}・{d:2}）のワイドなインターバルを使うと、フュージョン風の広がりあるラインになります。",
+    "groove": "8",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 1,
+            "o": -1
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 1,
+            "o": 1
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 1
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 0,
+            "t": "~"
+          }
+        ],
+        "r": "q"
+      }
+    ],
+    "sourceTag": "ベース名手"
+  },
+  {
+    "id": "b-maj-04",
+    "instrument": "bass",
+    "primaryScale": "major",
+    "overlayScale": null,
+    "artistStyle": "細野晴臣 風",
+    "genre": "cityPop",
+    "difficulty": 1,
+    "title": "シティポップ・跳ねる8分コードトーン",
+    "tipTemplate": "ルート・5度・長7度を軽やかに跳ねさせると、昭和〜現代シティポップの心地よいグルーヴになります。",
+    "groove": "8",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 1
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": -1
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 0,
+            "t": "~"
+          }
+        ],
+        "r": "q"
+      }
+    ],
+    "sourceTag": "シティポップ名フレーズ"
+  },
+  {
+    "id": "b-nm-01",
+    "instrument": "bass",
+    "primaryScale": "naturalMinor",
+    "overlayScale": null,
+    "artistStyle": "John Paul Jones 風",
+    "genre": "rock",
+    "difficulty": 2,
+    "title": "ハードロック・♭6→5 グルーヴ",
+    "tipTemplate": "{d:0}・{d:3}・{d:5}・{d:7}で重心を低く保ちつつ、{d:8} → {d:7}の半音下降でドラマチックな陰影をつけます。",
+    "groove": "8",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 3
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 3
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 3
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 0,
+            "t": "~"
+          }
+        ],
+        "r": "q"
+      }
+    ],
+    "sourceTag": "ロック定番"
+  },
+  {
+    "id": "b-nm-02",
+    "instrument": "bass",
+    "primaryScale": "naturalMinor",
+    "overlayScale": null,
+    "artistStyle": "Steve Harris 風",
+    "genre": "rock",
+    "difficulty": 3,
+    "title": "ドライビング・マイナー下降ライン",
+    "tipTemplate": "{d:10}・{d:8}・{d:7}の下降ラインで駆け抜けると、HR/HMの強烈な疾走感が出ます。",
+    "groove": "8",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": -2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 3
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 0,
+            "t": "~"
+          }
+        ],
+        "r": "q"
+      }
+    ],
+    "sourceTag": "ロック定番"
+  },
+  {
+    "id": "b-nm-03",
+    "instrument": "bass",
+    "primaryScale": "naturalMinor",
+    "overlayScale": null,
+    "artistStyle": "Nathan Watts 風",
+    "genre": "rnb",
+    "difficulty": 2,
+    "title": "高音域フィル・6th抜きナチュラルマイナー",
+    "tipTemplate": "あえて♭6度を抜いた高音域フィル（{d:0}・{d:2}・{d:3}・{d:5}・{d:7}・{d:10}）は、R&Bで濁らず非常に映えます。",
+    "groove": "8",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 1,
+            "o": -1
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 1,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 1,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 1,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 2,
+            "t": "~"
+          }
+        ],
+        "r": "q"
+      }
+    ],
+    "sourceTag": "R&Bベースの技法"
+  },
+  {
+    "id": "b-nm-04",
+    "instrument": "bass",
+    "primaryScale": "naturalMinor",
+    "overlayScale": null,
+    "artistStyle": "Paul Chambers 風",
+    "genre": "jazz",
+    "difficulty": 2,
+    "title": "マイナー4分ウォーキング",
+    "tipTemplate": "マイナーの4分ウォーキングでは{d:0} → {d:2} → {d:3} → {d:5}の順次進行が最も安定してスウィングします。",
+    "groove": "q",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 0
+          }
+        ],
+        "r": "q"
+      },
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 2
+          }
+        ],
+        "r": "q"
+      },
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 3
+          }
+        ],
+        "r": "q"
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 0
+          }
+        ],
+        "r": "q"
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 2,
+            "t": "~"
+          }
+        ],
+        "r": "h"
+      }
+    ],
+    "sourceTag": "ウォーキング超入門"
+  },
+  {
+    "id": "b-dor-01",
+    "instrument": "bass",
+    "primaryScale": "dorian",
+    "overlayScale": null,
+    "artistStyle": "Jaco Pastorius 風",
+    "genre": "fusion",
+    "difficulty": 3,
+    "title": "16ビート・ドリアン6度ライン",
+    "tipTemplate": "特性音の{d:9}を16ビートの中で歌わせ、ハイポジション（1・2弦）へ駆け上がるとジャコ風のフュージョンになります。",
+    "groove": "16",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 0
+          }
+        ],
+        "r": "16"
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 0
+          }
+        ],
+        "r": "16"
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 2
+          }
+        ],
+        "r": "16"
+      },
+      {
+        "n": [
+          {
+            "s": 1,
+            "o": 0
+          }
+        ],
+        "r": "16"
+      },
+      {
+        "n": [
+          {
+            "s": 1,
+            "o": 2
+          }
+        ],
+        "r": "16"
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": -1
+          }
+        ],
+        "r": "16"
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 0
+          }
+        ],
+        "r": "8"
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 2,
+            "t": "~"
+          }
+        ],
+        "r": "q"
+      }
+    ],
+    "sourceTag": "ベース名手"
+  },
+  {
+    "id": "b-dor-02",
+    "instrument": "bass",
+    "primaryScale": "dorian",
+    "overlayScale": null,
+    "artistStyle": "Bootsy Collins 風",
+    "genre": "funk",
+    "difficulty": 2,
+    "title": "ファンク・ワン（1拍目重視）グルーヴ",
+    "tipTemplate": "1拍目の{d:0}を太く鳴らしたあと、{d:10} → {d:0}と{d:9}を絡めると最高にファンキーな一発グルーヴになります。",
+    "groove": "8",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 0
+          }
+        ],
+        "r": "q"
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 4
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 4
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 0,
+            "t": "~"
+          }
+        ],
+        "r": "q"
+      }
+    ],
+    "sourceTag": "R&Bベースの技法"
+  },
+  {
+    "id": "b-dor-03",
+    "instrument": "bass",
+    "primaryScale": "dorian",
+    "overlayScale": null,
+    "artistStyle": "George Porter Jr. 風",
+    "genre": "funk",
+    "difficulty": 2,
+    "title": "ニューオーリンズ・ドリアンファンク",
+    "tipTemplate": "裏拍のシンコペーションに{d:9}を混ぜると、ミーターズ風の粘り気あるファンクになります。",
+    "groove": "8",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 3
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 4
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 1,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 2,
+            "t": "~"
+          }
+        ],
+        "r": "q"
+      }
+    ],
+    "sourceTag": "R&Bベースの技法"
+  },
+  {
+    "id": "b-dor-04",
+    "instrument": "bass",
+    "primaryScale": "dorian",
+    "overlayScale": null,
+    "artistStyle": "Thundercat 風",
+    "genre": "rnb",
+    "difficulty": 3,
+    "title": "ネオソウル・ハイポジション・ドリアン",
+    "tipTemplate": "{d:2}（9th）と{d:9}（13th）を織り交ぜたメロディックなフィルで、モダンなネオソウル感を出せます。",
+    "groove": "8",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 1,
+            "o": -1
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 1,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 1,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": -1
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 2,
+            "t": "~"
+          }
+        ],
+        "r": "q"
+      }
+    ],
+    "sourceTag": "ベース名手"
+  },
+  {
+    "id": "b-dor-05",
+    "instrument": "bass",
+    "primaryScale": "dorian",
+    "overlayScale": null,
+    "artistStyle": "伊藤広規 風",
+    "genre": "cityPop",
+    "difficulty": 2,
+    "title": "シティポップ・ドリアン・ポケット",
+    "tipTemplate": "太いルート弾きの合間に{d:9} → {d:10} → {d:0}の歌うフィルを挟むと、山下達郎系の極上シティポップになります。",
+    "groove": "8",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 0
+          }
+        ],
+        "r": "q"
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 4
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 0,
+            "t": "~"
+          }
+        ],
+        "r": "q"
+      }
+    ],
+    "sourceTag": "シティポップ名フレーズ"
+  },
+  {
+    "id": "b-mix-01",
+    "instrument": "bass",
+    "primaryScale": "mixolydian",
+    "overlayScale": null,
+    "artistStyle": "Larry Graham 風",
+    "genre": "funk",
+    "difficulty": 2,
+    "title": "スラップ・オクターブ＆♭7ファンク",
+    "tipTemplate": "スラップの原点！{d:0}とオクターブ、さらに{d:10}を鋭くハンマリングして跳ねるファンクグルーヴを作ります。",
+    "groove": "8",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 0,
+            "t": "h"
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 4
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 0
+          }
+        ]
+      }
+    ],
+    "sourceTag": "R&Bベースの技法"
+  },
+  {
+    "id": "b-mix-02",
+    "instrument": "bass",
+    "primaryScale": "mixolydian",
+    "overlayScale": null,
+    "artistStyle": "Bernard Edwards 風",
+    "genre": "funk",
+    "difficulty": 2,
+    "title": "ディスコファンク・7thグルーヴ",
+    "tipTemplate": "ディスコ／ファンクの鉄板。{d:0}・{d:4}・{d:7}・{d:9}・{d:10}をタイトに滑らかに繋ぎます。",
+    "groove": "8",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": -1
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 4
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 4
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 0
+          }
+        ]
+      }
+    ],
+    "sourceTag": "R&Bベースの技法"
+  },
+  {
+    "id": "b-mix-03",
+    "instrument": "bass",
+    "primaryScale": "mixolydian",
+    "overlayScale": null,
+    "artistStyle": "Jaco Pastorius 風",
+    "genre": "fusion",
+    "difficulty": 3,
+    "title": "♭3→3 クロマチック16ビート",
+    "tipTemplate": "{d:3} → {d:4}の半音アプローチを16分で混ぜると、ブルースとジャズファンクが融合した極上ラインになります。",
+    "groove": "16",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 0
+          }
+        ],
+        "r": "16"
+      },
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 3,
+            "t": "h"
+          }
+        ],
+        "r": "16"
+      },
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 4
+          }
+        ],
+        "r": "16"
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 2
+          }
+        ],
+        "r": "16"
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 0
+          }
+        ],
+        "r": "16"
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 2
+          }
+        ],
+        "r": "16"
+      },
+      {
+        "n": [
+          {
+            "s": 1,
+            "o": 0,
+            "t": "h"
+          }
+        ],
+        "r": "8"
+      },
+      {
+        "n": [
+          {
+            "s": 1,
+            "o": 1,
+            "t": "~"
+          }
+        ],
+        "r": "q"
+      }
+    ],
+    "sourceTag": "ベース名手"
+  },
+  {
+    "id": "b-mix-04",
+    "instrument": "bass",
+    "primaryScale": "mixolydian",
+    "overlayScale": null,
+    "artistStyle": "Chuck Rainey 風",
+    "genre": "rnb",
+    "difficulty": 2,
+    "title": "ドミナントでM7th経過・不思議ファンク",
+    "tipTemplate": "ドミナント7th上で{d:10} → {d:11} → {d:0}と長7度を経過音で使うと、ジャズ＆ファンク特有の洒落た響きになります。",
+    "groove": "8",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 1
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 0,
+            "t": "~"
+          }
+        ],
+        "r": "q"
+      }
+    ],
+    "sourceTag": "R&Bベースの技法"
+  },
+  {
+    "id": "b-mix-05",
+    "instrument": "bass",
+    "primaryScale": "mixolydian",
+    "overlayScale": null,
+    "artistStyle": "Rocco Prestia 風",
+    "genre": "funk",
+    "difficulty": 3,
+    "title": "16ビート・トライトーンファンク",
+    "tipTemplate": "長3度（{d:4}）と短7度（{d:10}）のトライトーンを意識して刻むと、ドミナント7thの推進力が最大化します。",
+    "groove": "16",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 0
+          }
+        ],
+        "r": "16"
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": -1
+          }
+        ],
+        "r": "16"
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 0
+          }
+        ],
+        "r": "16"
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 2
+          }
+        ],
+        "r": "16"
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 4
+          }
+        ],
+        "r": "16"
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 0
+          }
+        ],
+        "r": "16"
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 2
+          }
+        ],
+        "r": "8"
+      },
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 0,
+            "t": "~"
+          }
+        ],
+        "r": "q"
+      }
+    ],
+    "sourceTag": "R&Bベースの技法"
+  },
+  {
+    "id": "b-phr-01",
+    "instrument": "bass",
+    "primaryScale": "phrygian",
+    "overlayScale": null,
+    "artistStyle": "Carles Benavent 風",
+    "genre": "fusion",
+    "difficulty": 2,
+    "title": "フラメンコ・♭2→R ベースリフ",
+    "tipTemplate": "特性音の{d:1} → {d:0}の半音下降を低音弦で強調するとエキゾチックな緊張感が出ます。",
+    "groove": "8",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 1
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 3
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 1
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 0,
+            "t": "~"
+          }
+        ],
+        "r": "q"
+      }
+    ],
+    "sourceTag": "モード攻略"
+  },
+  {
+    "id": "b-phr-02",
+    "instrument": "bass",
+    "primaryScale": "phrygian",
+    "overlayScale": null,
+    "artistStyle": "Cliff Burton 風",
+    "genre": "rock",
+    "difficulty": 2,
+    "title": "ダーク・フリジアン・ドライブリフ",
+    "tipTemplate": "{d:0}をペダルにしつつ{d:1}・{d:3}・{d:8}を絡めるとダークで重厚なメタルリフになります。",
+    "groove": "8",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 1
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 3
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 3
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 1
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 0,
+            "t": "~"
+          }
+        ],
+        "r": "q"
+      }
+    ],
+    "sourceTag": "ロック定番"
+  },
+  {
+    "id": "b-lyd-01",
+    "instrument": "bass",
+    "primaryScale": "lydian",
+    "overlayScale": null,
+    "artistStyle": "Jaco Pastorius 風",
+    "genre": "fusion",
+    "difficulty": 3,
+    "title": "♯4浮遊感・メロディックベース",
+    "tipTemplate": "特性音の{d:6:♯4}をハイポジションで歌わせると、浮遊感のあるモダンフュージョンベースになります。",
+    "groove": "8",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": -1
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 1
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 1
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 1,
+            "o": 1
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 1,
+            "o": 3,
+            "t": "~"
+          }
+        ],
+        "r": "q"
+      }
+    ],
+    "sourceTag": "モード攻略"
+  },
+  {
+    "id": "b-lyd-02",
+    "instrument": "bass",
+    "primaryScale": "lydian",
+    "overlayScale": null,
+    "artistStyle": "Victor Wooten 風",
+    "genre": "fusion",
+    "difficulty": 3,
+    "title": "ワイドレンジ・リディアンアルペジオ",
+    "tipTemplate": "{d:0}・{d:7}・{d:11}・{d:6:♯4}の広いインターバルを使うとコード感と広がりが両立します。",
+    "groove": "8",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 1
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 1,
+            "o": 3
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 1,
+            "o": 1
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 2,
+            "t": "~"
+          }
+        ],
+        "r": "q"
+      }
+    ],
+    "sourceTag": "ベース名手"
+  },
+  {
+    "id": "b-loc-01",
+    "instrument": "bass",
+    "primaryScale": "locrian",
+    "overlayScale": null,
+    "artistStyle": "Ron Carter 風",
+    "genre": "jazz",
+    "difficulty": 2,
+    "title": "m7♭5 4分ウォーキング",
+    "tipTemplate": "m7♭5上では{d:0}・{d:3}・{d:6}を明確に示して次のV7へ滑らかに繋ぎます。",
+    "groove": "q",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 0
+          }
+        ],
+        "r": "q"
+      },
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 3
+          }
+        ],
+        "r": "q"
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 0
+          }
+        ],
+        "r": "q"
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 1
+          }
+        ],
+        "r": "q"
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 0,
+            "t": "~"
+          }
+        ],
+        "r": "h"
+      }
+    ],
+    "sourceTag": "ウォーキング超入門"
+  },
+  {
+    "id": "b-loc-02",
+    "instrument": "bass",
+    "primaryScale": "locrian",
+    "overlayScale": null,
+    "artistStyle": "Christian McBride 風",
+    "genre": "jazz",
+    "difficulty": 2,
+    "title": "m7♭5 スウィングアプローチ",
+    "tipTemplate": "{d:6}を強調してから次のドミナントへ解決させると、マイナー2-5-1の緊張感が出ます。",
+    "groove": "8",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 3
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 1
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 1
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 3,
+            "t": "~"
+          }
+        ],
+        "r": "q"
+      }
+    ],
+    "sourceTag": "ジャズ理論"
+  },
+  {
+    "id": "b-hm-01",
+    "instrument": "bass",
+    "primaryScale": "harmonicMinor",
+    "overlayScale": null,
+    "artistStyle": "Paul Chambers 風",
+    "genre": "jazz",
+    "difficulty": 2,
+    "title": "ハーモニックマイナー・導音ウォーキング",
+    "tipTemplate": "{d:11}から{d:0}へ半音上がる導音を4拍目に置くと、力強い解決感が生まれます。",
+    "groove": "q",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 0
+          }
+        ],
+        "r": "q"
+      },
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 3
+          }
+        ],
+        "r": "q"
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 2
+          }
+        ],
+        "r": "q"
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 1
+          }
+        ],
+        "r": "q"
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 2,
+            "t": "~"
+          }
+        ],
+        "r": "h"
+      }
+    ],
+    "sourceTag": "ウォーキング超入門"
+  },
+  {
+    "id": "b-hm-02",
+    "instrument": "bass",
+    "primaryScale": "harmonicMinor",
+    "overlayScale": null,
+    "artistStyle": "Geddy Lee 風",
+    "genre": "rock",
+    "difficulty": 3,
+    "title": "プログレロック・増2度ライン",
+    "tipTemplate": "{d:8} → {d:11} → {d:0}のドラマチックな跳躍は、プログレやハードロックのベースソロで映えます。",
+    "groove": "8",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 3
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 1
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 1
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 3
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 2,
+            "t": "~"
+          }
+        ],
+        "r": "q"
+      }
+    ],
+    "sourceTag": "ベース名手"
+  },
+  {
+    "id": "b-mm-01",
+    "instrument": "bass",
+    "primaryScale": "melodicMinor",
+    "overlayScale": null,
+    "artistStyle": "John Patitucci 風",
+    "genre": "jazz",
+    "difficulty": 3,
+    "title": "ジャズマイナー・メロディックライン",
+    "tipTemplate": "{d:3}と{d:11}・{d:9}をハイポジションで歌わせると、洗練されたコンテンポラリージャズになります。",
+    "groove": "8",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 3
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 4
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 1
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 2,
+            "t": "~"
+          }
+        ],
+        "r": "q"
+      }
+    ],
+    "sourceTag": "ジャズ理論"
+  },
+  {
+    "id": "b-mm-02",
+    "instrument": "bass",
+    "primaryScale": "melodicMinor",
+    "overlayScale": null,
+    "artistStyle": "Ron Carter 風",
+    "genre": "jazz",
+    "difficulty": 2,
+    "title": "mM7 上昇ウォーキング",
+    "tipTemplate": "4分音符で{d:0} → {d:3} → {d:7} → {d:11}と駆け上がると、トニックマイナーが上品に響きます。",
+    "groove": "q",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 0
+          }
+        ],
+        "r": "q"
+      },
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 3
+          }
+        ],
+        "r": "q"
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 2
+          }
+        ],
+        "r": "q"
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 1
+          }
+        ],
+        "r": "q"
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 2,
+            "t": "~"
+          }
+        ],
+        "r": "h"
+      }
+    ],
+    "sourceTag": "ウォーキング超入門"
+  },
+  {
+    "id": "b-alt-01",
+    "instrument": "bass",
+    "primaryScale": "altered",
+    "overlayScale": null,
+    "artistStyle": "Ron Carter 風",
+    "genre": "jazz",
+    "difficulty": 3,
+    "title": "V7 オルタード・半音アプローチ",
+    "tipTemplate": "V7小節で{d:1:♭9}や{d:6:♭5}を経過させて次のIコードへ半音解決すると、プロ級のジャズウォーキングになります。",
+    "groove": "q",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 0
+          }
+        ],
+        "r": "q"
+      },
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 1
+          }
+        ],
+        "r": "q"
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 1
+          }
+        ],
+        "r": "q"
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 0
+          }
+        ],
+        "r": "q"
+      },
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 0,
+            "t": "~"
+          }
+        ],
+        "r": "h"
+      }
+    ],
+    "sourceTag": "ジャズ理論"
+  },
+  {
+    "id": "b-alt-02",
+    "instrument": "bass",
+    "primaryScale": "altered",
+    "overlayScale": null,
+    "artistStyle": "Christian McBride 風",
+    "genre": "jazz",
+    "difficulty": 3,
+    "title": "V7 テンション・3連ベースフィル",
+    "tipTemplate": "V7の後半で3連符のオルタードフィルを入れると、トニックへの解決が一気に盛り上がります。",
+    "groove": "t",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 0
+          }
+        ],
+        "r": "q"
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 1
+          }
+        ],
+        "r": "t"
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 3
+          }
+        ],
+        "r": "t"
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 0
+          }
+        ],
+        "r": "t"
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 3
+          }
+        ],
+        "r": "8"
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 2,
+            "t": "~"
+          }
+        ],
+        "r": "q"
+      }
+    ],
+    "sourceTag": "ジャズ理論"
+  },
+  {
+    "id": "b-hd-01",
+    "instrument": "bass",
+    "primaryScale": "halfDiminished",
+    "overlayScale": null,
+    "artistStyle": "Paul Chambers 風",
+    "genre": "jazz",
+    "difficulty": 2,
+    "title": "m7♭5 ナチュラル9thウォーキング",
+    "tipTemplate": "{d:2}を経過音に使うことで、ロクリアンより滑らかで美しいマイナー2-5-1のII小節になります。",
+    "groove": "q",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 0
+          }
+        ],
+        "r": "q"
+      },
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 2
+          }
+        ],
+        "r": "q"
+      },
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 3
+          }
+        ],
+        "r": "q"
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 1
+          }
+        ],
+        "r": "q"
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 0,
+            "t": "~"
+          }
+        ],
+        "r": "h"
+      }
+    ],
+    "sourceTag": "ウォーキング超入門"
+  },
+  {
+    "id": "b-hd-02",
+    "instrument": "bass",
+    "primaryScale": "halfDiminished",
+    "overlayScale": null,
+    "artistStyle": "John Patitucci 風",
+    "genre": "jazz",
+    "difficulty": 3,
+    "title": "ハーフディミニッシュ・ソロモチーフ",
+    "tipTemplate": "高音弦で{d:0}・{d:2}・{d:3}・{d:6}を歌わせると、モダンジャズらしいベースソロが作れます。",
+    "groove": "8",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 1,
+            "o": -1
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 1,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 1,
+            "o": 3
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 1,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 1,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 2,
+            "t": "~"
+          }
+        ],
+        "r": "q"
+      }
+    ],
+    "sourceTag": "ジャズ理論"
+  },
+  {
+    "id": "b-wt-01",
+    "instrument": "bass",
+    "primaryScale": "wholeTone",
+    "overlayScale": null,
+    "artistStyle": "Charles Mingus 風",
+    "genre": "jazz",
+    "difficulty": 2,
+    "title": "全音上昇・ドミナントテンション",
+    "tipTemplate": "2フレットずつの全音上昇でV7に独特の浮遊感と緊張感を作ります。",
+    "groove": "8",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 4
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 1
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 3
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 0,
+            "t": "~"
+          }
+        ],
+        "r": "q"
+      }
+    ],
+    "sourceTag": "ジャズ理論"
+  },
+  {
+    "id": "b-wt-02",
+    "instrument": "bass",
+    "primaryScale": "wholeTone",
+    "overlayScale": null,
+    "artistStyle": "Jaco Pastorius 風",
+    "genre": "fusion",
+    "difficulty": 3,
+    "title": "ホールトーン・対称フィル",
+    "tipTemplate": "同じ運指を全音上にずらす対称フレーズで、フュージョンのブレイクを印象的に彩ります。",
+    "groove": "8",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 1,
+            "t": "h"
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 3
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 0,
+            "t": "h"
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 1,
+            "o": 1,
+            "t": "h"
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 1,
+            "o": 3,
+            "t": "~"
+          }
+        ],
+        "r": "q"
+      }
+    ],
+    "sourceTag": "モード攻略"
+  },
+  {
+    "id": "b-cd-01",
+    "instrument": "bass",
+    "primaryScale": "combDim",
+    "overlayScale": null,
+    "artistStyle": "John Patitucci 風",
+    "genre": "fusion",
+    "difficulty": 3,
+    "title": "コンディミ・短3度シフトライン",
+    "tipTemplate": "3フレットごとに同じ形をずらせる対称性を活かし、ドミナント7thでスリリングなフィルを作ります。",
+    "groove": "8",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 1
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 3
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 4
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 1
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 4,
+            "t": "~"
+          }
+        ],
+        "r": "q"
+      }
+    ],
+    "sourceTag": "ジャズ理論"
+  },
+  {
+    "id": "b-cd-02",
+    "instrument": "bass",
+    "primaryScale": "combDim",
+    "overlayScale": null,
+    "artistStyle": "Christian McBride 風",
+    "genre": "jazz",
+    "difficulty": 3,
+    "title": "13th＆♭9 ジャズドミナント",
+    "tipTemplate": "{d:4}・{d:9}・{d:10}・{d:1}を織り交ぜると、都会的で洗練されたドミナントラインになります。",
+    "groove": "8",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": -1
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 1
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 4
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 2,
+            "o": 3,
+            "t": "~"
+          }
+        ],
+        "r": "q"
+      }
+    ],
+    "sourceTag": "ジャズ理論"
+  },
+  {
+    "id": "b-hmp-01",
+    "instrument": "bass",
+    "primaryScale": "hmp5Below",
+    "overlayScale": null,
+    "artistStyle": "Carles Benavent 風",
+    "genre": "fusion",
+    "difficulty": 2,
+    "title": "スパニッシュV7・増2度ライン",
+    "tipTemplate": "{d:4} → {d:1} → {d:0}のエキゾチックな下降で、マイナーキーのV7をドラマチックに演出します。",
+    "groove": "8",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 2
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 0
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": -1
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 1
+          }
+        ]
+      },
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 0,
+            "t": "~"
+          }
+        ],
+        "r": "q"
+      }
+    ],
+    "sourceTag": "モード攻略"
+  },
+  {
+    "id": "b-hmp-02",
+    "instrument": "bass",
+    "primaryScale": "hmp5Below",
+    "overlayScale": null,
+    "artistStyle": "Ray Brown 風",
+    "genre": "jazz",
+    "difficulty": 2,
+    "title": "マイナーV7・♭9解決ウォーキング",
+    "tipTemplate": "4分ウォーキングで{d:4}と{d:1}を鳴らしてからトニックマイナーへ解決すると、哀愁あるジャズ感が出ます。",
+    "groove": "q",
+    "steps": [
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 0
+          }
+        ],
+        "r": "q"
+      },
+      {
+        "n": [
+          {
+            "s": 4,
+            "o": 1
+          }
+        ],
+        "r": "q"
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": -1
+          }
+        ],
+        "r": "q"
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 0
+          }
+        ],
+        "r": "q"
+      },
+      {
+        "n": [
+          {
+            "s": 3,
+            "o": 2,
+            "t": "~"
+          }
+        ],
+        "r": "h"
+      }
+    ],
+    "sourceTag": "ウォーキング超入門"
+  }
+]

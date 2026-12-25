@@ -92,21 +92,49 @@ public struct LickStep: Equatable, Sendable {
     }
 }
 
-public struct ScaleTipItem: Equatable, Sendable {
+public struct ScaleTipItem: Equatable, Sendable, Identifiable {
+    public let id: String
     public let styleName: String
     public let text: String
     public let lickTitle: String
     public let steps: [LickStep]
+    public let genre: PhraseGenre?
+    public let difficulty: Int
+    public let sourceTag: String?
+    public let explicitGroove: LickRhythm?
+    public let isOverlay: Bool
 
-    public init(styleName: String, text: String, lickTitle: String, steps: [LickStep]) {
+    public init(
+        id: String? = nil,
+        styleName: String,
+        text: String,
+        lickTitle: String,
+        steps: [LickStep],
+        genre: PhraseGenre? = nil,
+        difficulty: Int = 2,
+        sourceTag: String? = nil,
+        explicitGroove: LickRhythm? = nil,
+        isOverlay: Bool = false
+    ) {
+        self.id = id ?? "\(styleName)-\(lickTitle)"
         self.styleName = styleName
         self.text = text
         self.lickTitle = lickTitle
         self.steps = steps
+        self.genre = genre
+        self.difficulty = min(max(difficulty, 1), 3)
+        self.sourceTag = sourceTag
+        self.explicitGroove = explicitGroove
+        self.isOverlay = isOverlay
+    }
+
+    public var difficultyStars: String {
+        String(repeating: "★", count: difficulty) + String(repeating: "☆", count: 3 - difficulty)
     }
 
     /// Infers musical rhythm feel for the lick when individual step rhythms are not explicitly overridden.
     public var defaultGrooveRhythm: LickRhythm {
+        if let explicitGroove { return explicitGroove }
         let combined = "\(styleName) \(lickTitle) \(text)"
         if combined.contains("3連") || combined.contains("トリプル") || combined.contains("ジプシー") {
             return .triplet

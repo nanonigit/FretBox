@@ -44,6 +44,10 @@ struct ContentView: View {
             HelpSheetView(state: state)
                 .preferredColorScheme(state.settings.themeMode.colorScheme)
         }
+        .sheet(isPresented: $state.showPhraseBrowser) {
+            PhraseBrowserSheet(state: state)
+                .preferredColorScheme(state.settings.themeMode.colorScheme)
+        }
         .overlay(alignment: .top) {
             if let message = state.toastMessage {
                 Text(message)

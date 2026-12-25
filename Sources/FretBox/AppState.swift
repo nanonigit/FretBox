@@ -37,12 +37,13 @@ struct PersistedSettings: Codable, Equatable {
     var themeMode: ThemeMode = .system
     var chordBarDisplayStyle: ChordBarDisplayStyle = .chordName
     var textSize: TextSizeOption = .medium
+    var favoritePhraseIDs: [String] = []
 }
 
 @MainActor
 @Observable
 final class AppState {
-    private static let storageKey = "com.nanonigit.FretBox.settings.v5"
+    private static let storageKey = "com.nanonigit.FretBox.settings.v6"
 
     private let audioEngine = BackingAudioEngine()
     private let lickPreviewPlayer = LickPreviewPlayer()
@@ -62,6 +63,10 @@ final class AppState {
     var currentBeatIndex: Int = -1
     var showSettings: Bool = true
     var showHelp: Bool = false
+    var showPhraseBrowser: Bool = false
+    var selectedGenreFilter: PhraseGenre? = nil
+    var favoritesOnlyFilter: Bool = false
+    var pendingPhraseIDToFocus: String? = nil
     var toastMessage: String? = nil
     var audioErrorMessage: String? = nil
 
@@ -200,6 +205,38 @@ final class AppState {
 
     func resetTextSize() {
         settings.textSize = .medium
+    }
+
+    func isFavorite(phraseID: String) -> Bool {
+        settings.favoritePhraseIDs.contains(phraseID)
+    }
+
+    func toggleFavorite(phraseID: String) {
+        if let idx = settings.favoritePhraseIDs.firstIndex(of: phraseID) {
+            settings.favoritePhraseIDs.remove(at: idx)
+        } else {
+            settings.favoritePhraseIDs.append(phraseID)
+        }
+    }
+
+    func applyPhraseRecord(_ record: PhraseRecord) {
+        if settings.instrument != record.instrument {
+            switchInstrument(record.instrument)
+        }
+        settings.selectedScale = record.primaryScale
+        if settings.displayMode == .chordTonesOnly {
+            settings.displayMode = .scaleOnly
+        }
+        if let ov = record.overlayScale {
+            settings.overlayEnabled = true
+            settings.overlayScale = ov
+        } else {
+            settings.overlayEnabled = false
+        }
+        selectedGenreFilter = nil
+        favoritesOnlyFilter = false
+        pendingPhraseIDToFocus = record.id
+        showPhraseBrowser = false
     }
 
     func selectQuickScale(_ scale: ScaleType) {
