@@ -34,12 +34,13 @@ struct PersistedSettings: Codable, Equatable {
     var rhythmVolume: Double = 80
     var clickSound: ClickSound = .electronic
     var accentBeatOne: Bool = true
+    var themeMode: ThemeMode = .system
 }
 
 @MainActor
 @Observable
 final class AppState {
-    private static let storageKey = "com.nanonigit.FretBox.settings.v1"
+    private static let storageKey = "com.nanonigit.FretBox.settings.v2"
 
     private let audioEngine = BackingAudioEngine()
 

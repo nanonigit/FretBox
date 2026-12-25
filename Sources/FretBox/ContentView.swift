@@ -3,6 +3,9 @@ import SwiftUI
 
 struct ContentView: View {
     @Bindable var state: AppState
+    @Environment(\.colorScheme) private var colorScheme
+
+    private var theme: AppTheme { AppTheme(colorScheme: colorScheme) }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -28,15 +31,15 @@ struct ContentView: View {
                 }
                 .padding(16)
             }
-            .background(Color(red: 0.96, green: 0.96, blue: 0.97))
+            .background(theme.windowBackground)
 
             bottomActionBar
         }
         .frame(minWidth: 960, minHeight: 620)
-        .preferredColorScheme(.light)
+        .preferredColorScheme(state.settings.themeMode.colorScheme)
         .sheet(isPresented: $state.showHelp) {
             HelpSheetView(state: state)
-                .preferredColorScheme(.light)
+                .preferredColorScheme(state.settings.themeMode.colorScheme)
         }
         .overlay(alignment: .top) {
             if let message = state.toastMessage {
@@ -93,24 +96,46 @@ struct ContentView: View {
 
             Text("多機能ギター練習ツール")
                 .font(.system(size: 13, weight: .bold))
-                .foregroundStyle(Color(red: 0.12, green: 0.14, blue: 0.18))
+                .foregroundStyle(theme.primaryText)
 
             Text("FretBox")
                 .font(.system(size: 13, weight: .black, design: .rounded))
-                .foregroundStyle(Color(red: 0.12, green: 0.14, blue: 0.18))
+                .foregroundStyle(theme.primaryText)
                 .padding(.horizontal, 8)
                 .padding(.vertical, 2)
                 .background(
                     RoundedRectangle(cornerRadius: 5)
-                        .fill(Color.white)
-                        .overlay(RoundedRectangle(cornerRadius: 5).stroke(Color.black.opacity(0.75), lineWidth: 1.5))
+                        .fill(theme.controlBackground)
+                        .overlay(RoundedRectangle(cornerRadius: 5).stroke(theme.primaryText.opacity(0.6), lineWidth: 1.5))
                 )
 
             Text(state.settings.instrument.displayName)
                 .font(.system(size: 11, weight: .medium))
-                .foregroundStyle(Color(red: 0.35, green: 0.38, blue: 0.44))
+                .foregroundStyle(theme.secondaryText)
 
             Spacer()
+
+            // Theme Switcher (System / Light / Dark)
+            Button {
+                state.settings.themeMode = state.settings.themeMode.next
+            } label: {
+                HStack(spacing: 4) {
+                    Image(systemName: state.settings.themeMode.iconName)
+                        .font(.system(size: 11))
+                    Text(state.settings.themeMode.displayName)
+                        .font(.system(size: 11, weight: .medium))
+                }
+                .foregroundStyle(theme.primaryText)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 4)
+                .background(
+                    RoundedRectangle(cornerRadius: 5)
+                        .fill(theme.controlBackground)
+                        .overlay(RoundedRectangle(cornerRadius: 5).stroke(theme.controlBorder, lineWidth: 1))
+                )
+            }
+            .buttonStyle(.plain)
+            .help("外観テーマを切替（システム / ダーク / ライト）")
 
             // Live LED indicator
             Circle()
@@ -122,9 +147,9 @@ struct ContentView: View {
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 9)
-        .background(Color(red: 0.89, green: 0.90, blue: 0.92))
+        .background(theme.headerBackground)
         .overlay(alignment: .bottom) {
-            Rectangle().fill(Color.black.opacity(0.15)).frame(height: 1)
+            Rectangle().fill(theme.cardBorder).frame(height: 1)
         }
     }
 
@@ -210,11 +235,11 @@ struct ContentView: View {
                     let isLit = state.isPlaying && state.currentBeatIndex == beat
                     RoundedRectangle(cornerRadius: 3)
                         .fill(isLit
-                              ? (beat == 0 ? Color(red: 0.96, green: 0.76, blue: 0.16) : Color(red: 0.14, green: 0.42, blue: 0.86))
-                              : Color.white)
+                              ? (beat == 0 ? Color(red: 0.96, green: 0.76, blue: 0.16) : theme.accentBlue)
+                              : theme.controlBackground)
                         .overlay(
                             RoundedRectangle(cornerRadius: 3)
-                                .stroke(Color.black.opacity(0.2), lineWidth: 1)
+                                .stroke(theme.controlBorder, lineWidth: 1)
                         )
                         .frame(height: 8)
                 }
@@ -236,21 +261,21 @@ struct ContentView: View {
                             HStack {
                                 Text("\(idx + 1)")
                                     .font(.system(size: 10, weight: .medium, design: .monospaced))
-                                    .foregroundStyle(isActive ? .white.opacity(0.75) : .secondary)
+                                    .foregroundStyle(isActive ? .white.opacity(0.75) : theme.secondaryText)
                                 Spacer()
                                 Text(bar.symbol(preferFlat: state.settings.key.prefersFlats))
                                     .font(.system(size: 13, weight: .bold))
-                                    .foregroundStyle(isActive ? .white : .primary)
+                                    .foregroundStyle(isActive ? .white : theme.primaryText)
                                 Spacer()
                             }
                             .padding(.horizontal, 10)
                             .padding(.vertical, 6)
                             .background(
                                 RoundedRectangle(cornerRadius: 6)
-                                    .fill(isActive ? Color(red: 0.14, green: 0.42, blue: 0.86) : Color.white)
+                                    .fill(isActive ? theme.accentBlue : theme.controlBackground)
                                     .overlay(
                                         RoundedRectangle(cornerRadius: 6)
-                                            .stroke(isActive ? Color.blue : Color.black.opacity(0.18), lineWidth: 1)
+                                            .stroke(isActive ? theme.accentBlue : theme.controlBorder, lineWidth: 1)
                                     )
                             )
                         }
@@ -267,29 +292,31 @@ struct ContentView: View {
         HStack(spacing: 12) {
             HStack(spacing: 4) {
                 RoundedRectangle(cornerRadius: 2)
-                    .fill(Color(red: 0.12, green: 0.14, blue: 0.18))
+                    .fill(theme.rootFillActive)
                     .frame(width: 11, height: 11)
                 Text("ルート")
                     .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(theme.primaryText)
             }
 
             HStack(spacing: 4) {
                 Circle()
-                    .stroke(Color.black, lineWidth: 1.5)
+                    .stroke(theme.scaleStrokeActive, lineWidth: 1.5)
                     .frame(width: 11, height: 11)
                 Text(state.legendDescription)
                     .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(theme.primaryText)
             }
 
             if state.settings.displayMode != .scaleOnly {
                 HStack(spacing: 4) {
                     Circle()
-                        .fill(Color(red: 0.98, green: 0.80, blue: 0.24))
+                        .fill(theme.chordFillActive)
                         .overlay(Circle().stroke(Color.black.opacity(0.7), lineWidth: 1))
                         .frame(width: 11, height: 11)
                     Text(state.settings.superimposition.label(over: state.activeBar, preferFlat: state.settings.key.prefersFlats))
                         .font(.system(size: 11, weight: .medium))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(theme.secondaryText)
                         .lineLimit(1)
                 }
             }
@@ -298,9 +325,10 @@ struct ContentView: View {
 
             Text("コード: \(state.activeBar.symbol(preferFlat: state.settings.key.prefersFlats))")
                 .font(.system(size: 12, weight: .bold))
+                .foregroundStyle(theme.primaryText)
                 .padding(.horizontal, 8)
                 .padding(.vertical, 2)
-                .background(Capsule().fill(Color.black.opacity(0.08)))
+                .background(Capsule().fill(theme.controlBackground).overlay(Capsule().stroke(theme.controlBorder, lineWidth: 1)))
         }
     }
 
@@ -337,9 +365,9 @@ struct ContentView: View {
                     .padding(.vertical, 10)
                     .background(
                         RoundedRectangle(cornerRadius: 7)
-                            .fill(Color.white)
+                            .fill(theme.isDark ? Color(red: 0.20, green: 0.23, blue: 0.29) : Color.white)
                     )
-                    .foregroundStyle(.black)
+                    .foregroundStyle(theme.isDark ? Color.white : Color.black)
             }
             .buttonStyle(.plain)
 
@@ -352,15 +380,15 @@ struct ContentView: View {
                     .padding(.vertical, 10)
                     .background(
                         RoundedRectangle(cornerRadius: 7)
-                            .fill(Color.white)
+                            .fill(theme.isDark ? Color(red: 0.20, green: 0.23, blue: 0.29) : Color.white)
                     )
-                    .foregroundStyle(.black)
+                    .foregroundStyle(theme.isDark ? Color.white : Color.black)
             }
             .buttonStyle(.plain)
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
-        .background(Color(red: 0.10, green: 0.11, blue: 0.14))
+        .background(theme.footerBackground)
     }
 
     @ViewBuilder
@@ -372,13 +400,13 @@ struct ContentView: View {
                 .padding(.vertical, 6)
                 .background(
                     RoundedRectangle(cornerRadius: 6)
-                        .fill(isSelected ? Color(red: 0.88, green: 0.91, blue: 0.96) : Color.white)
+                        .fill(isSelected ? theme.quickSelectedBackground : theme.controlBackground)
                         .overlay(
                             RoundedRectangle(cornerRadius: 6)
-                                .stroke(isSelected ? Color(red: 0.14, green: 0.42, blue: 0.86) : Color.black.opacity(0.22), lineWidth: isSelected ? 1.8 : 1)
+                                .stroke(isSelected ? theme.accentBlue : theme.controlBorder, lineWidth: isSelected ? 1.8 : 1)
                         )
                 )
-                .foregroundStyle(Color(red: 0.12, green: 0.14, blue: 0.18))
+                .foregroundStyle(theme.primaryText)
         }
         .buttonStyle(.plain)
     }

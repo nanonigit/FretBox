@@ -3,6 +3,9 @@ import SwiftUI
 
 struct FretboardView: View {
     @Bindable var state: AppState
+    @Environment(\.colorScheme) private var colorScheme
+
+    private var theme: AppTheme { AppTheme(colorScheme: colorScheme) }
 
     @State private var draftStartFret: Int? = nil
     @State private var draftEndFret: Int? = nil
@@ -35,7 +38,7 @@ struct FretboardView: View {
                             ForEach(0..<stringCount, id: \.self) { sIdx in
                                 Text("\(sIdx + 1)弦")
                                     .font(.system(size: 11, weight: .semibold))
-                                    .foregroundStyle(Color(red: 0.32, green: 0.35, blue: 0.40))
+                                    .foregroundStyle(theme.secondaryText)
                                     .frame(width: labelColumnWidth, height: rowHeight)
                             }
                         }
@@ -117,9 +120,7 @@ struct FretboardView: View {
                         ForEach(0..<fretCount, id: \.self) { fret in
                             Text("\(fret)")
                                 .font(.system(size: 11, weight: inlayFrets.contains(fret) ? .bold : .medium))
-                                .foregroundStyle(inlayFrets.contains(fret)
-                                                 ? Color(red: 0.12, green: 0.14, blue: 0.18)
-                                                 : Color(red: 0.42, green: 0.45, blue: 0.50))
+                                .foregroundStyle(inlayFrets.contains(fret) ? theme.primaryText : theme.secondaryText)
                                 .frame(width: cellWidth, height: 18)
                         }
                     }
@@ -128,10 +129,10 @@ struct FretboardView: View {
                 .padding(.trailing, 8)
                 .background(
                     RoundedRectangle(cornerRadius: 8)
-                        .fill(Color.white)
+                        .fill(theme.cardBackground)
                         .overlay(
                             RoundedRectangle(cornerRadius: 8)
-                                .stroke(Color.black.opacity(0.22), lineWidth: 1.5)
+                                .stroke(theme.cardBorder, lineWidth: 1.5)
                         )
                 )
             }
@@ -141,22 +142,22 @@ struct FretboardView: View {
             HStack {
                 Text("囲みの ● を動かして幅を調整、指板をドラッグして新しい囲みを作れます（最大6個）。")
                     .font(.system(size: 11))
-                    .foregroundStyle(Color(red: 0.36, green: 0.39, blue: 0.44))
+                    .foregroundStyle(theme.secondaryText)
                 Spacer()
                 Button {
                     state.settings.hideNonRoots.toggle()
                 } label: {
                     Text(state.settings.hideNonRoots ? "見る" : "隠す")
                         .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(state.settings.hideNonRoots ? Color.white : Color(red: 0.12, green: 0.14, blue: 0.18))
+                        .foregroundStyle(state.settings.hideNonRoots ? Color.white : theme.primaryText)
                         .padding(.horizontal, 12)
                         .padding(.vertical, 4)
                         .background(
                             RoundedRectangle(cornerRadius: 5)
-                                .fill(state.settings.hideNonRoots ? Color.orange : Color.white)
+                                .fill(state.settings.hideNonRoots ? Color.orange : theme.controlBackground)
                                 .overlay(
                                     RoundedRectangle(cornerRadius: 5)
-                                        .stroke(Color.black.opacity(0.28), lineWidth: 1)
+                                        .stroke(theme.controlBorder, lineWidth: 1)
                                 )
                         )
                 }
@@ -180,7 +181,7 @@ struct FretboardView: View {
             // Inlay dots
             for fret in 1..<fretCount where inlayFrets.contains(fret) {
                 let cx = (CGFloat(fret) + 0.5) * cellWidth
-                let dotColor = Color.black.opacity(0.08)
+                let dotColor = theme.inlayDot
                 if fret == 12 {
                     let y1 = boardHeight * 0.30
                     let y2 = boardHeight * 0.70
@@ -200,9 +201,9 @@ struct FretboardView: View {
                 path.addLine(to: CGPoint(x: x, y: boardHeight - rowHeight * 0.5))
                 if fret == 1 {
                     // Nut
-                    context.stroke(path, with: .color(Color.black.opacity(0.85)), lineWidth: 3.5)
+                    context.stroke(path, with: .color(theme.nutColor), lineWidth: 3.5)
                 } else {
-                    context.stroke(path, with: .color(Color.black.opacity(0.28)), lineWidth: 1.0)
+                    context.stroke(path, with: .color(theme.fretWireColor), lineWidth: 1.0)
                 }
             }
 
@@ -213,7 +214,7 @@ struct FretboardView: View {
                 path.move(to: CGPoint(x: cellWidth * 0.5, y: y))
                 path.addLine(to: CGPoint(x: boardWidth, y: y))
                 let thickness = 1.0 + CGFloat(sIdx) * 0.28
-                context.stroke(path, with: .color(Color.black.opacity(0.55)), lineWidth: thickness)
+                context.stroke(path, with: .color(theme.stringColor), lineWidth: thickness)
             }
         }
     }
@@ -257,7 +258,7 @@ struct FretboardView: View {
         Group {
             if marker.isRoot {
                 RoundedRectangle(cornerRadius: 4)
-                    .fill(Color(red: 0.12, green: 0.14, blue: 0.18))
+                    .fill(emphasized ? theme.rootFillActive : theme.rootFillDimmed)
                     .overlay(
                         RoundedRectangle(cornerRadius: 4)
                             .stroke(marker.inChordTones ? Color(red: 0.96, green: 0.74, blue: 0.18) : Color.clear, lineWidth: 2)
@@ -265,49 +266,51 @@ struct FretboardView: View {
                     .overlay(
                         Text(marker.label)
                             .font(.system(size: fontSize, weight: .bold))
-                            .foregroundStyle(.white)
+                            .foregroundStyle(emphasized ? theme.rootTextActive : theme.rootTextDimmed)
                     )
             } else if marker.inChordTones {
                 Circle()
-                    .fill(Color(red: 0.98, green: 0.80, blue: 0.24))
+                    .fill(emphasized ? theme.chordFillActive : theme.chordFillDimmed)
                     .overlay(
                         Circle()
-                            .stroke(Color.black.opacity(0.75), lineWidth: 1.5)
+                            .stroke(emphasized ? Color.black.opacity(0.75) : theme.chordStrokeDimmed, lineWidth: emphasized ? 1.6 : 1.2)
                     )
                     .overlay(
                         Text(marker.label)
-                            .font(.system(size: fontSize, weight: .bold))
-                            .foregroundStyle(.black)
+                            .font(.system(size: fontSize, weight: emphasized ? .bold : .semibold))
+                            .foregroundStyle(emphasized ? Color.black : theme.chordTextDimmed)
                     )
             } else if marker.inPrimaryScale {
                 Circle()
-                    .fill(Color.white)
+                    .fill(emphasized ? theme.scaleFillActive : theme.scaleFillDimmed)
                     .overlay(
                         Circle()
-                            .stroke(Color.black.opacity(0.85), lineWidth: 1.6)
+                            .stroke(emphasized ? theme.scaleStrokeActive : theme.scaleStrokeDimmed, lineWidth: emphasized ? 1.6 : 1.2)
                     )
                     .overlay(
                         Text(marker.label)
-                            .font(.system(size: fontSize, weight: .semibold))
-                            .foregroundStyle(.black)
+                            .font(.system(size: fontSize, weight: emphasized ? .semibold : .medium))
+                            .foregroundStyle(emphasized ? theme.scaleTextActive : theme.scaleTextDimmed)
                     )
             } else {
                 // Secondary overlaid scale note
                 Circle()
-                    .fill(Color(red: 0.86, green: 0.94, blue: 1.0))
+                    .fill(emphasized ? theme.overlayFillActive : theme.overlayFillDimmed)
                     .overlay(
                         Circle()
-                            .stroke(Color.blue.opacity(0.75), style: StrokeStyle(lineWidth: 1.4, dash: [3, 2]))
+                            .stroke(
+                                emphasized ? theme.overlayStrokeActive : theme.overlayStrokeDimmed,
+                                style: StrokeStyle(lineWidth: emphasized ? 1.5 : 1.2, dash: [3, 2])
+                            )
                     )
                     .overlay(
                         Text(marker.label)
-                            .font(.system(size: fontSize, weight: .semibold))
-                            .foregroundStyle(Color.blue.opacity(0.9))
+                            .font(.system(size: fontSize, weight: emphasized ? .semibold : .medium))
+                            .foregroundStyle(emphasized ? theme.overlayTextActive : theme.overlayTextDimmed)
                     )
             }
         }
         .frame(width: size, height: size)
-        .opacity(emphasized ? 1.0 : 0.36)
     }
 
     @ViewBuilder

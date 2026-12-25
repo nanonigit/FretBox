@@ -3,7 +3,9 @@ import SwiftUI
 
 struct SettingsPanelView: View {
     @Bindable var state: AppState
+    @Environment(\.colorScheme) private var colorScheme
 
+    private var theme: AppTheme { AppTheme(colorScheme: colorScheme) }
     private let leftLabelWidth: CGFloat = 78
     private let rightLabelWidth: CGFloat = 78
 
@@ -20,10 +22,10 @@ struct SettingsPanelView: View {
         .padding(14)
         .background(
             RoundedRectangle(cornerRadius: 8)
-                .fill(Color.white)
+                .fill(theme.cardBackground)
                 .overlay(
                     RoundedRectangle(cornerRadius: 8)
-                        .stroke(Color.black.opacity(0.15), lineWidth: 1)
+                        .stroke(theme.cardBorder, lineWidth: 1)
                 )
         )
     }
@@ -316,13 +318,13 @@ struct SettingsPanelView: View {
                 .padding(.vertical, 4)
                 .background(
                     RoundedRectangle(cornerRadius: 5)
-                        .fill(isSelected ? Color(red: 0.16, green: 0.19, blue: 0.24) : Color.white)
+                        .fill(isSelected ? theme.controlSelectedBackground : theme.controlBackground)
                         .overlay(
                             RoundedRectangle(cornerRadius: 5)
-                                .stroke(isSelected ? Color(red: 0.14, green: 0.42, blue: 0.86) : Color.black.opacity(0.22), lineWidth: isSelected ? 1.5 : 1)
+                                .stroke(isSelected ? theme.accentBlue : theme.controlBorder, lineWidth: isSelected ? 1.5 : 1)
                         )
                 )
-                .foregroundStyle(isSelected ? Color.white : Color(red: 0.12, green: 0.14, blue: 0.18))
+                .foregroundStyle(isSelected ? Color.white : theme.primaryText)
         }
         .buttonStyle(.plain)
     }
@@ -346,13 +348,13 @@ struct SettingsPanelView: View {
                         .padding(.vertical, 3)
                         .background(
                             RoundedRectangle(cornerRadius: 4)
-                                .fill(active ? Color(red: 0.16, green: 0.19, blue: 0.24) : Color.white)
+                                .fill(active ? theme.controlSelectedBackground : theme.controlBackground)
                                 .overlay(
                                     RoundedRectangle(cornerRadius: 4)
-                                        .stroke(Color.black.opacity(0.22), lineWidth: 1)
+                                        .stroke(theme.controlBorder, lineWidth: 1)
                                 )
                         )
-                        .foregroundStyle(active ? Color.white : Color(red: 0.12, green: 0.14, blue: 0.18))
+                        .foregroundStyle(active ? Color.white : theme.primaryText)
                 }
                 .buttonStyle(.plain)
             }
@@ -363,7 +365,9 @@ struct SettingsPanelView: View {
 private struct MixerFader: View {
     @Binding var value: Double
     let isEnabled: Bool
+    @Environment(\.colorScheme) private var colorScheme
 
+    private var theme: AppTheme { AppTheme(colorScheme: colorScheme) }
     private let thumbWidth: CGFloat = 12
     private let thumbHeight: CGFloat = 20
 
@@ -377,29 +381,29 @@ private struct MixerFader: View {
                 ZStack(alignment: .leading) {
                     // Unfilled track
                     Capsule()
-                        .fill(Color.black.opacity(0.16))
+                        .fill(theme.faderTrackUnfilled)
                         .frame(height: 5)
                         .padding(.horizontal, thumbWidth / 2)
 
                     // Filled track
                     Capsule()
-                        .fill(isEnabled ? Color(red: 0.16, green: 0.19, blue: 0.24) : Color.black.opacity(0.25))
+                        .fill(isEnabled ? theme.faderTrackFilled : theme.faderTrackUnfilled)
                         .frame(width: thumbX + thumbWidth / 2, height: 5)
                         .padding(.leading, thumbWidth / 2)
 
                     // Pedal-style fader knob
                     RoundedRectangle(cornerRadius: 3)
-                        .fill(Color.white)
+                        .fill(theme.faderThumbFill)
                         .overlay(
                             RoundedRectangle(cornerRadius: 3)
-                                .stroke(Color(red: 0.16, green: 0.19, blue: 0.24), lineWidth: 1.5)
+                                .stroke(theme.faderThumbBorder, lineWidth: 1.5)
                         )
                         .overlay(
                             Rectangle()
-                                .fill(Color(red: 0.16, green: 0.19, blue: 0.24))
+                                .fill(theme.faderThumbBorder)
                                 .frame(width: 1.5, height: 10)
                         )
-                        .shadow(color: .black.opacity(0.14), radius: 1.5, y: 1)
+                        .shadow(color: .black.opacity(0.22), radius: 1.5, y: 1)
                         .frame(width: thumbWidth, height: thumbHeight)
                         .offset(x: thumbX)
                 }
@@ -418,7 +422,7 @@ private struct MixerFader: View {
 
             Text("\(Int(value.rounded()))")
                 .font(.system(size: 11, weight: .medium, design: .monospaced))
-                .foregroundStyle(Color(red: 0.35, green: 0.38, blue: 0.44))
+                .foregroundStyle(theme.secondaryText)
                 .frame(width: 24, alignment: .trailing)
         }
         .opacity(isEnabled ? 1.0 : 0.42)
