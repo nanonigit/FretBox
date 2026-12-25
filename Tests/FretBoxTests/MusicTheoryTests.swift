@@ -128,4 +128,48 @@ struct MusicTheoryTests {
         #expect(bars[8].romanDegreeSymbol(relativeTo: .a) == "♭VImaj7")
         #expect(bars[9].romanDegreeSymbol(relativeTo: .a) == "V7")
     }
+
+    @Test("ImprovAdvisor highlights missing chord tones and scale characteristic notes")
+    func improvAdvisorTips() {
+        let a7Bar = ChordBar(id: 0, root: .a, quality: .dom7)
+        let ctx = FretboardCalculator.activeContext(
+            key: .a,
+            selectedScale: .minorPentatonic,
+            overlayEnabled: false,
+            overlayScale: .majorPentatonic,
+            followChordScale: false,
+            v7Override: .none,
+            superimposition: .currentChord,
+            voicing: .tetrad,
+            activeBar: a7Bar
+        )
+        let advice = ImprovAdvisor.advice(
+            context: ctx,
+            superimposition: .currentChord,
+            voicing: .tetrad,
+            displayMode: .scaleOnly
+        )
+        #expect(advice.primaryTip?.contains("C♯") == true)
+        #expect(advice.primaryTip?.contains("A7") == true)
+
+        let dorianCtx = FretboardCalculator.activeContext(
+            key: .a,
+            selectedScale: .dorian,
+            overlayEnabled: false,
+            overlayScale: .majorPentatonic,
+            followChordScale: false,
+            v7Override: .none,
+            superimposition: .currentChord,
+            voicing: .tetrad,
+            activeBar: ChordBar(id: 0, root: .a, quality: .m7)
+        )
+        let dorianAdvice = ImprovAdvisor.advice(
+            context: dorianCtx,
+            superimposition: .currentChord,
+            voicing: .tetrad,
+            displayMode: .scaleOnly
+        )
+        #expect(dorianAdvice.primaryTip == nil)
+        #expect(dorianAdvice.scaleTip.contains("F♯"))
+    }
 }

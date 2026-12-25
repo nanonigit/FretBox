@@ -138,12 +138,35 @@ struct FretboardView: View {
             }
             .frame(height: state.settings.instrument == .guitar ? 252 : 186)
 
-            // Footer hint + Hide/Show toggle
-            HStack {
-                Text("囲みの ● を動かして幅を調整、指板をドラッグして新しい囲みを作れます（最大6個）。")
-                    .font(.system(size: 11))
-                    .foregroundStyle(theme.secondaryText)
+            // Improvisation Advice + Hide/Show toggle
+            let advice = ImprovAdvisor.advice(
+                context: state.activeContext,
+                superimposition: state.settings.superimposition,
+                voicing: state.settings.voicing,
+                displayMode: state.settings.displayMode
+            )
+
+            HStack(alignment: .top, spacing: 12) {
+                VStack(alignment: .leading, spacing: 3) {
+                    if let primaryTip = advice.primaryTip {
+                        Text(primaryTip)
+                            .font(.system(size: 12, weight: .bold))
+                            .foregroundStyle(theme.isDark ? Color(red: 0.99, green: 0.84, blue: 0.36) : Color(red: 0.14, green: 0.16, blue: 0.22))
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+
+                    Text(advice.scaleTip)
+                        .font(.system(size: 11.5, weight: .medium))
+                        .foregroundStyle(theme.primaryText.opacity(0.88))
+                        .fixedSize(horizontal: false, vertical: true)
+
+                    Text("囲みの ● を動かして幅を調整、指板をドラッグして新しい囲みを作れます（最大6個）。")
+                        .font(.system(size: 10.5))
+                        .foregroundStyle(theme.secondaryText)
+                }
+
                 Spacer()
+
                 Button {
                     state.settings.hideNonRoots.toggle()
                 } label: {
@@ -151,7 +174,7 @@ struct FretboardView: View {
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundStyle(state.settings.hideNonRoots ? Color.white : theme.primaryText)
                         .padding(.horizontal, 12)
-                        .padding(.vertical, 4)
+                        .padding(.vertical, 5)
                         .background(
                             RoundedRectangle(cornerRadius: 5)
                                 .fill(state.settings.hideNonRoots ? Color.orange : theme.controlBackground)
