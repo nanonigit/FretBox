@@ -14,7 +14,9 @@ struct ContentView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     topControlsBar
-                    beatAndProgressionStrip
+                    if state.settings.progression.isMultiBar {
+                        chordProgressionStrip
+                    }
                     legendLine
                     FretboardView(state: state)
 
@@ -225,63 +227,42 @@ struct ContentView: View {
         }
     }
 
-    // MARK: - Beat & Chord Progression Strip
+    // MARK: - Chord Progression Strip
 
-    private var beatAndProgressionStrip: some View {
-        VStack(spacing: 6) {
-            // 4-beat indicator bar
-            HStack(spacing: 6) {
-                ForEach(0..<4, id: \.self) { beat in
-                    let isLit = state.isPlaying && state.currentBeatIndex == beat
-                    RoundedRectangle(cornerRadius: 3)
-                        .fill(isLit
-                              ? (beat == 0 ? Color(red: 0.96, green: 0.76, blue: 0.16) : theme.accentBlue)
-                              : theme.controlBackground)
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 3)
-                                .stroke(theme.controlBorder, lineWidth: 1)
-                        )
-                        .frame(height: 8)
-                }
-            }
-
-            // Multi-bar clickable chord progression strip
-            if state.settings.progression.isMultiBar {
-                let allBars = state.bars
-                let columns = allBars.count > 4 ? 4 : allBars.count
-                LazyVGrid(
-                    columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: columns),
-                    spacing: 6
-                ) {
-                    ForEach(Array(allBars.enumerated()), id: \.offset) { idx, bar in
-                        let isActive = idx == state.currentBarIndex
-                        Button {
-                            state.selectBar(idx)
-                        } label: {
-                            HStack {
-                                Text("\(idx + 1)")
-                                    .font(.system(size: 10, weight: .medium, design: .monospaced))
-                                    .foregroundStyle(isActive ? .white.opacity(0.75) : theme.secondaryText)
-                                Spacer()
-                                Text(bar.symbol(preferFlat: state.settings.key.prefersFlats))
-                                    .font(.system(size: 13, weight: .bold))
-                                    .foregroundStyle(isActive ? .white : theme.primaryText)
-                                Spacer()
-                            }
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 6)
-                            .background(
-                                RoundedRectangle(cornerRadius: 6)
-                                    .fill(isActive ? theme.accentBlue : theme.controlBackground)
-                                    .overlay(
-                                        RoundedRectangle(cornerRadius: 6)
-                                            .stroke(isActive ? theme.accentBlue : theme.controlBorder, lineWidth: 1)
-                                    )
-                            )
-                        }
-                        .buttonStyle(.plain)
+    private var chordProgressionStrip: some View {
+        let allBars = state.bars
+        let columns = allBars.count > 4 ? 4 : allBars.count
+        return LazyVGrid(
+            columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: columns),
+            spacing: 6
+        ) {
+            ForEach(Array(allBars.enumerated()), id: \.offset) { idx, bar in
+                let isActive = idx == state.currentBarIndex
+                Button {
+                    state.selectBar(idx)
+                } label: {
+                    HStack {
+                        Text("\(idx + 1)")
+                            .font(.system(size: 10, weight: .medium, design: .monospaced))
+                            .foregroundStyle(isActive ? .white.opacity(0.75) : theme.secondaryText)
+                        Spacer()
+                        Text(bar.symbol(preferFlat: state.settings.key.prefersFlats))
+                            .font(.system(size: 13, weight: .bold))
+                            .foregroundStyle(isActive ? .white : theme.primaryText)
+                        Spacer()
                     }
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 6)
+                    .background(
+                        RoundedRectangle(cornerRadius: 6)
+                            .fill(isActive ? theme.accentBlue : theme.controlBackground)
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 6)
+                                    .stroke(isActive ? theme.accentBlue : theme.controlBorder, lineWidth: 1)
+                            )
+                    )
                 }
+                .buttonStyle(.plain)
             }
         }
     }
