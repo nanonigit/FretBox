@@ -278,6 +278,21 @@ public enum ScaleType: String, CaseIterable, Codable, Sendable, Identifiable {
     public func pitchClasses(root: PitchClass) -> Set<PitchClass> {
         Set(intervals.map { root.transposed(by: $0) })
     }
+
+    public var recommendedChordQuality: ChordQuality {
+        switch self {
+        case .minorPentatonic, .blues, .naturalMinor, .dorian, .phrygian:
+            return .m7
+        case .majorPentatonic, .major, .lydian:
+            return .maj7
+        case .mixolydian, .altered, .wholeTone, .combDim, .hmp5Below:
+            return .dom7
+        case .locrian, .halfDiminished:
+            return .m7b5
+        case .harmonicMinor, .melodicMinor:
+            return .mMaj7
+        }
+    }
 }
 
 // MARK: - ChordQuality

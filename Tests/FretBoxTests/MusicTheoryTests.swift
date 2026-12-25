@@ -265,4 +265,17 @@ struct MusicTheoryTests {
             }
         }
     }
+
+    @Test("GrooveFeel shuffle ratios sum to 1 beat and scales map to compatible chords")
+    func shuffleAndRecommendedChords() {
+        let down = GrooveFeel.shuffle.eighthSubdivisionBeats(isDownbeat: true)
+        let up = GrooveFeel.shuffle.eighthSubdivisionBeats(isDownbeat: false)
+        #expect(abs((down + up) - 1.0) < 0.0001)
+        #expect(down > up)
+
+        #expect(ScaleType.majorPentatonic.recommendedChordQuality == .maj7)
+        #expect(ScaleType.minorPentatonic.recommendedChordQuality == .m7)
+        #expect(ScaleType.mixolydian.recommendedChordQuality == .dom7)
+        #expect(ScaleType.locrian.recommendedChordQuality == .m7b5)
+    }
 }

@@ -44,6 +44,15 @@ struct LickTabView: View {
                     )
                     .foregroundStyle(theme.secondaryText)
 
+                if state.settings.grooveFeel == .shuffle && item.defaultGrooveRhythm == .eighth {
+                    Text("ハネ再生")
+                        .font(.system(size: 10 * min(textScale, 1.2), weight: .bold))
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 1.5)
+                        .background(Capsule().fill(Color.orange.opacity(0.22)))
+                        .foregroundStyle(Color.orange)
+                }
+
                 Text(state.settings.instrument == .guitar
                      ? "b:チョーキング  ¼:クォーター  h/p:ハンマリング/プリング  /:スライド  ~:ビブラート"
                      : "h/p:ハンマリング/プリング  /:スライド  ~:ビブラート")

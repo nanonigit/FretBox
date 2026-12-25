@@ -143,6 +143,24 @@ struct SettingsPanelView: View {
                     .font(.system(size: 11))
                     .disabled(state.settings.rhythmMode != .click)
             }
+
+            // Groove feel (Even / Shuffle)
+            HStack(spacing: 8) {
+                Text("ノリ")
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(.secondary)
+                    .frame(width: leftLabelWidth, alignment: .leading)
+
+                segmentedPair(
+                    options: GrooveFeel.allCases,
+                    selection: $state.settings.grooveFeel,
+                    label: \.displayName
+                )
+
+                Text(state.settings.grooveFeel == .shuffle ? "ハネ（3連スウィング）" : "ストレート")
+                    .font(.system(size: 10.5))
+                    .foregroundStyle(theme.secondaryText)
+            }
         }
     }
 

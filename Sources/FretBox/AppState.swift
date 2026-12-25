@@ -34,6 +34,7 @@ struct PersistedSettings: Codable, Equatable {
     var rhythmVolume: Double = 80
     var clickSound: ClickSound = .electronic
     var accentBeatOne: Bool = true
+    var grooveFeel: GrooveFeel = .straight
     var themeMode: ThemeMode = .system
     var chordBarDisplayStyle: ChordBarDisplayStyle = .chordName
     var textSize: TextSizeOption = .medium
@@ -43,7 +44,7 @@ struct PersistedSettings: Codable, Equatable {
 @MainActor
 @Observable
 final class AppState {
-    private static let storageKey = "com.nanonigit.FretBox.settings.v6"
+    private static let storageKey = "com.nanonigit.FretBox.settings.v7"
 
     private let audioEngine = BackingAudioEngine()
     private let lickPreviewPlayer = LickPreviewPlayer()
@@ -167,7 +168,11 @@ final class AppState {
         let resolved = item.resolvedSteps(root: activeContext.root, instrument: settings.instrument)
         do {
             isPreviewingLick = true
-            try lickPreviewPlayer.play(steps: resolved, bpm: Double(settings.bpm)) { [weak self] in
+            try lickPreviewPlayer.play(
+                steps: resolved,
+                bpm: Double(settings.bpm),
+                grooveFeel: settings.grooveFeel
+            ) { [weak self] in
                 Task { @MainActor [weak self] in
                     self?.isPreviewingLick = false
                 }
@@ -225,6 +230,9 @@ final class AppState {
             switchInstrument(record.instrument)
         }
         settings.selectedScale = record.primaryScale
+        if !settings.progression.isMultiBar {
+            settings.oneChordQuality = record.primaryScale.recommendedChordQuality
+        }
         if settings.displayMode == .chordTonesOnly {
             settings.displayMode = .scaleOnly
         }
@@ -242,6 +250,9 @@ final class AppState {
 
     func selectQuickScale(_ scale: ScaleType) {
         settings.selectedScale = scale
+        if !settings.progression.isMultiBar {
+            settings.oneChordQuality = scale.recommendedChordQuality
+        }
         if settings.displayMode == .chordTonesOnly {
             settings.displayMode = .scaleOnly
         }
@@ -337,7 +348,8 @@ final class AppState {
             rhythmMode: settings.rhythmMode,
             rhythmVolume: Float(settings.rhythmVolume / 100.0),
             clickSound: settings.clickSound,
-            accentBeatOne: settings.accentBeatOne
+            accentBeatOne: settings.accentBeatOne,
+            grooveFeel: settings.grooveFeel
         )
         audioEngine.updateConfig(config)
     }

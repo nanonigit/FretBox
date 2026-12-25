@@ -46,6 +46,30 @@ public enum ClickSound: String, CaseIterable, Codable, Sendable, Identifiable {
     }
 }
 
+public enum GrooveFeel: String, CaseIterable, Codable, Sendable, Identifiable {
+    case straight
+    case shuffle
+
+    public var id: String { rawValue }
+
+    public var displayName: String {
+        switch self {
+        case .straight: return "イーブン"
+        case .shuffle: return "シャッフル"
+        }
+    }
+
+    /// Returns the duration in beats for an 8th-note subdivision (even = downbeat, odd = offbeat).
+    public func eighthSubdivisionBeats(isDownbeat: Bool) -> Double {
+        switch self {
+        case .straight:
+            return 0.5
+        case .shuffle:
+            return isDownbeat ? (2.0 / 3.0) : (1.0 / 3.0)
+        }
+    }
+}
+
 public struct BackingAudioConfig: Equatable, Sendable {
     public var bpm: Double
     public var bars: [ChordBar]
@@ -60,6 +84,7 @@ public struct BackingAudioConfig: Equatable, Sendable {
     public var rhythmVolume: Float
     public var clickSound: ClickSound
     public var accentBeatOne: Bool
+    public var grooveFeel: GrooveFeel
 
     public init(
         bpm: Double = 108,
@@ -74,7 +99,8 @@ public struct BackingAudioConfig: Equatable, Sendable {
         rhythmMode: RhythmMode = .click,
         rhythmVolume: Float = 0.8,
         clickSound: ClickSound = .electronic,
-        accentBeatOne: Bool = true
+        accentBeatOne: Bool = true,
+        grooveFeel: GrooveFeel = .straight
     ) {
         self.bpm = min(max(bpm, 40), 300)
         self.bars = bars.isEmpty ? [ChordBar(id: 0, root: .a, quality: .m7)] : bars
@@ -89,6 +115,7 @@ public struct BackingAudioConfig: Equatable, Sendable {
         self.rhythmVolume = min(max(rhythmVolume, 0), 1)
         self.clickSound = clickSound
         self.accentBeatOne = accentBeatOne
+        self.grooveFeel = grooveFeel
     }
 
     public static func midiToFrequency(_ midi: Int) -> Double {
@@ -194,6 +221,11 @@ private final class SynthRenderState: @unchecked Sendable {
                     organEnv = (beatIndex == 0) ? 1.0 : 0.80
                     let decaySeconds = min(0.38, (60.0 / config.bpm) * 0.68)
                     organDecayPerSample = exp(-2.8 / max(decaySeconds * sampleRate, 1.0))
+                } else if config.grooveFeel == .shuffle && (currentSubdivision == 3 || currentSubdivision == 7) {
+                    // Swung upbeat comping on the "and" of beats 2 and 4
+                    organEnv = 0.58
+                    let decaySeconds = min(0.18, (60.0 / config.bpm) * 0.30)
+                    organDecayPerSample = exp(-3.4 / max(decaySeconds * sampleRate, 1.0))
                 }
             case .sustain:
                 if isBarStart || organEnv < 0.05 {
@@ -215,14 +247,20 @@ private final class SynthRenderState: @unchecked Sendable {
                     let offset: Int
                     switch beatIndex {
                     case 0: offset = 0
-                    case 1: offset = 0
+                    case 1: offset = (config.grooveFeel == .shuffle) ? 7 : 0
                     case 2: offset = 7 // 5th
-                    default: offset = 0
+                    default: offset = (config.grooveFeel == .shuffle) ? 9 : 0
                     }
                     bassFreq = BackingAudioConfig.midiToFrequency(rootMidi + offset)
                     bassEnv = (beatIndex == 0) ? 1.0 : 0.85
                     let decaySeconds = min(0.42, (60.0 / config.bpm) * 0.80)
                     bassDecayPerSample = exp(-2.6 / max(decaySeconds * sampleRate, 1.0))
+                } else if config.grooveFeel == .shuffle && (currentSubdivision == 1 || currentSubdivision == 5) {
+                    // Classic blues/jazz shuffle bounce skip note
+                    bassFreq = BackingAudioConfig.midiToFrequency(rootMidi)
+                    bassEnv = 0.62
+                    let decaySeconds = min(0.16, (60.0 / config.bpm) * 0.28)
+                    bassDecayPerSample = exp(-3.4 / max(decaySeconds * sampleRate, 1.0))
                 }
             case .sustain:
                 if isBarStart || bassEnv < 0.05 {
@@ -281,13 +319,14 @@ private final class SynthRenderState: @unchecked Sendable {
             }
         }
 
-        // Advance subdivision & schedule next
+        // Advance subdivision & schedule next (with swing ratio when shuffle is active)
+        let subdivisionBeats = config.grooveFeel.eighthSubdivisionBeats(isDownbeat: isQuarterBeat)
         currentSubdivision += 1
         if currentSubdivision >= 8 {
             currentSubdivision = 0
             currentBarIndex = (currentBarIndex + 1) % config.bars.count
         }
-        samplesUntilNextSubdivision += samplesPerBeat * 0.5
+        samplesUntilNextSubdivision += samplesPerBeat * subdivisionBeats
     }
 
     func renderNextSample() -> Float {
@@ -495,6 +534,7 @@ private final class LickPreviewState: @unchecked Sendable {
     var sampleRate: Double = 44100.0
     var steps: [ResolvedLickStep] = []
     var bpm: Double = 108.0
+    var grooveFeel: GrooveFeel = .straight
     var currentStepIndex: Int = 0
     var samplesUntilNextStep: Double = 0
     var isPlaying: Bool = false
@@ -502,9 +542,10 @@ private final class LickPreviewState: @unchecked Sendable {
     var activeVoiceCount: Int = 0
     var onFinished: (@Sendable () -> Void)?
 
-    func load(steps: [ResolvedLickStep], bpm: Double) {
+    func load(steps: [ResolvedLickStep], bpm: Double, grooveFeel: GrooveFeel) {
         self.steps = steps
         self.bpm = min(max(bpm, 40), 300)
+        self.grooveFeel = grooveFeel
         self.currentStepIndex = 0
         self.samplesUntilNextStep = 0
         self.activeVoiceCount = 0
@@ -527,7 +568,15 @@ private final class LickPreviewState: @unchecked Sendable {
             } else {
                 let step = steps[currentStepIndex]
                 activeVoiceCount = min(step.notes.count, 2)
-                let durationSec = max(step.rhythm.beats * (60.0 / bpm), 0.12)
+                let stepBeats: Double
+                if grooveFeel == .shuffle && step.rhythm == .eighth {
+                    let frac = step.beatPosition - floor(step.beatPosition)
+                    let isDownbeat = frac < 0.25
+                    stepBeats = grooveFeel.eighthSubdivisionBeats(isDownbeat: isDownbeat)
+                } else {
+                    stepBeats = step.rhythm.beats
+                }
+                let durationSec = max(stepBeats * (60.0 / bpm), 0.10)
                 for i in 0..<activeVoiceCount {
                     let note = step.notes[i]
                     let baseFreq = BackingAudioConfig.midiToFrequency(note.midiNote)
@@ -587,11 +636,16 @@ public final class LickPreviewPlayer: @unchecked Sendable {
         stop()
     }
 
-    public func play(steps: [ResolvedLickStep], bpm: Double, onFinished: (@Sendable () -> Void)? = nil) throws {
+    public func play(
+        steps: [ResolvedLickStep],
+        bpm: Double,
+        grooveFeel: GrooveFeel = .straight,
+        onFinished: (@Sendable () -> Void)? = nil
+    ) throws {
         configureIfNeeded()
         stateLock.withLock { state in
             state.onFinished = onFinished
-            state.load(steps: steps, bpm: bpm)
+            state.load(steps: steps, bpm: bpm, grooveFeel: grooveFeel)
         }
         if !engine.isRunning {
             try engine.start()
