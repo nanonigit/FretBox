@@ -208,6 +208,13 @@ struct MusicTheoryTests {
             )
             #expect(sAdvice.scaleTips.count >= 4)
             #expect(Set(sAdvice.scaleTips).count == sAdvice.scaleTips.count)
+            for item in sAdvice.items {
+                #expect(!item.styleName.isEmpty)
+                let guitarLines = item.renderTabLines(root: .a, instrument: .guitar)
+                let bassLines = item.renderTabLines(root: .a, instrument: .bass)
+                #expect(guitarLines.count == 6)
+                #expect(bassLines.count == 4)
+            }
         }
     }
 }

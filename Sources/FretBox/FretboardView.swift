@@ -13,6 +13,7 @@ struct FretboardView: View {
     @State private var resizingBoxID: UUID? = nil
     @State private var resizingEdge: ResizeEdge? = nil
     @State private var tipIndex: Int = 0
+    @State private var showLickTab: Bool = true
 
     private enum ResizeEdge {
         case left
@@ -145,7 +146,7 @@ struct FretboardView: View {
             }
             .frame(height: cardHeight)
 
-            // Improvisation Advice + Tip Carousel + Hide/Show toggle
+            // Improvisation Advice + Tip Carousel + Guitarist-Style TAB + Hide/Show toggle
             let advice = ImprovAdvisor.advice(
                 context: state.activeContext,
                 superimposition: state.settings.superimposition,
@@ -153,9 +154,9 @@ struct FretboardView: View {
                 displayMode: state.settings.displayMode,
                 labelMode: state.settings.labelMode
             )
-            let tipCount = max(advice.scaleTips.count, 1)
+            let tipCount = max(advice.items.count, 1)
             let safeTipIndex = ((tipIndex % tipCount) + tipCount) % tipCount
-            let currentScaleTip = advice.scaleTips.isEmpty ? "" : advice.scaleTips[safeTipIndex]
+            let currentItem = advice.items.isEmpty ? nil : advice.items[safeTipIndex]
 
             HStack(alignment: .top, spacing: 12) {
                 VStack(alignment: .leading, spacing: 6) {
@@ -166,50 +167,96 @@ struct FretboardView: View {
                             .fixedSize(horizontal: false, vertical: true)
                     }
 
-                    HStack(alignment: .center, spacing: 8) {
-                        HStack(spacing: 3) {
-                            Button {
-                                tipIndex = (safeTipIndex - 1 + tipCount) % tipCount
-                            } label: {
-                                Text("◁")
-                                    .font(.system(size: 11 * min(textScale, 1.25), weight: .bold))
-                                    .frame(width: 24, height: 22)
-                                    .background(
-                                        RoundedRectangle(cornerRadius: 4)
-                                            .fill(theme.controlBackground)
-                                            .overlay(RoundedRectangle(cornerRadius: 4).stroke(theme.controlBorder, lineWidth: 1))
-                                    )
-                                    .foregroundStyle(theme.primaryText)
-                            }
-                            .buttonStyle(.plain)
-                            .help("前のヒント")
+                    if let item = currentItem {
+                        HStack(alignment: .center, spacing: 8) {
+                            HStack(spacing: 3) {
+                                Button {
+                                    tipIndex = (safeTipIndex - 1 + tipCount) % tipCount
+                                } label: {
+                                    Text("◁")
+                                        .font(.system(size: 11 * min(textScale, 1.25), weight: .bold))
+                                        .frame(width: 24, height: 22)
+                                        .background(
+                                            RoundedRectangle(cornerRadius: 4)
+                                                .fill(theme.controlBackground)
+                                                .overlay(RoundedRectangle(cornerRadius: 4).stroke(theme.controlBorder, lineWidth: 1))
+                                        )
+                                        .foregroundStyle(theme.primaryText)
+                                }
+                                .buttonStyle(.plain)
+                                .help("前のヒント")
 
-                            Text("\(safeTipIndex + 1)/\(tipCount)")
-                                .font(.system(size: 11.5 * min(textScale, 1.25), weight: .semibold, design: .monospaced))
-                                .foregroundStyle(theme.secondaryText)
-                                .frame(minWidth: 28)
+                                Text("\(safeTipIndex + 1)/\(tipCount)")
+                                    .font(.system(size: 11.5 * min(textScale, 1.25), weight: .semibold, design: .monospaced))
+                                    .foregroundStyle(theme.secondaryText)
+                                    .frame(minWidth: 28)
 
-                            Button {
-                                tipIndex = (safeTipIndex + 1) % tipCount
-                            } label: {
-                                Text("▷")
-                                    .font(.system(size: 11 * min(textScale, 1.25), weight: .bold))
-                                    .frame(width: 24, height: 22)
-                                    .background(
-                                        RoundedRectangle(cornerRadius: 4)
-                                            .fill(theme.controlBackground)
-                                            .overlay(RoundedRectangle(cornerRadius: 4).stroke(theme.controlBorder, lineWidth: 1))
-                                    )
-                                    .foregroundStyle(theme.primaryText)
+                                Button {
+                                    tipIndex = (safeTipIndex + 1) % tipCount
+                                } label: {
+                                    Text("▷")
+                                        .font(.system(size: 11 * min(textScale, 1.25), weight: .bold))
+                                        .frame(width: 24, height: 22)
+                                        .background(
+                                            RoundedRectangle(cornerRadius: 4)
+                                                .fill(theme.controlBackground)
+                                                .overlay(RoundedRectangle(cornerRadius: 4).stroke(theme.controlBorder, lineWidth: 1))
+                                        )
+                                        .foregroundStyle(theme.primaryText)
+                                }
+                                .buttonStyle(.plain)
+                                .help("次のヒント")
                             }
-                            .buttonStyle(.plain)
-                            .help("次のヒント")
+
+                            Text(item.styleName)
+                                .font(.system(size: 12 * min(textScale, 1.25), weight: .bold))
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 2.5)
+                                .background(
+                                    Capsule()
+                                        .fill(theme.accentBlue.opacity(theme.isDark ? 0.26 : 0.14))
+                                        .overlay(Capsule().stroke(theme.accentBlue.opacity(0.6), lineWidth: 1))
+                                )
+                                .foregroundStyle(theme.isDark ? Color(red: 0.72, green: 0.87, blue: 1.0) : theme.accentBlue)
+
+                            Text(item.text)
+                                .font(.system(size: 14.5 * textScale, weight: .medium))
+                                .foregroundStyle(theme.primaryText.opacity(0.94))
+                                .fixedSize(horizontal: false, vertical: true)
                         }
 
-                        Text("ヒント：\(currentScaleTip)")
-                            .font(.system(size: 14.5 * textScale, weight: .medium))
-                            .foregroundStyle(theme.primaryText.opacity(0.94))
-                            .fixedSize(horizontal: false, vertical: true)
+                        if showLickTab {
+                            let tabLines = item.renderTabLines(
+                                root: state.activeContext.root,
+                                instrument: state.settings.instrument
+                            )
+                            HStack(alignment: .top, spacing: 14) {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text("TAB: \(item.lickTitle)")
+                                        .font(.system(size: 11.5 * min(textScale, 1.25), weight: .bold))
+                                        .foregroundStyle(theme.secondaryText)
+                                    Text("b:チョーキング  ¼:クォーター  h/p:ハンマリング/プリング  /:スライド  ~:ビブラート")
+                                        .font(.system(size: 10 * min(textScale, 1.15)))
+                                        .foregroundStyle(theme.secondaryText.opacity(0.8))
+                                    Text(tabLines.joined(separator: "\n"))
+                                        .font(.system(size: 12.5 * min(textScale, 1.3), weight: .medium, design: .monospaced))
+                                        .foregroundStyle(theme.primaryText)
+                                        .lineSpacing(1.5)
+                                        .padding(.top, 2)
+                                }
+                                Spacer(minLength: 0)
+                            }
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 8)
+                            .background(
+                                RoundedRectangle(cornerRadius: 6)
+                                    .fill(theme.cardBackground)
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: 6)
+                                            .stroke(theme.cardBorder, lineWidth: 1)
+                                    )
+                            )
+                        }
                     }
 
                     Text("囲みの ● を動かして幅を調整、指板をドラッグして新しい囲みを作れます（最大6個）。")
@@ -219,24 +266,47 @@ struct FretboardView: View {
 
                 Spacer()
 
-                Button {
-                    state.settings.hideNonRoots.toggle()
-                } label: {
-                    Text(state.settings.hideNonRoots ? "見る" : "隠す")
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(state.settings.hideNonRoots ? Color.white : theme.primaryText)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 5)
-                        .background(
-                            RoundedRectangle(cornerRadius: 5)
-                                .fill(state.settings.hideNonRoots ? Color.orange : theme.controlBackground)
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 5)
-                                        .stroke(theme.controlBorder, lineWidth: 1)
-                                )
-                        )
+                VStack(alignment: .trailing, spacing: 6) {
+                    Button {
+                        state.settings.hideNonRoots.toggle()
+                    } label: {
+                        Text(state.settings.hideNonRoots ? "見る" : "隠す")
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(state.settings.hideNonRoots ? Color.white : theme.primaryText)
+                            .frame(minWidth: 68)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 5)
+                            .background(
+                                RoundedRectangle(cornerRadius: 5)
+                                    .fill(state.settings.hideNonRoots ? Color.orange : theme.controlBackground)
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: 5)
+                                            .stroke(theme.controlBorder, lineWidth: 1)
+                                    )
+                            )
+                    }
+                    .buttonStyle(.plain)
+
+                    Button {
+                        showLickTab.toggle()
+                    } label: {
+                        Text(showLickTab ? "TAB隠す" : "TAB表示")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(theme.primaryText)
+                            .frame(minWidth: 68)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 4)
+                            .background(
+                                RoundedRectangle(cornerRadius: 5)
+                                    .fill(theme.controlBackground)
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: 5)
+                                            .stroke(theme.controlBorder, lineWidth: 1)
+                                    )
+                            )
+                    }
+                    .buttonStyle(.plain)
                 }
-                .buttonStyle(.plain)
             }
         }
         .onChange(of: state.activeContext.scale) { _, _ in
