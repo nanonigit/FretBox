@@ -33,8 +33,10 @@ struct ContentView: View {
             bottomActionBar
         }
         .frame(minWidth: 960, minHeight: 620)
+        .preferredColorScheme(.light)
         .sheet(isPresented: $state.showHelp) {
             HelpSheetView(state: state)
+                .preferredColorScheme(.light)
         }
         .overlay(alignment: .top) {
             if let message = state.toastMessage {
@@ -91,10 +93,11 @@ struct ContentView: View {
 
             Text("多機能ギター練習ツール")
                 .font(.system(size: 13, weight: .bold))
-                .foregroundStyle(.primary)
+                .foregroundStyle(Color(red: 0.12, green: 0.14, blue: 0.18))
 
             Text("FretBox")
                 .font(.system(size: 13, weight: .black, design: .rounded))
+                .foregroundStyle(Color(red: 0.12, green: 0.14, blue: 0.18))
                 .padding(.horizontal, 8)
                 .padding(.vertical, 2)
                 .background(
@@ -105,7 +108,7 @@ struct ContentView: View {
 
             Text(state.settings.instrument.displayName)
                 .font(.system(size: 11, weight: .medium))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color(red: 0.35, green: 0.38, blue: 0.44))
 
             Spacer()
 
@@ -375,7 +378,7 @@ struct ContentView: View {
                                 .stroke(isSelected ? Color(red: 0.14, green: 0.42, blue: 0.86) : Color.black.opacity(0.22), lineWidth: isSelected ? 1.8 : 1)
                         )
                 )
-                .foregroundStyle(.primary)
+                .foregroundStyle(Color(red: 0.12, green: 0.14, blue: 0.18))
         }
         .buttonStyle(.plain)
     }

@@ -34,8 +34,8 @@ struct FretboardView: View {
                         VStack(spacing: 0) {
                             ForEach(0..<stringCount, id: \.self) { sIdx in
                                 Text("\(sIdx + 1)弦")
-                                    .font(.system(size: 11, weight: .medium))
-                                    .foregroundStyle(.secondary)
+                                    .font(.system(size: 11, weight: .semibold))
+                                    .foregroundStyle(Color(red: 0.32, green: 0.35, blue: 0.40))
                                     .frame(width: labelColumnWidth, height: rowHeight)
                             }
                         }
@@ -116,8 +116,10 @@ struct FretboardView: View {
                         Spacer().frame(width: labelColumnWidth)
                         ForEach(0..<fretCount, id: \.self) { fret in
                             Text("\(fret)")
-                                .font(.system(size: 11, weight: inlayFrets.contains(fret) ? .bold : .regular))
-                                .foregroundStyle(inlayFrets.contains(fret) ? .primary : .secondary)
+                                .font(.system(size: 11, weight: inlayFrets.contains(fret) ? .bold : .medium))
+                                .foregroundStyle(inlayFrets.contains(fret)
+                                                 ? Color(red: 0.12, green: 0.14, blue: 0.18)
+                                                 : Color(red: 0.42, green: 0.45, blue: 0.50))
                                 .frame(width: cellWidth, height: 18)
                         }
                     }
@@ -139,17 +141,26 @@ struct FretboardView: View {
             HStack {
                 Text("囲みの ● を動かして幅を調整、指板をドラッグして新しい囲みを作れます（最大6個）。")
                     .font(.system(size: 11))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color(red: 0.36, green: 0.39, blue: 0.44))
                 Spacer()
                 Button {
                     state.settings.hideNonRoots.toggle()
                 } label: {
                     Text(state.settings.hideNonRoots ? "見る" : "隠す")
                         .font(.system(size: 12, weight: .semibold))
-                        .frame(minWidth: 58)
+                        .foregroundStyle(state.settings.hideNonRoots ? Color.white : Color(red: 0.12, green: 0.14, blue: 0.18))
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 4)
+                        .background(
+                            RoundedRectangle(cornerRadius: 5)
+                                .fill(state.settings.hideNonRoots ? Color.orange : Color.white)
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 5)
+                                        .stroke(Color.black.opacity(0.28), lineWidth: 1)
+                                )
+                        )
                 }
-                .buttonStyle(.bordered)
-                .tint(state.settings.hideNonRoots ? .orange : .primary)
+                .buttonStyle(.plain)
             }
         }
     }

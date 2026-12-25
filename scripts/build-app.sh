@@ -4,15 +4,30 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 APP_NAME="FretBox"
 APP_BUNDLE="${ROOT_DIR}/${APP_NAME}.app"
+ICONSET_DIR="${ROOT_DIR}/.build/AppIcon.iconset"
+BASE_ICON_PNG="${ROOT_DIR}/.build/AppIcon-1024.png"
 
 cd "${ROOT_DIR}"
 swift build -c release
 
 BIN_PATH="$(swift build -c release --show-bin-path)/${APP_NAME}"
 
+# Generate guitar fretboard app icon (.icns)
+mkdir -p "${ROOT_DIR}/.build"
+swift "${ROOT_DIR}/scripts/generate-icon.swift" "${BASE_ICON_PNG}"
+
+rm -rf "${ICONSET_DIR}"
+mkdir -p "${ICONSET_DIR}"
+for sz in 16 32 128 256 512; do
+    sips -z "${sz}" "${sz}" "${BASE_ICON_PNG}" --out "${ICONSET_DIR}/icon_${sz}x${sz}.png" >/dev/null
+    dbl=$((sz * 2))
+    sips -z "${dbl}" "${dbl}" "${BASE_ICON_PNG}" --out "${ICONSET_DIR}/icon_${sz}x${sz}@2x.png" >/dev/null
+done
+
 rm -rf "${APP_BUNDLE}"
 mkdir -p "${APP_BUNDLE}/Contents/MacOS" "${APP_BUNDLE}/Contents/Resources"
 cp "${BIN_PATH}" "${APP_BUNDLE}/Contents/MacOS/${APP_NAME}"
+iconutil -c icns "${ICONSET_DIR}" -o "${APP_BUNDLE}/Contents/Resources/AppIcon.icns"
 
 cat > "${APP_BUNDLE}/Contents/Info.plist" <<'EOF'
 <?xml version="1.0" encoding="UTF-8"?>
@@ -21,6 +36,8 @@ cat > "${APP_BUNDLE}/Contents/Info.plist" <<'EOF'
 <dict>
     <key>CFBundleExecutable</key>
     <string>FretBox</string>
+    <key>CFBundleIconFile</key>
+    <string>AppIcon</string>
     <key>CFBundleIdentifier</key>
     <string>com.nanonigit.FretBox</string>
     <key>CFBundleName</key>

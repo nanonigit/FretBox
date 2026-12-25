@@ -20,10 +20,10 @@ struct SettingsPanelView: View {
         .padding(14)
         .background(
             RoundedRectangle(cornerRadius: 8)
-                .fill(Color(nsColor: .controlBackgroundColor).opacity(0.65))
+                .fill(Color.white)
                 .overlay(
                     RoundedRectangle(cornerRadius: 8)
-                        .stroke(Color.black.opacity(0.12), lineWidth: 1)
+                        .stroke(Color.black.opacity(0.15), lineWidth: 1)
                 )
         )
     }
@@ -325,7 +325,7 @@ struct SettingsPanelView: View {
                                 .stroke(isSelected ? Color(red: 0.14, green: 0.42, blue: 0.86) : Color.black.opacity(0.22), lineWidth: isSelected ? 1.5 : 1)
                         )
                 )
-                .foregroundStyle(isSelected ? .white : .primary)
+                .foregroundStyle(isSelected ? Color.white : Color(red: 0.12, green: 0.14, blue: 0.18))
         }
         .buttonStyle(.plain)
     }
@@ -355,7 +355,7 @@ struct SettingsPanelView: View {
                                         .stroke(Color.black.opacity(0.22), lineWidth: 1)
                                 )
                         )
-                        .foregroundStyle(active ? .white : .primary)
+                        .foregroundStyle(active ? Color.white : Color(red: 0.12, green: 0.14, blue: 0.18))
                 }
                 .buttonStyle(.plain)
             }
