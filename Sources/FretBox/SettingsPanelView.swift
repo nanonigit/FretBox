@@ -70,20 +70,78 @@ struct SettingsPanelView: View {
                 .labelsHidden()
             }
 
-            // Overlay scale
-            HStack(spacing: 8) {
-                Toggle("スケールを重ねる", isOn: $state.settings.overlayEnabled)
-                    .toggleStyle(.checkbox)
-                    .font(.system(size: 11, weight: .medium))
-                    .frame(width: leftLabelWidth + 24, alignment: .leading)
+            // Overlay scale with recommended overlays & sound character guide
+            let recs = state.settings.selectedScale.recommendedOverlays
+            let recScales = Set(recs.map(\.scale))
 
-                Picker("", selection: $state.settings.overlayScale) {
-                    ForEach(ScaleType.allCases) { scale in
-                        Text(scale.displayName).tag(scale)
+            VStack(alignment: .leading, spacing: 5) {
+                HStack(spacing: 8) {
+                    Toggle("スケールを重ねる", isOn: $state.settings.overlayEnabled)
+                        .toggleStyle(.checkbox)
+                        .font(.system(size: 11, weight: .medium))
+                        .frame(width: leftLabelWidth + 24, alignment: .leading)
+
+                    Picker("", selection: $state.settings.overlayScale) {
+                        Section("★ おすすめの重ね") {
+                            ForEach(recs) { rec in
+                                Text("★ \(rec.scale.displayName)（\(rec.addedDegrees)）").tag(rec.scale)
+                            }
+                        }
+                        Section("その他のスケール") {
+                            ForEach(ScaleType.allCases.filter { !recScales.contains($0) }) { scale in
+                                Text(scale.displayName).tag(scale)
+                            }
+                        }
+                    }
+                    .labelsHidden()
+                    .disabled(!state.settings.overlayEnabled)
+                }
+
+                // 1-click recommended overlay chips
+                HStack(spacing: 4) {
+                    Text("★おすすめ:")
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundStyle(Color.orange)
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 4) {
+                            ForEach(recs) { rec in
+                                let isChosen = state.settings.overlayEnabled && state.settings.overlayScale == rec.scale
+                                Button {
+                                    state.settings.overlayScale = rec.scale
+                                    state.settings.overlayEnabled = true
+                                } label: {
+                                    Text("\(rec.scale.shortName) (\(rec.addedDegrees))")
+                                        .font(.system(size: 10, weight: isChosen ? .bold : .medium))
+                                        .padding(.horizontal, 6)
+                                        .padding(.vertical, 2.5)
+                                        .background(
+                                            RoundedRectangle(cornerRadius: 4)
+                                                .fill(isChosen
+                                                      ? Color(red: 0.12, green: 0.62, blue: 0.78)
+                                                      : theme.controlBackground)
+                                                .overlay(
+                                                    RoundedRectangle(cornerRadius: 4)
+                                                        .stroke(isChosen
+                                                                ? Color(red: 0.26, green: 0.82, blue: 0.92)
+                                                                : theme.controlBorder, lineWidth: 1)
+                                                )
+                                        )
+                                        .foregroundStyle(isChosen ? Color.white : theme.primaryText)
+                                }
+                                .buttonStyle(.plain)
+                                .help(rec.character)
+                            }
+                        }
                     }
                 }
-                .labelsHidden()
-                .disabled(!state.settings.overlayEnabled)
+
+                if state.settings.overlayEnabled {
+                    let guide = state.settings.selectedScale.overlayGuide(for: state.settings.overlayScale)
+                    Text("\(guide.addedDegrees) を追加 → \(guide.character)")
+                        .font(.system(size: 10.5, weight: .medium))
+                        .foregroundStyle(theme.isDark ? Color(red: 0.48, green: 0.86, blue: 0.96) : Color(red: 0.05, green: 0.48, blue: 0.64))
+                        .lineLimit(2)
+                }
             }
 
             Divider().padding(.vertical, 2)

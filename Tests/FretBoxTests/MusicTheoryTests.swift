@@ -605,4 +605,90 @@ struct MusicTheoryTests {
         #expect(PositionBox.circledNumber(for: 1) == "②")
         #expect(PositionBox.circledNumber(for: 5) == "⑥")
     }
+
+    @Test("Every scale provides non-empty recommendedOverlays excluding itself")
+    func recommendedOverlaysCompleteness() {
+        for scale in ScaleType.allCases {
+            let recs = scale.recommendedOverlays
+            #expect(!recs.isEmpty, "Expected recommendedOverlays for \(scale)")
+            #expect(!recs.contains(where: { $0.scale == scale }), "\(scale) must not recommend itself")
+            for rec in recs {
+                #expect(!rec.addedDegrees.isEmpty)
+                #expect(!rec.character.isEmpty)
+                let guide = scale.overlayGuide(for: rec.scale)
+                #expect(guide == rec)
+            }
+        }
+    }
+
+    @Test("Long-bar PhraseRecord (6/8/12 bars) and chordProgression transpose across all 12 keys")
+    func longBarAndChordProgressionTransposition() {
+        let twelveBarChordSpec: [RelativeChordBarDTO] = [
+            RelativeChordBarDTO(o: 0, q: .dom7),
+            RelativeChordBarDTO(o: 5, q: .dom7),
+            RelativeChordBarDTO(o: 0, q: .dom7),
+            RelativeChordBarDTO(o: 0, q: .dom7),
+            RelativeChordBarDTO(o: 5, q: .dom7),
+            RelativeChordBarDTO(o: 5, q: .dom7),
+            RelativeChordBarDTO(o: 0, q: .dom7),
+            RelativeChordBarDTO(o: 0, q: .dom7),
+            RelativeChordBarDTO(o: 7, q: .dom7, isV7: true),
+            RelativeChordBarDTO(o: 5, q: .dom7),
+            RelativeChordBarDTO(o: 0, q: .dom7),
+            RelativeChordBarDTO(o: 7, q: .dom7, isV7: true),
+        ]
+
+        for targetBars in [6, 8, 12] {
+            let quarterSteps = Array(repeating: PhraseStepDTO(n: [PhraseNoteDTO(s: 4, o: 0)], r: "q"), count: targetBars * 4)
+            let rec = PhraseRecord(
+                id: "test-long-\(targetBars)",
+                instrument: .bass,
+                primaryScale: .mixolydian,
+                overlayScale: nil,
+                artistStyle: "Long Line Test",
+                genre: .blues,
+                difficulty: 2,
+                title: "\(targetBars)小節テスト",
+                tipTemplate: "{d:0}",
+                groove: "q",
+                steps: quarterSteps,
+                sourceTag: nil,
+                bars: nil,
+                chordProgression: Array(twelveBarChordSpec.prefix(targetBars))
+            )
+            #expect(rec.resolvedBarCount == targetBars)
+
+            for key in PitchClass.allCases {
+                let item = rec.toScaleTipItem(root: key, preferFlat: key.prefersFlats, labelMode: .degree)
+                #expect(item.barCount == targetBars)
+                let resolvedBars = item.resolvedChordBars(for: key)
+                #expect(resolvedBars?.count == targetBars)
+                #expect(resolvedBars?.first?.root == key)
+                if targetBars == 12 {
+                    #expect(resolvedBars?[1].root == key.transposed(by: 5))
+                    #expect(resolvedBars?[8].root == key.transposed(by: 7))
+                    #expect(resolvedBars?[8].isDominantV7 == true)
+                }
+            }
+        }
+    }
+
+    @Test("Reclassified single-scale blues phrases contain no major-3rd or major-6th clashes")
+    func bluesSinglePhrasesHaveNoMajorThirdOrSixthClashes() {
+        let db = PhraseDatabase.shared
+        let bluesSingles = db.singlePhrases.filter { $0.primaryScale == .blues }
+        #expect(!bluesSingles.isEmpty)
+
+        for record in bluesSingles {
+            let item = record.toScaleTipItem(root: .e, preferFlat: false, labelMode: .degree)
+            let resolved = item.resolvedSteps(root: .e, instrument: record.instrument)
+            for step in resolved {
+                for note in step.notes where !note.isGhost {
+                    let pc = PitchClass(rawValue: ((note.midiNote % 12) + 12) % 12)!
+                    let iv = PitchClass.e.interval(to: pc)
+                    #expect(iv != 4 && iv != 9, "Blues single \(record.id) still contains maj3/maj6 (interval \(iv))")
+                }
+            }
+        }
+    }
 }

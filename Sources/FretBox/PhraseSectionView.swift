@@ -18,12 +18,24 @@ struct PhraseSectionView: View {
 
         HStack(alignment: .top, spacing: 12) {
             VStack(alignment: .leading, spacing: 6) {
-                if let primaryTip = advice.primaryTip {
-                    Text(primaryTip)
-                        .font(.system(size: 15 * textScale, weight: .bold))
-                        .foregroundStyle(theme.isDark ? Color(red: 0.99, green: 0.84, blue: 0.36) : Color(red: 0.14, green: 0.16, blue: 0.22))
-                        .fixedSize(horizontal: false, vertical: true)
+                // Fixed-height advice slot prevents vertical layout jumps during backing playback
+                let adviceHeight = ceil(22 * textScale)
+                Group {
+                    if let primaryTip = advice.primaryTip {
+                        Text(primaryTip)
+                            .font(.system(size: 14.5 * textScale, weight: .bold))
+                            .foregroundStyle(theme.isDark ? Color(red: 0.99, green: 0.84, blue: 0.36) : Color(red: 0.14, green: 0.16, blue: 0.22))
+                            .lineLimit(1)
+                            .truncationMode(.tail)
+                            .help(primaryTip)
+                    } else {
+                        Text("現在のコードトーンはすべてスケール内に含まれています")
+                            .font(.system(size: 12.5 * textScale, weight: .medium))
+                            .foregroundStyle(theme.secondaryText.opacity(0.55))
+                            .lineLimit(1)
+                    }
                 }
+                .frame(maxWidth: .infinity, minHeight: adviceHeight, maxHeight: adviceHeight, alignment: .leading)
 
                 // Controls & Badges row (wraps cleanly on narrow windows)
                 VStack(alignment: .leading, spacing: 5) {
@@ -68,9 +80,9 @@ struct PhraseSectionView: View {
                                 .help("次のヒント")
                             }
 
-                            // Quick Bar Length Filter (全 / 1小節 / 2小節 / 4小節)
+                            // Quick Bar Length Filter (全 / 1小節 / 2小節 / 4小節 / 6小節+)
                             HStack(spacing: 2) {
-                                ForEach([(nil as Int?, "全"), (1, "1小節"), (2, "2小節"), (4, "4小節")], id: \.1) { barVal, label in
+                                ForEach([(nil as Int?, "全"), (1, "1小節"), (2, "2小節"), (4, "4小節"), (6, "6小節+")], id: \.1) { barVal, label in
                                     let active = state.selectedBarCountFilter == barVal
                                     Button {
                                         state.selectedBarCountFilter = barVal
@@ -90,6 +102,31 @@ struct PhraseSectionView: View {
                                     .buttonStyle(.plain)
                                 }
                             }
+
+                            // Strict Scale-Only Filter
+                            Button {
+                                state.scaleStrictFilter.toggle()
+                            } label: {
+                                Text("スケール内のみ")
+                                    .font(.system(size: 10 * min(textScale, 1.2), weight: state.scaleStrictFilter ? .bold : .medium))
+                                    .padding(.horizontal, 6.5)
+                                    .padding(.vertical, 3)
+                                    .background(
+                                        RoundedRectangle(cornerRadius: 4)
+                                            .fill(state.scaleStrictFilter
+                                                  ? Color(red: 0.16, green: 0.62, blue: 0.42)
+                                                  : theme.controlBackground)
+                                            .overlay(
+                                                RoundedRectangle(cornerRadius: 4)
+                                                    .stroke(state.scaleStrictFilter
+                                                            ? Color(red: 0.22, green: 0.78, blue: 0.54)
+                                                            : theme.controlBorder, lineWidth: 1)
+                                            )
+                                    )
+                                    .foregroundStyle(state.scaleStrictFilter ? Color.white : theme.secondaryText)
+                            }
+                            .buttonStyle(.plain)
+                            .help("現在のスケール（＋重ねスケール）内の音だけで構成されたフレーズに絞り込む")
 
                             // Quick Position Box Filter ([全ポジ] [① 5-8F] [② 12-15F] ...)
                             if !state.orderedPositionBoxes.isEmpty {

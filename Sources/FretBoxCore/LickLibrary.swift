@@ -119,6 +119,7 @@ public struct ScaleTipItem: Equatable, Sendable, Identifiable {
     public let explicitGroove: LickRhythm?
     public let isOverlay: Bool
     public let barCount: Int
+    public let chordProgression: [RelativeChordBarDTO]?
 
     public init(
         id: String? = nil,
@@ -131,7 +132,8 @@ public struct ScaleTipItem: Equatable, Sendable, Identifiable {
         sourceTag: String? = nil,
         explicitGroove: LickRhythm? = nil,
         isOverlay: Bool = false,
-        barCount: Int? = nil
+        barCount: Int? = nil,
+        chordProgression: [RelativeChordBarDTO]? = nil
     ) {
         self.id = id ?? "\(styleName)-\(lickTitle)"
         self.styleName = styleName
@@ -143,17 +145,44 @@ public struct ScaleTipItem: Equatable, Sendable, Identifiable {
         self.sourceTag = sourceTag
         self.explicitGroove = explicitGroove
         self.isOverlay = isOverlay
-        if let barCount {
+        self.chordProgression = chordProgression
+        if let barCount, barCount >= 1 {
             self.barCount = barCount
         } else {
-            let totalBeats = steps.reduce(0.0) { $0 + ($1.rhythm?.beats ?? explicitGroove?.beats ?? 0.5) }
-            if totalBeats > 8.5 {
-                self.barCount = 4
-            } else if totalBeats > 4.25 {
-                self.barCount = 2
-            } else {
-                self.barCount = 1
+            let defaultBeats = explicitGroove?.beats ?? 0.5
+            var cursor = 0.0
+            var lastStart = 0.0
+            for step in steps {
+                lastStart = cursor
+                cursor += (step.rhythm?.beats ?? defaultBeats)
             }
+            self.barCount = max(1, Int(floor((lastStart + 0.001) / 4.0)) + 1)
+        }
+    }
+
+    /// Returns true if every pitched (non-ghost) note in the phrase belongs to `allowedPitchClasses`.
+    public func fitsWithinScale(
+        root: PitchClass,
+        instrument: Instrument,
+        allowedPitchClasses: Set<PitchClass>
+    ) -> Bool {
+        let resolved = resolvedSteps(root: root, instrument: instrument)
+        for step in resolved {
+            for note in step.notes where !note.isGhost {
+                let pc = PitchClass(rawValue: ((note.midiNote % 12) + 12) % 12) ?? .c
+                if !allowedPitchClasses.contains(pc) {
+                    return false
+                }
+            }
+        }
+        return true
+    }
+
+    /// Resolves the phrase's optional chord progression into key-transposed `ChordBar`s.
+    public func resolvedChordBars(for key: PitchClass) -> [ChordBar]? {
+        guard let chordProgression, !chordProgression.isEmpty else { return nil }
+        return chordProgression.enumerated().map { idx, dto in
+            dto.toChordBar(id: idx, key: key)
         }
     }
 

@@ -309,6 +309,152 @@ public enum ScaleType: String, CaseIterable, Codable, Sendable, Identifiable {
             return .mMaj7
         }
     }
+
+    public struct RecommendedOverlay: Equatable, Hashable, Sendable, Identifiable {
+        public let scale: ScaleType
+        public let addedDegrees: String
+        public let character: String
+
+        public var id: String { scale.rawValue }
+
+        public init(scale: ScaleType, addedDegrees: String, character: String) {
+            self.scale = scale
+            self.addedDegrees = addedDegrees
+            self.character = character
+        }
+    }
+
+    /// Curated musically effective overlay scale recommendations for every scale.
+    public var recommendedOverlays: [RecommendedOverlay] {
+        switch self {
+        case .minorPentatonic:
+            return [
+                RecommendedOverlay(scale: .blues, addedDegrees: "+♭5", character: "ブルーノート追加で泥臭い泣きのブルース感"),
+                RecommendedOverlay(scale: .dorian, addedDegrees: "+2, +6", character: "都会的でおしゃれなファンク／ネオソウル／フュージョン感"),
+                RecommendedOverlay(scale: .naturalMinor, addedDegrees: "+2, +♭6", character: "切ない哀愁・ドラマチックなロックバラード感"),
+                RecommendedOverlay(scale: .majorPentatonic, addedDegrees: "+3, +6", character: "明暗ミックスでB.B.キング／R&Bのプロっぽい歌心")
+            ]
+        case .majorPentatonic:
+            return [
+                RecommendedOverlay(scale: .major, addedDegrees: "+4, +7", character: "王道の明るさと透明感あるポップ／メロディック感"),
+                RecommendedOverlay(scale: .mixolydian, addedDegrees: "+4, +♭7", character: "ブルージーでグルーヴィーなロック／ソウル感"),
+                RecommendedOverlay(scale: .lydian, addedDegrees: "+♯4, +7", character: "浮遊感と煌びやかなフュージョン／映画音楽感"),
+                RecommendedOverlay(scale: .minorPentatonic, addedDegrees: "+♭3, +♭7", character: "メジャー×マイナー混合で一気にブルース／カントリー感")
+            ]
+        case .blues:
+            return [
+                RecommendedOverlay(scale: .majorPentatonic, addedDegrees: "+2, +3, +6", character: "長3度＆6度を混ぜる本場シカゴ／テキサス・ブルース感"),
+                RecommendedOverlay(scale: .dorian, addedDegrees: "+2, +6", character: "モダンで洗練されたジャズブルース／フュージョン感"),
+                RecommendedOverlay(scale: .mixolydian, addedDegrees: "+2, +3, +6", character: "ドミナント7th上でコード感くっきりの王道セッション感")
+            ]
+        case .major:
+            return [
+                RecommendedOverlay(scale: .lydian, addedDegrees: "+♯4", character: "♯4のアクセントで洗練された浮遊感・コンテンポラリー感"),
+                RecommendedOverlay(scale: .mixolydian, addedDegrees: "+♭7", character: "♭7のスパイスでブルージーなロック／R&Bニュアンス"),
+                RecommendedOverlay(scale: .majorPentatonic, addedDegrees: "核の5音強調", character: "アボイド音(4度)を避けて歌いやすいフレーズ核を可視化")
+            ]
+        case .naturalMinor:
+            return [
+                RecommendedOverlay(scale: .dorian, addedDegrees: "+6", character: "明るい6度を足して重すぎないモダン・マイナー感"),
+                RecommendedOverlay(scale: .harmonicMinor, addedDegrees: "+7", character: "導音(7)追加でネオクラシカル／情熱的な解決感"),
+                RecommendedOverlay(scale: .blues, addedDegrees: "+♭5", character: "♭5経過音でロック／ブルースの粘りをプラス")
+            ]
+        case .dorian:
+            return [
+                RecommendedOverlay(scale: .blues, addedDegrees: "+♭5", character: "ブルーノート追加でファンキー＆ブルージーな味付け"),
+                RecommendedOverlay(scale: .melodicMinor, addedDegrees: "+7", character: "ジャズ・フュージョンらしい緊張感と都会的クロマチック"),
+                RecommendedOverlay(scale: .mixolydian, addedDegrees: "+3", character: "♭3→3のブルージーなコード感（ファンク2コードに最適）")
+            ]
+        case .phrygian:
+            return [
+                RecommendedOverlay(scale: .hmp5Below, addedDegrees: "+3", character: "スパニッシュ／フラメンコ風のエキゾチックな響き"),
+                RecommendedOverlay(scale: .minorPentatonic, addedDegrees: "核の5音強調", character: "♭2の緊張感とペンタの歌いやすさを両立"),
+                RecommendedOverlay(scale: .naturalMinor, addedDegrees: "+2", character: "ダークさとメロディックな展開を自在に行き来")
+            ]
+        case .lydian:
+            return [
+                RecommendedOverlay(scale: .majorPentatonic, addedDegrees: "核の5音強調", character: "♯4をここぞで光らせるメロディックなフュージョン感"),
+                RecommendedOverlay(scale: .major, addedDegrees: "+4", character: "♯4と4の対比で色彩豊かな現代ジャズ感"),
+                RecommendedOverlay(scale: .melodicMinor, addedDegrees: "+♭3", character: "リディアン・オーギュメント的な浮遊コンテンポラリー感")
+            ]
+        case .mixolydian:
+            return [
+                RecommendedOverlay(scale: .blues, addedDegrees: "+♭3, +♭5", character: "長3度と♭3度を行き来する極上ブルース／ファンク感"),
+                RecommendedOverlay(scale: .altered, addedDegrees: "+♭9, ♯9, ♭5, ♯5", character: "V7で一気にジャズのアウトサイド・テンションへ突入"),
+                RecommendedOverlay(scale: .combDim, addedDegrees: "+♭9, ♯9, ♯11", character: "対称ディミニッシュの華麗なジャズ／フュージョン感")
+            ]
+        case .locrian:
+            return [
+                RecommendedOverlay(scale: .halfDiminished, addedDegrees: "+2(9)", character: "♭2を♮2(9th)にしてm7♭5上を美しく滑らかに歌う"),
+                RecommendedOverlay(scale: .blues, addedDegrees: "+5", character: "ダークなm7♭5にブルージーな推進力をプラス"),
+                RecommendedOverlay(scale: .phrygian, addedDegrees: "+5", character: "マイナーII-V前の緊迫した経過ラインに最適")
+            ]
+        case .harmonicMinor:
+            return [
+                RecommendedOverlay(scale: .melodicMinor, addedDegrees: "+6", character: "増2度の癖を和らげて滑らかなジャズ・マイナーへ"),
+                RecommendedOverlay(scale: .naturalMinor, addedDegrees: "+♭7", character: "下降時はナチュラルマイナーで自然な歌心を作る"),
+                RecommendedOverlay(scale: .blues, addedDegrees: "+♭5, +♭7", character: "ネオクラシカルにブルースのワイルドさを融合")
+            ]
+        case .melodicMinor:
+            return [
+                RecommendedOverlay(scale: .dorian, addedDegrees: "+♭7", character: "ジャズ・マイナーの緊張感とドリアンのグルーヴを両立"),
+                RecommendedOverlay(scale: .harmonicMinor, addedDegrees: "+♭6", character: "ドラマチックなクラシカル＆マイナー解決感"),
+                RecommendedOverlay(scale: .blues, addedDegrees: "+♭5, +♭7", character: "モダン・フュージョン定番のコンテンポラリー感")
+            ]
+        case .altered:
+            return [
+                RecommendedOverlay(scale: .combDim, addedDegrees: "+5, +13", character: "V7オルタードに13thの明るさを足すジャズ定番アプローチ"),
+                RecommendedOverlay(scale: .wholeTone, addedDegrees: "+2(9)", character: "浮遊感ある全音音階モチーフでアウト感を演出"),
+                RecommendedOverlay(scale: .minorPentatonic, addedDegrees: "+4, +5", character: "緊張したV7から自然に着地するためのガイド軸")
+            ]
+        case .halfDiminished:
+            return [
+                RecommendedOverlay(scale: .locrian, addedDegrees: "+♭2", character: "マイナーII-Vで♭9へ向かうダークなアプローチ"),
+                RecommendedOverlay(scale: .dorian, addedDegrees: "+5, +6", character: "m7♭5とm7の響きを滑らかに繋ぐモダンジャズ感"),
+                RecommendedOverlay(scale: .minorPentatonic, addedDegrees: "+5", character: "♭5を軸にしつつ手癖ペンタで歌いやすく展開")
+            ]
+        case .wholeTone:
+            return [
+                RecommendedOverlay(scale: .altered, addedDegrees: "+♭9, +♯9", character: "浮遊感あるホールトーンに♭9/♯9の鋭い解決力を追加"),
+                RecommendedOverlay(scale: .mixolydian, addedDegrees: "+4, +5, +6", character: "ドミナント7thの王道ラインから一瞬だけ夢幻的に飛ばす"),
+                RecommendedOverlay(scale: .combDim, addedDegrees: "+♭9, +♯9, +5, +13", character: "対称スケール同士の高度なジャズ・テンション対比")
+            ]
+        case .combDim:
+            return [
+                RecommendedOverlay(scale: .mixolydian, addedDegrees: "+2, +4", character: "13th/♯11の華やかさを王道ドミナントへ自然に接続"),
+                RecommendedOverlay(scale: .altered, addedDegrees: "+♯5(♭13)", character: "♭13を追加してマイナーIへの強い解決感を演出"),
+                RecommendedOverlay(scale: .blues, addedDegrees: "+4", character: "コンディミのジャズ感とブルースの土臭さを融合")
+            ]
+        case .hmp5Below:
+            return [
+                RecommendedOverlay(scale: .altered, addedDegrees: "+♯9, +♭5", character: "マイナーII-VのV7で♭9/♭13に♯9を足す王道ジャズ感"),
+                RecommendedOverlay(scale: .phrygian, addedDegrees: "+♭3", character: "♭3と3の交差でスパニッシュ＆ブルージーな情熱表現"),
+                RecommendedOverlay(scale: .combDim, addedDegrees: "+♯9, +♯11, +13", character: "エキゾチックな♭9/♭13から都会的ディミニッシュへ展開")
+            ]
+        }
+    }
+
+    /// Returns curated guide text if `overlay` is recommended, or dynamically computes added degrees otherwise.
+    public func overlayGuide(for overlay: ScaleType) -> RecommendedOverlay {
+        if let curated = recommendedOverlays.first(where: { $0.scale == overlay }) {
+            return curated
+        }
+        let baseSet = Set(intervals)
+        let added = overlay.intervals.filter { !baseSet.contains($0) }
+        if added.isEmpty {
+            return RecommendedOverlay(
+                scale: overlay,
+                addedDegrees: "内包スケール",
+                character: "\(displayName)の構成音の中から重要な核となる音を強調表示します"
+            )
+        }
+        let addedText = added.map { "+\(overlay.degreeLabel(forInterval: $0))" }.joined(separator: ", ")
+        return RecommendedOverlay(
+            scale: overlay,
+            addedDegrees: addedText,
+            character: "\(overlay.displayName)の色彩（\(addedText)）を加えて表現の幅を広げます"
+        )
+    }
 }
 
 // MARK: - ChordQuality
@@ -1195,7 +1341,11 @@ public enum ImprovAdvisor {
         }
 
         if let barCountFilter {
-            items = items.filter { $0.barCount == barCountFilter }
+            if barCountFilter >= 6 {
+                items = items.filter { $0.barCount >= 6 }
+            } else {
+                items = items.filter { $0.barCount == barCountFilter }
+            }
         }
 
         if favoritesOnly {

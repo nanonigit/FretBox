@@ -54,6 +54,31 @@ public struct PhraseStepDTO: Codable, Equatable, Sendable {
     }
 }
 
+public struct RelativeChordBarDTO: Codable, Equatable, Hashable, Sendable {
+    /// Semitone offset relative to song key (0...11)
+    public let o: Int
+    /// Chord quality for this bar
+    public let q: ChordQuality
+    /// Optional dominant V7 override flag
+    public let isV7: Bool?
+
+    public init(o: Int, q: ChordQuality, isV7: Bool? = nil) {
+        self.o = o
+        self.q = q
+        self.isV7 = isV7
+    }
+
+    public func toChordBar(id: Int, key: PitchClass) -> ChordBar {
+        let normalizedOffset = ((o % 12) + 12) % 12
+        return ChordBar(
+            id: id,
+            root: key.transposed(by: normalizedOffset),
+            quality: q,
+            isDominantV7: isV7 ?? (q == .dom7 && normalizedOffset == 7)
+        )
+    }
+}
+
 public struct PhraseRecord: Codable, Equatable, Sendable, Identifiable {
     public let id: String
     public let instrument: Instrument
@@ -70,11 +95,13 @@ public struct PhraseRecord: Codable, Equatable, Sendable, Identifiable {
     public let steps: [PhraseStepDTO]
     public let sourceTag: String?
     public let bars: Int?
+    /// Optional bar-by-bar chord progression relative to the current key (for 4/6/8/12-bar lines)
+    public let chordProgression: [RelativeChordBarDTO]?
 
     public var isOverlay: Bool { overlayScale != nil }
 
     public var resolvedBarCount: Int {
-        if let bars { return bars }
+        if let bars, bars >= 1 { return bars }
         let defaultBeats = Self.parseRhythm(groove)?.beats ?? 0.5
         var cursor = 0.0
         var lastStart = 0.0
@@ -82,10 +109,7 @@ public struct PhraseRecord: Codable, Equatable, Sendable, Identifiable {
             lastStart = cursor
             cursor += (Self.parseRhythm(step.r)?.beats ?? defaultBeats)
         }
-        let barIdx = Int(floor((lastStart + 0.001) / 4.0)) + 1
-        if barIdx >= 3 { return 4 }
-        if barIdx == 2 { return 2 }
-        return 1
+        return max(1, Int(floor((lastStart + 0.001) / 4.0)) + 1)
     }
 
     public var difficultyStars: String {
@@ -127,7 +151,8 @@ public struct PhraseRecord: Codable, Equatable, Sendable, Identifiable {
             sourceTag: sourceTag,
             explicitGroove: Self.parseRhythm(groove),
             isOverlay: isOverlay,
-            barCount: resolvedBarCount
+            barCount: resolvedBarCount,
+            chordProgression: chordProgression
         )
     }
 

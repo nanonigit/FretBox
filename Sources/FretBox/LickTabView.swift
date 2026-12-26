@@ -23,13 +23,15 @@ struct LickTabView: View {
             : ["G", "D", "A", "E"]
 
         let lastNoteStartBar = resolved.last.map { Int(floor(($0.beatPosition + 0.001) / 4.0)) + 1 } ?? 1
-        let totalBars = max(1, lastNoteStartBar)
+        let phraseChordBars = item.resolvedChordBars(for: state.activeContext.root)
+        let totalBars = max(1, max(lastNoteStartBar, phraseChordBars?.count ?? 0))
 
         let leftLabelWidth: CGFloat = 24.0
         let usableWidth = max(containerWidth - leftLabelWidth - 28.0, 260.0)
-        // Responsive: show all 4 bars in 1 single row when wide enough; wrap 2×2 when narrow
+        // Responsive multi-row wrapping: 4 bars/row when wide (so 6/8/12 bars wrap cleanly), 2 bars/row when narrow
         let barsPerRow: Int = {
             if totalBars <= 2 { return totalBars }
+            if totalBars >= 5 { return usableWidth >= 780 ? 4 : 2 }
             return usableWidth >= 780 ? totalBars : 2
         }()
         let rowCount = Int(ceil(Double(totalBars) / Double(barsPerRow)))
@@ -67,6 +69,32 @@ struct LickTabView: View {
                                 .fill(Color(red: 0.12, green: 0.62, blue: 0.94).opacity(theme.isDark ? 0.28 : 0.16))
                         )
                         .foregroundStyle(theme.isDark ? Color(red: 0.50, green: 0.88, blue: 1.0) : Color(red: 0.05, green: 0.48, blue: 0.78))
+                }
+
+                if phraseChordBars != nil {
+                    Button {
+                        state.followPhraseProgression.toggle()
+                    } label: {
+                        Text(state.followPhraseProgression ? "進行連動ON" : "この進行で鳴らす")
+                            .font(.system(size: 10 * min(textScale, 1.2), weight: .bold))
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 2)
+                            .background(
+                                Capsule()
+                                    .fill(state.followPhraseProgression
+                                          ? Color(red: 0.16, green: 0.62, blue: 0.42)
+                                          : theme.controlBackground)
+                                    .overlay(
+                                        Capsule()
+                                            .stroke(state.followPhraseProgression
+                                                    ? Color(red: 0.22, green: 0.78, blue: 0.54)
+                                                    : theme.controlBorder, lineWidth: 1)
+                                    )
+                            )
+                            .foregroundStyle(state.followPhraseProgression ? Color.white : theme.primaryText)
+                    }
+                    .buttonStyle(.plain)
+                    .help("このフレーズ内蔵のコード進行でバッキングを自動連動再生")
                 }
 
                 Text(grooveLabel(item.defaultGrooveRhythm))
@@ -269,6 +297,7 @@ struct LickTabView: View {
                     if !state.activeContext.secondaryPitchClasses.isEmpty {
                         tabLegendDot(color: theme.isDark ? Color(red: 0.26, green: 0.82, blue: 0.92) : Color(red: 0.06, green: 0.55, blue: 0.70), label: "重ねスケール音")
                     }
+                    tabLegendDot(color: theme.secondaryText.opacity(0.65), label: "経過音（スケール外・点線）")
                     Spacer()
                 }
                 .padding(.top, -2)
@@ -291,6 +320,7 @@ struct LickTabView: View {
                         barWidth: barWidth,
                         leftLabelWidth: leftLabelWidth,
                         stringNames: stringNames,
+                        phraseChordBars: phraseChordBars,
                         isLastRow: rowIdx == rowCount - 1
                     )
                 }
@@ -325,12 +355,14 @@ struct LickTabView: View {
         barWidth: CGFloat,
         leftLabelWidth: CGFloat,
         stringNames: [String],
+        phraseChordBars: [ChordBar]?,
         isLastRow: Bool
     ) -> some View {
         let stringCount = stringNames.count
         let showDegrees = state.tabShowDegrees
+        let hasChordHeader = (phraseChordBars != nil)
         let stringSpacing: CGFloat = (showDegrees ? 21.5 : 15.0) * min(textScale, 1.18)
-        let topPad: CGFloat = 17.0
+        let topPad: CGFloat = hasChordHeader ? 31.0 : 17.0
         let staffHeight = CGFloat(stringCount - 1) * stringSpacing
         let stemAreaHeight: CGFloat = showDegrees ? 42.0 : 36.0
         let totalCanvasHeight = topPad + staffHeight + stemAreaHeight + 4.0
@@ -450,6 +482,30 @@ struct LickTabView: View {
                 }
                 .frame(width: leftLabelWidth + staffWidth + 6, height: totalCanvasHeight)
 
+                // Optional bar-by-bar chord labels above staff (for chordProgression phrases)
+                if let chordBars = phraseChordBars {
+                    ForEach(0..<barsInRow, id: \.self) { b in
+                        let absBar = startBar + b
+                        if absBar < chordBars.count {
+                            let bar = chordBars[absBar]
+                            let label: String = {
+                                switch state.settings.chordBarDisplayStyle {
+                                case .chordName:
+                                    return bar.symbol(preferFlat: state.settings.key.prefersFlats)
+                                case .degree:
+                                    return bar.romanDegreeSymbol(relativeTo: state.settings.key)
+                                case .both:
+                                    return "\(bar.symbol(preferFlat: state.settings.key.prefersFlats)) (\(bar.romanDegreeSymbol(relativeTo: state.settings.key)))"
+                                }
+                            }()
+                            Text(label)
+                                .font(.system(size: 10.5 * min(textScale, 1.18), weight: .bold))
+                                .foregroundStyle(theme.isDark ? Color(red: 0.99, green: 0.84, blue: 0.36) : Color(red: 0.72, green: 0.44, blue: 0.04))
+                                .position(x: leftLabelWidth + CGFloat(b) * barWidth + 28, y: 7)
+                        }
+                    }
+                }
+
                 // String name labels on left
                 ForEach(0..<stringCount, id: \.self) { sIdx in
                     Text(stringNames[sIdx])
@@ -480,7 +536,7 @@ struct LickTabView: View {
                         Text(beatLabel)
                             .font(.system(size: 9.5 * min(textScale, 1.2), weight: (isActiveStep || beatLabel.first?.isNumber == true) ? .bold : .medium, design: .monospaced))
                             .foregroundStyle(isActiveStep ? Color.orange : (beatLabel.first?.isNumber == true ? theme.accentBlue : theme.secondaryText.opacity(0.75)))
-                            .position(x: x, y: 7)
+                            .position(x: x, y: hasChordHeader ? 20 : 7)
                     }
 
                     if step.isRest {
@@ -521,6 +577,7 @@ struct LickTabView: View {
         case chordTone
         case overlayOnly
         case scaleTone
+        case outOfScale
     }
 
     private func noteRole(for note: ResolvedLickNote) -> (role: TabNoteRole, degree: String) {
@@ -528,7 +585,8 @@ struct LickTabView: View {
         let pc = PitchClass(rawValue: ((note.midiNote % 12) + 12) % 12) ?? .c
         let interval = ctx.root.interval(to: pc)
 
-        let isOverlayOnly = ctx.secondaryPitchClasses.contains(pc) && !ctx.primaryPitchClasses.contains(pc)
+        let inPrimary = ctx.primaryPitchClasses.contains(pc)
+        let isOverlayOnly = ctx.secondaryPitchClasses.contains(pc) && !inPrimary
 
         let deg: String
         if isOverlayOnly && state.settings.overlayEnabled {
@@ -543,13 +601,16 @@ struct LickTabView: View {
         if pc == ctx.root {
             return (.root, "R")
         }
-        if ctx.chordTonePitchClasses.contains(pc) {
+        if ctx.chordTonePitchClasses.contains(pc) && (inPrimary || isOverlayOnly) {
             return (.chordTone, deg)
         }
         if isOverlayOnly {
             return (.overlayOnly, deg)
         }
-        return (.scaleTone, deg)
+        if inPrimary {
+            return (.scaleTone, deg)
+        }
+        return (.outOfScale, deg)
     }
 
     @ViewBuilder
@@ -563,12 +624,13 @@ struct LickTabView: View {
         let textColor: Color = {
             if isPlayingNow { return .white }
             if info.role == .ghost { return theme.secondaryText }
+            if info.role == .outOfScale { return theme.secondaryText.opacity(0.72) }
             guard highlight else { return theme.primaryText }
             switch info.role {
             case .root: return .white
             case .chordTone: return chordAmber
             case .overlayOnly: return overlayCyan
-            case .scaleTone, .ghost: return theme.primaryText
+            case .scaleTone, .ghost, .outOfScale: return theme.primaryText
             }
         }()
 
@@ -579,24 +641,25 @@ struct LickTabView: View {
             case .root: return rootRed
             case .chordTone: return chordAmber.opacity(theme.isDark ? 0.20 : 0.16)
             case .overlayOnly: return overlayCyan.opacity(theme.isDark ? 0.22 : 0.14)
-            case .scaleTone, .ghost: return theme.cardBackground
+            case .scaleTone, .ghost, .outOfScale: return theme.cardBackground
             }
         }()
 
         let badgeBorder: Color = {
             if isPlayingNow { return Color.white.opacity(0.9) }
+            if info.role == .outOfScale { return theme.secondaryText.opacity(0.45) }
             guard highlight else { return .clear }
             switch info.role {
             case .root: return rootRed
             case .chordTone: return chordAmber.opacity(0.70)
             case .overlayOnly: return overlayCyan.opacity(0.75)
-            case .scaleTone, .ghost: return .clear
+            case .scaleTone, .ghost, .outOfScale: return .clear
             }
         }()
 
         VStack(spacing: 0) {
             Text(note.displayToken)
-                .font(.system(size: 11.5 * min(textScale, 1.22), weight: info.role == .ghost ? .semibold : .bold, design: .monospaced))
+                .font(.system(size: 11.5 * min(textScale, 1.22), weight: (info.role == .ghost || info.role == .outOfScale) ? .medium : .bold, design: .monospaced))
                 .foregroundStyle(textColor)
                 .padding(.horizontal, (highlight && info.role != .scaleTone && info.role != .ghost) ? 4 : 2.5)
                 .padding(.vertical, (highlight && info.role == .root) ? 0.5 : 0)
@@ -605,7 +668,12 @@ struct LickTabView: View {
                         .fill(badgeFill)
                         .overlay(
                             RoundedRectangle(cornerRadius: info.role == .root ? 7 : 4)
-                                .stroke(badgeBorder, lineWidth: 1)
+                                .stroke(
+                                    badgeBorder,
+                                    style: info.role == .outOfScale
+                                        ? StrokeStyle(lineWidth: 0.9, dash: [2.5, 2])
+                                        : StrokeStyle(lineWidth: 1)
+                                )
                         )
                 )
 
@@ -613,7 +681,7 @@ struct LickTabView: View {
                 Text(info.degree)
                     .font(.system(size: 8.5 * min(textScale, 1.15), weight: info.role == .root ? .heavy : .bold, design: .monospaced))
                     .foregroundStyle(
-                        info.role == .ghost ? theme.secondaryText.opacity(0.6) :
+                        (info.role == .ghost || info.role == .outOfScale) ? theme.secondaryText.opacity(0.6) :
                         (highlight && info.role == .root ? rootRed :
                          (highlight && info.role == .chordTone ? chordAmber :
                           (highlight && info.role == .overlayOnly ? overlayCyan : theme.secondaryText)))

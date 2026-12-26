@@ -60,6 +60,7 @@ final class AppState {
     private static let clickPatternKey = "com.nanonigit.FretBox.clickPattern"
     private static let phraseTipIndexKey = "com.nanonigit.FretBox.phraseTipIndex"
     private static let countInKey = "com.nanonigit.FretBox.countInEnabled"
+    private static let scaleStrictKey = "com.nanonigit.FretBox.scaleStrictFilter"
 
     private let audioEngine = BackingAudioEngine()
     private let lickPreviewPlayer = LickPreviewPlayer()
@@ -112,6 +113,10 @@ final class AppState {
     var phraseTipIndex: Int = 0 {
         didSet {
             UserDefaults.standard.set(phraseTipIndex, forKey: Self.phraseTipIndexKey)
+            if followPhraseProgression {
+                currentBarIndex = 0
+                syncAudioConfig()
+            }
         }
     }
     var tabColorHighlight: Bool = true {
@@ -122,6 +127,18 @@ final class AppState {
     var tabShowDegrees: Bool = false {
         didSet {
             UserDefaults.standard.set(tabShowDegrees, forKey: Self.tabDegreeKey)
+        }
+    }
+    var scaleStrictFilter: Bool = false {
+        didSet {
+            UserDefaults.standard.set(scaleStrictFilter, forKey: Self.scaleStrictKey)
+            phraseTipIndex = 0
+        }
+    }
+    var followPhraseProgression: Bool = false {
+        didSet {
+            currentBarIndex = 0
+            syncAudioConfig()
         }
     }
     var currentBarIndex: Int = 0
@@ -163,6 +180,9 @@ final class AppState {
         if let savedCountIn = UserDefaults.standard.object(forKey: Self.countInKey) as? Bool {
             self.countInEnabled = savedCountIn
         }
+        if let savedStrict = UserDefaults.standard.object(forKey: Self.scaleStrictKey) as? Bool {
+            self.scaleStrictFilter = savedStrict
+        }
 
         audioEngine.setOnBeat { [weak self] barIndex, beatIndex in
             Task { @MainActor [weak self] in
@@ -177,7 +197,44 @@ final class AppState {
     // MARK: - Derived Music Theory State
 
     var bars: [ChordBar] {
-        settings.progression.bars(key: settings.key, oneChordQuality: settings.oneChordQuality)
+        if followPhraseProgression,
+           let phraseBars = currentPhraseChordBars,
+           !phraseBars.isEmpty {
+            return phraseBars
+        }
+        return settings.progression.bars(key: settings.key, oneChordQuality: settings.oneChordQuality)
+    }
+
+    /// Resolves chord bars from the active phrase if it carries a `chordProgression`.
+    private var currentPhraseChordBars: [ChordBar]? {
+        // Use a lightweight non-recursive lookup against settings.key (avoiding activeContext -> activeBar -> bars cycle)
+        let baseCtx = FretboardCalculator.activeContext(
+            key: settings.key,
+            selectedScale: settings.selectedScale,
+            overlayEnabled: settings.overlayEnabled,
+            overlayScale: settings.overlayScale,
+            followChordScale: false,
+            v7Override: .none,
+            superimposition: settings.superimposition,
+            voicing: settings.voicing,
+            activeBar: ChordBar(id: 0, root: settings.key, quality: settings.oneChordQuality)
+        )
+        let advice = ImprovAdvisor.advice(
+            context: baseCtx,
+            superimposition: settings.superimposition,
+            voicing: settings.voicing,
+            displayMode: settings.displayMode,
+            labelMode: settings.labelMode,
+            instrument: settings.instrument,
+            overlayScale: settings.overlayEnabled ? settings.overlayScale : nil,
+            genreFilter: selectedGenreFilter,
+            barCountFilter: selectedBarCountFilter,
+            favoritesOnly: favoritesOnlyFilter,
+            favoriteIDs: Set(settings.favoritePhraseIDs)
+        )
+        guard !advice.items.isEmpty else { return nil }
+        let safeIdx = ((phraseTipIndex % advice.items.count) + advice.items.count) % advice.items.count
+        return advice.items[safeIdx].resolvedChordBars(for: settings.key)
     }
 
     var activeBar: ChordBar {
@@ -357,9 +414,17 @@ final class AppState {
             favoritesOnly: favoritesOnlyFilter,
             favoriteIDs: Set(settings.favoritePhraseIDs)
         )
-        guard let box = selectedBox else { return base }
-        let filtered = base.items.filter { item in
-            item.resolvedSteps(root: activeContext.root, instrument: settings.instrument, constrainedBox: box) != nil
+        var filtered = base.items
+        if scaleStrictFilter {
+            let allowed = activeContext.primaryPitchClasses.union(activeContext.secondaryPitchClasses)
+            filtered = filtered.filter { item in
+                item.fitsWithinScale(root: activeContext.root, instrument: settings.instrument, allowedPitchClasses: allowed)
+            }
+        }
+        if let box = selectedBox {
+            filtered = filtered.filter { item in
+                item.resolvedSteps(root: activeContext.root, instrument: settings.instrument, constrainedBox: box) != nil
+            }
         }
         return ImprovAdvice(primaryTip: base.primaryTip, items: filtered)
     }

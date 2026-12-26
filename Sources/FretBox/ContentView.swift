@@ -19,7 +19,7 @@ struct ContentView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     topControlsBar
-                    if state.settings.progression.isMultiBar {
+                    if state.bars.count > 1 {
                         chordProgressionStrip
                     }
                     legendLine
