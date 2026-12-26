@@ -892,6 +892,14 @@ public struct PositionBox: Equatable, Hashable, Codable, Sendable, Identifiable 
         self.endFret = max(clampedA, clampedB)
     }
 
+    public static func circledNumber(for zeroBasedIndex: Int) -> String {
+        let symbols = ["①", "②", "③", "④", "⑤", "⑥", "⑦", "⑧", "⑨"]
+        if zeroBasedIndex >= 0 && zeroBasedIndex < symbols.count {
+            return symbols[zeroBasedIndex]
+        }
+        return "\(zeroBasedIndex + 1)"
+    }
+
     public func contains(fret: Int) -> Bool {
         fret >= startFret && fret <= endFret
     }

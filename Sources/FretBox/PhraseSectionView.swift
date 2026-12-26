@@ -91,6 +91,49 @@ struct PhraseSectionView: View {
                                 }
                             }
 
+                            // Quick Position Box Filter ([全ポジ] [① 5-8F] [② 12-15F] ...)
+                            if !state.orderedPositionBoxes.isEmpty {
+                                HStack(spacing: 2) {
+                                    let allPosActive = state.selectedBoxID == nil
+                                    Button {
+                                        state.selectBox(id: nil)
+                                    } label: {
+                                        Text("全ポジ")
+                                            .font(.system(size: 10 * min(textScale, 1.2), weight: allPosActive ? .bold : .medium))
+                                            .padding(.horizontal, 6)
+                                            .padding(.vertical, 3)
+                                            .background(
+                                                RoundedRectangle(cornerRadius: 4)
+                                                    .fill(allPosActive ? theme.controlSelectedBackground : theme.controlBackground)
+                                                    .overlay(RoundedRectangle(cornerRadius: 4).stroke(allPosActive ? theme.accentBlue : theme.controlBorder, lineWidth: 1))
+                                            )
+                                            .foregroundStyle(allPosActive ? Color.white : theme.primaryText)
+                                    }
+                                    .buttonStyle(.plain)
+
+                                    ForEach(Array(state.orderedPositionBoxes.enumerated()), id: \.element.id) { idx, box in
+                                        let active = state.selectedBoxID == box.id
+                                        let num = PositionBox.circledNumber(for: idx)
+                                        Button {
+                                            state.toggleSelectedBox(id: box.id)
+                                        } label: {
+                                            Text("\(num) \(box.startFret)-\(box.endFret)F")
+                                                .font(.system(size: 10 * min(textScale, 1.2), weight: active ? .bold : .medium, design: .monospaced))
+                                                .padding(.horizontal, 6)
+                                                .padding(.vertical, 3)
+                                                .background(
+                                                    RoundedRectangle(cornerRadius: 4)
+                                                        .fill(active ? Color(red: 0.12, green: 0.62, blue: 0.94) : theme.controlBackground)
+                                                        .overlay(RoundedRectangle(cornerRadius: 4).stroke(active ? Color(red: 0.14, green: 0.72, blue: 1.0) : theme.controlBorder, lineWidth: 1))
+                                                )
+                                                .foregroundStyle(active ? Color.white : theme.primaryText)
+                                        }
+                                        .buttonStyle(.plain)
+                                        .help("\(num) \(box.startFret)〜\(box.endFret)F の範囲内だけで弾ける運指へ自動変換")
+                                    }
+                                }
+                            }
+
                             if let item = currentItem {
                                 Text(item.styleName)
                                     .font(.system(size: 12 * min(textScale, 1.25), weight: .bold))
@@ -135,6 +178,10 @@ struct PhraseSectionView: View {
                             .font(.system(size: 14.5 * textScale, weight: .medium))
                             .foregroundStyle(theme.primaryText.opacity(0.94))
                             .fixedSize(horizontal: false, vertical: true)
+                    } else if let box = state.selectedBox {
+                        Text("選択中の囲み（\(box.startFret)〜\(box.endFret)F）に収まるフレーズがありません（「全ポジ」に戻すか、囲みの幅を広げてください）")
+                            .font(.system(size: 12 * textScale))
+                            .foregroundStyle(theme.secondaryText)
                     } else {
                         Text("この小節数のフレーズはありません（「全」に戻すとすべて表示されます）")
                             .font(.system(size: 12 * textScale))

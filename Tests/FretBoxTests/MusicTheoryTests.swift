@@ -335,8 +335,8 @@ struct MusicTheoryTests {
             }
         }
 
-        #expect(curatedPackCount >= 149)
-        #expect(proCount >= 520)
+        #expect(curatedPackCount >= 199)
+        #expect(proCount >= 570)
         #expect(Double(proExpressiveCount) / Double(max(1, proCount)) >= 0.80)
     }
 
@@ -552,5 +552,57 @@ struct MusicTheoryTests {
                 }
             }
         }
+    }
+
+    @Test("Constrained PositionBox auto-repositioning keeps all notes in box without double-stop string collisions")
+    func constrainedBoxRepositioning() {
+        let boxMid = PositionBox(startFret: 5, endFret: 10)
+        let boxHigh = PositionBox(startFret: 11, endFret: 17)
+        let db = PhraseDatabase.shared
+
+        // Pick guitar & bass phrases including double-stops
+        let doubleStopGuitar = db.singlePhrases.first { rec in
+            rec.instrument == .guitar && rec.steps.contains(where: { $0.n.count >= 2 })
+        }!
+        let singleNoteGuitar = db.singlePhrases.first { rec in
+            rec.instrument == .guitar && rec.primaryScale == .minorPentatonic && rec.steps.allSatisfy { $0.n.count <= 1 }
+        }!
+        let bassPhrase = db.singlePhrases.first { rec in
+            rec.instrument == .bass && rec.primaryScale == .minorPentatonic
+        }!
+
+        for record in [doubleStopGuitar, singleNoteGuitar, bassPhrase] {
+            let item = record.toScaleTipItem(root: .a, preferFlat: false, labelMode: .degree)
+            let baseSteps = item.resolvedSteps(root: .a, instrument: record.instrument)
+
+            var fittedAtLeastOneBox = false
+            for box in [boxMid, boxHigh] {
+                if let reposed = item.resolvedSteps(root: .a, instrument: record.instrument, constrainedBox: box) {
+                    fittedAtLeastOneBox = true
+                    #expect(reposed.count == baseSteps.count)
+                    for (idx, step) in reposed.enumerated() {
+                        // Double-stops must never collide on the same string
+                        let stringSet = Set(step.notes.map(\.stringIndex))
+                        #expect(stringSet.count == step.notes.count, "Double-stop string collision in \(record.id)")
+
+                        for (nIdx, note) in step.notes.enumerated() {
+                            #expect(note.fret >= box.startFret && note.fret <= box.endFret,
+                                    "Fret \(note.fret) outside \(box.startFret)...\(box.endFret)")
+                            #expect(note.stringIndex >= 0 && note.stringIndex < record.instrument.stringCount)
+                            if !note.isGhost {
+                                let origMidi = baseSteps[idx].notes[nIdx].midiNote
+                                #expect(((note.midiNote - origMidi) % 12 + 12) % 12 == 0)
+                            }
+                        }
+                    }
+                }
+            }
+            #expect(fittedAtLeastOneBox, "Expected \(record.id) to fit inside 5..10 or 11..17")
+        }
+
+        // Verify circled number helper
+        #expect(PositionBox.circledNumber(for: 0) == "①")
+        #expect(PositionBox.circledNumber(for: 1) == "②")
+        #expect(PositionBox.circledNumber(for: 5) == "⑥")
     }
 }

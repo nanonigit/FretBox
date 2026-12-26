@@ -243,6 +243,229 @@ public struct ScaleTipItem: Equatable, Sendable, Identifiable {
         return result
     }
 
+    /// Resolves key-transposed steps and optionally re-fingers every note to stay strictly inside `constrainedBox`.
+    /// Tries octave shifts `[0, +12, -12]` and uses dynamic programming to minimize left-hand movement while
+    /// preventing double-stop string collisions. Returns `nil` if the phrase cannot physically fit inside `box`.
+    public func resolvedSteps(
+        root: PitchClass,
+        instrument: Instrument,
+        constrainedBox box: PositionBox?
+    ) -> [ResolvedLickStep]? {
+        let baseSteps = resolvedSteps(root: root, instrument: instrument)
+        guard let box else { return baseSteps }
+
+        let openMidis = instrument.openStringMidiNotes
+        let boxCenter = Double(box.startFret + box.endFret) * 0.5
+
+        var bestResult: [ResolvedLickStep]? = nil
+        var bestTotalCost = Double.infinity
+
+        for octShift in [0, 12, -12] {
+            var stepOptions: [[[ResolvedLickNote]]] = []
+            var feasible = true
+
+            for step in baseSteps {
+                if step.isRest {
+                    stepOptions.append([[]])
+                    continue
+                }
+
+                // Gather valid (stringIndex, fret) candidates per note in this step
+                var perNoteCandidates: [[ResolvedLickNote]] = []
+                for note in step.notes {
+                    var cands: [ResolvedLickNote] = []
+                    if note.isGhost {
+                        // Ghost notes have percussive mute pitch: keep on valid string inside box
+                        let clampedFret = min(max(note.fret, box.startFret), box.endFret)
+                        let sIdx = min(max(note.stringIndex, 0), openMidis.count - 1)
+                        cands.append(ResolvedLickNote(
+                            stringIndex: sIdx,
+                            fret: clampedFret,
+                            suffix: note.suffix,
+                            midiNote: openMidis[sIdx] + clampedFret
+                        ))
+                        // Also allow adjacent strings in case a double-stop collides on sIdx
+                        for altS in 0..<openMidis.count where altS != sIdx {
+                            cands.append(ResolvedLickNote(
+                                stringIndex: altS,
+                                fret: clampedFret,
+                                suffix: note.suffix,
+                                midiNote: openMidis[altS] + clampedFret
+                            ))
+                        }
+                    } else {
+                        let targetMidi = note.midiNote + octShift
+                        for (sIdx, openMidi) in openMidis.enumerated() {
+                            let f = targetMidi - openMidi
+                            if f >= box.startFret && f <= box.endFret {
+                                cands.append(ResolvedLickNote(
+                                    stringIndex: sIdx,
+                                    fret: f,
+                                    suffix: note.suffix,
+                                    midiNote: targetMidi
+                                ))
+                            }
+                        }
+                    }
+
+                    if cands.isEmpty {
+                        feasible = false
+                        break
+                    }
+                    perNoteCandidates.append(cands)
+                }
+
+                if !feasible { break }
+
+                // Build valid simultaneous combinations with distinct strings (no double-stop collision)
+                let combos = Self.distinctStringCombinations(from: perNoteCandidates)
+                if combos.isEmpty {
+                    feasible = false
+                    break
+                }
+                stepOptions.append(combos)
+            }
+
+            guard feasible, !stepOptions.isEmpty else { continue }
+
+            // Dynamic programming (Viterbi) across steps to minimize hand movement cost
+            let stepCount = stepOptions.count
+            var dpCost: [[Double]] = stepOptions.map { Array(repeating: Double.infinity, count: $0.count) }
+            var dpParent: [[Int]] = stepOptions.map { Array(repeating: -1, count: $0.count) }
+
+            // Initialize step 0
+            for cIdx in 0..<stepOptions[0].count {
+                let combo = stepOptions[0][cIdx]
+                let centerPenalty = combo.reduce(0.0) { $0 + abs(Double($1.fret) - boxCenter) * 0.25 }
+                dpCost[0][cIdx] = centerPenalty + (octShift == 0 ? 0.0 : 1.5)
+            }
+
+            var lastNonRestStep = stepOptions[0].first?.isEmpty == true ? -1 : 0
+
+            for t in 1..<stepCount {
+                let currList = stepOptions[t]
+                let prevList = stepOptions[t - 1]
+
+                if currList.count == 1 && currList[0].isEmpty {
+                    // Rest step: carry forward minimum cost from previous step
+                    var bestPrevIdx = 0
+                    var bestPrevVal = Double.infinity
+                    for pIdx in 0..<prevList.count {
+                        if dpCost[t - 1][pIdx] < bestPrevVal {
+                            bestPrevVal = dpCost[t - 1][pIdx]
+                            bestPrevIdx = pIdx
+                        }
+                    }
+                    dpCost[t][0] = bestPrevVal
+                    dpParent[t][0] = bestPrevIdx
+                    continue
+                }
+
+                // Reference previous pitched step if t-1 was a rest
+                let refStep = (lastNonRestStep >= 0) ? lastNonRestStep : (t - 1)
+                let refList = stepOptions[refStep]
+
+                for cIdx in 0..<currList.count {
+                    let currCombo = currList[cIdx]
+                    let centerPenalty = currCombo.reduce(0.0) { $0 + abs(Double($1.fret) - boxCenter) * 0.15 }
+
+                    var bestVal = Double.infinity
+                    var bestP = 0
+                    for pIdx in 0..<prevList.count {
+                        let baseCost = dpCost[t - 1][pIdx]
+                        guard baseCost.isFinite else { continue }
+                        let refCombo: [ResolvedLickNote]
+                        if refStep == t - 1 {
+                            refCombo = prevList[pIdx]
+                        } else {
+                            // Backtrack through any intervening rest steps
+                            var backT = t - 1
+                            var backIdx = pIdx
+                            while backT > refStep && backIdx >= 0 {
+                                backIdx = dpParent[backT][backIdx]
+                                backT -= 1
+                            }
+                            refCombo = (backIdx >= 0 && backIdx < refList.count) ? refList[backIdx] : []
+                        }
+                        let moveCost = Self.transitionCost(from: refCombo, to: currCombo)
+                        let total = baseCost + moveCost + centerPenalty
+                        if total < bestVal {
+                            bestVal = total
+                            bestP = pIdx
+                        }
+                    }
+                    dpCost[t][cIdx] = bestVal
+                    dpParent[t][cIdx] = bestP
+                }
+                lastNonRestStep = t
+            }
+
+            // Backtrack optimal path
+            var endIdx = 0
+            var endCost = Double.infinity
+            for cIdx in 0..<stepOptions[stepCount - 1].count {
+                if dpCost[stepCount - 1][cIdx] < endCost {
+                    endCost = dpCost[stepCount - 1][cIdx]
+                    endIdx = cIdx
+                }
+            }
+
+            if endCost < bestTotalCost {
+                bestTotalCost = endCost
+                var chosen = Array(repeating: [ResolvedLickNote](), count: stepCount)
+                var currIdx = endIdx
+                for t in stride(from: stepCount - 1, through: 0, by: -1) {
+                    chosen[t] = stepOptions[t][currIdx]
+                    currIdx = dpParent[t][currIdx]
+                    if currIdx < 0 && t > 0 { currIdx = 0 }
+                }
+                bestResult = baseSteps.enumerated().map { idx, orig in
+                    ResolvedLickStep(
+                        id: orig.id,
+                        notes: chosen[idx],
+                        rhythm: orig.rhythm,
+                        beatPosition: orig.beatPosition
+                    )
+                }
+            }
+        }
+
+        return bestResult
+    }
+
+    private static func distinctStringCombinations(from perNote: [[ResolvedLickNote]]) -> [[ResolvedLickNote]] {
+        var results: [[ResolvedLickNote]] = []
+        var current: [ResolvedLickNote] = []
+        var usedStrings = Set<Int>()
+
+        func backtrack(_ noteIdx: Int) {
+            if noteIdx == perNote.count {
+                results.append(current)
+                return
+            }
+            for cand in perNote[noteIdx] {
+                if usedStrings.contains(cand.stringIndex) { continue }
+                usedStrings.insert(cand.stringIndex)
+                current.append(cand)
+                backtrack(noteIdx + 1)
+                current.removeLast()
+                usedStrings.remove(cand.stringIndex)
+            }
+        }
+
+        backtrack(0)
+        return results
+    }
+
+    private static func transitionCost(from prev: [ResolvedLickNote], to curr: [ResolvedLickNote]) -> Double {
+        guard !prev.isEmpty, !curr.isEmpty else { return 0.0 }
+        let prevAvgFret = Double(prev.reduce(0) { $0 + $1.fret }) / Double(prev.count)
+        let currAvgFret = Double(curr.reduce(0) { $0 + $1.fret }) / Double(curr.count)
+        let prevAvgStr = Double(prev.reduce(0) { $0 + $1.stringIndex }) / Double(prev.count)
+        let currAvgStr = Double(curr.reduce(0) { $0 + $1.stringIndex }) / Double(curr.count)
+        return abs(currAvgFret - prevAvgFret) * 2.0 + abs(currAvgStr - prevAvgStr) * 3.0
+    }
+
     /// Renders a key-transposed monospaced TAB string for guitar (6 strings) or bass (4 strings).
     public func renderTabLines(root: PitchClass, instrument: Instrument) -> [String] {
         let baseAnchor = (root.rawValue - 4 + 12) % 12

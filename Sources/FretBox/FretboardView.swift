@@ -108,11 +108,13 @@ struct FretboardView: View {
                                 .animation(.easeOut(duration: 0.08), value: state.activeLickStepIndex)
                             }
 
-                            // 4. Existing interactive PositionBoxes
-                            ForEach(state.settings.positionBoxes) { box in
+                            // 4. Existing interactive PositionBoxes (numbered ①②③... by startFret)
+                            ForEach(Array(state.orderedPositionBoxes.enumerated()), id: \.element.id) { idx, box in
                                 if box.startFret <= maxFret {
                                     positionBoxOverlay(
                                         box: box,
+                                        numberLabel: PositionBox.circledNumber(for: idx),
+                                        isSelected: state.selectedBoxID == box.id,
                                         maxFret: maxFret,
                                         cellWidth: cellWidth,
                                         boardHeight: boardHeight
@@ -324,6 +326,8 @@ struct FretboardView: View {
     @ViewBuilder
     private func positionBoxOverlay(
         box: PositionBox,
+        numberLabel: String,
+        isSelected: Bool,
         maxFret: Int,
         cellWidth: CGFloat,
         boardHeight: CGFloat
@@ -331,15 +335,41 @@ struct FretboardView: View {
         let clampedEnd = min(box.endFret, maxFret)
         let xStart = CGFloat(box.startFret) * cellWidth
         let width = max(CGFloat(clampedEnd - box.startFret + 1) * cellWidth, cellWidth)
+        let strokeColor = isSelected
+            ? Color(red: 0.14, green: 0.72, blue: 1.0)
+            : Color(red: 0.14, green: 0.42, blue: 0.86)
 
         ZStack(alignment: .topTrailing) {
             RoundedRectangle(cornerRadius: 4)
-                .fill(Color.blue.opacity(0.05))
+                .fill(isSelected ? Color(red: 0.14, green: 0.72, blue: 1.0).opacity(0.12) : Color.blue.opacity(0.05))
                 .overlay(
                     RoundedRectangle(cornerRadius: 4)
-                        .stroke(Color(red: 0.14, green: 0.42, blue: 0.86), lineWidth: 2.2)
+                        .stroke(strokeColor, lineWidth: isSelected ? 3.0 : 2.2)
                 )
+                .shadow(color: isSelected ? Color(red: 0.14, green: 0.72, blue: 1.0).opacity(0.45) : .clear, radius: isSelected ? 6 : 0)
                 .allowsHitTesting(false)
+
+            // Numbered selection badge (① ② ③ ...) at top-left
+            Button {
+                state.toggleSelectedBox(id: box.id)
+            } label: {
+                Text(numberLabel)
+                    .font(.system(size: 11, weight: .heavy))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 4.5)
+                    .frame(height: 18)
+                    .background(strokeColor, in: RoundedRectangle(cornerRadius: 4))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 4)
+                            .stroke(isSelected ? Color.white.opacity(0.9) : Color.clear, lineWidth: 1)
+                    )
+            }
+            .buttonStyle(.plain)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .offset(x: -2, y: -10)
+            .help(isSelected
+                  ? "\(numberLabel) \(box.startFret)〜\(box.endFret)F の絞り込みを解除"
+                  : "\(numberLabel) \(box.startFret)〜\(box.endFret)F の中で弾ける運指に自動リポジション")
 
             // Delete (×) button
             Button {
@@ -349,7 +379,7 @@ struct FretboardView: View {
                     .font(.system(size: 9, weight: .bold))
                     .foregroundStyle(.white)
                     .frame(width: 17, height: 17)
-                    .background(Color(red: 0.14, green: 0.42, blue: 0.86), in: RoundedRectangle(cornerRadius: 3))
+                    .background(strokeColor, in: RoundedRectangle(cornerRadius: 3))
             }
             .buttonStyle(.plain)
             .offset(x: 2, y: -9)
@@ -357,7 +387,7 @@ struct FretboardView: View {
 
             // Left resize handle
             Circle()
-                .fill(Color(red: 0.14, green: 0.42, blue: 0.86))
+                .fill(strokeColor)
                 .overlay(Circle().stroke(Color.white, lineWidth: 1.5))
                 .frame(width: 12, height: 12)
                 .position(x: 0, y: boardHeight / 2)

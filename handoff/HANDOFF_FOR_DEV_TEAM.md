@@ -21,12 +21,18 @@
    - ユニゾンベンド連打、ペイジ流3連プリング反復、ロックンロール複音リフ、泣きのバラード♭6ベンド、耐久トリル、オクターブ・リード、チキンピッキング、4小節王道ハードロックソロ、ピック弾きロックベース
 8. **[pack_blues_authentic.json](file:///Users/naoki/.gemini/antigravity/scratch/FretBox/handoff/pack_blues_authentic.json)**（本格ブルース特化：**15フレーズ** / ギター 11・ベース 4）
    - 『カタチでおぼえるブルース・ギター』『ブルース常套句』ベース：小指パタパタ・ブギー、お手軽2小節イントロ、四角／船型／新幹線ポジション別ソロ、スローブルース、テキサス・レイク、デルタ低音応答、ジャズブルース、定番エンディング、4小節横断ソロ＆ブルースベース
-9. **[backing_patterns_spec.json](file:///Users/naoki/.gemini/antigravity/scratch/FretBox/handoff/backing_patterns_spec.json)**
-   - **追加コード進行 5種**：II-V-I メジャー／マイナー、ネオ・ソウル定番（IVmaj7-III7-VIm7-I7）、ファンク2コード（Im7-IV7）、ジャズ・ブルース（II-V型・#IVdim7経過入り）
-   - **コードクオリティ別ウォーキングベース規則**：`m7b5` / `dim7` 上での `♭5(+6)` 対応と4拍目クロマチックアプローチ
-   - **音楽理論修正仕様**：アッパーストラクチャー・トライアド3音固定、`combDim` / `hmp5Below` 度数ラベル適正化
+9. **[pack_rnb_fills.json](file:///Users/naoki/.gemini/antigravity/scratch/FretBox/handoff/pack_rnb_fills.json)**（R&B／ソウル・オブリ＆ダブルストップ特化：**18フレーズ** / ギター 14・ベース 4）
+   - 『R&Bギターの技法 200のフィル・イン』『カッティング・レッスン』ベース：カーティス系6度スライド、ジミヘン系3度・4度複音ハンマリング、7sus4全音下トライアド、JB系9th複音カッティング、ゴスペル♭3→3、後ノリ16ビート・ポケット＆プレスティア流ミュートベース
+10. **[pack_legend_improv.json](file:///Users/naoki/.gemini/antigravity/scratch/FretBox/handoff/pack_legend_improv.json)**（レジェンド直系アドリブ語法：**16フレーズ** / ギター 16）
+    - 『ウェス・モンゴメリー』『ジェフ・ベック』『ジミ・ヘンドリックス』『大きな譜面でジャズ・ギター体験』ベース：オクターブ・スウィング、コードトーン半音埋めビバップ、連続シンコペ、メロウ・コードソロ、半音上アウトサイド→即戻し、ボーカル風スライド＆ベンド、リディアン4度積み、ホールトーン
+11. **[pack_bass_fills_chords.json](file:///Users/naoki/.gemini/antigravity/scratch/FretBox/handoff/pack_bass_fills_chords.json)**（ベース・フィルイン＆重音コード弾き特化：**16フレーズ** / ベース 16）
+    - 『ベースのフィルインを究める本』『ベース・コード弾き』『技巧派ベーシスト』ベース：4拍目ペンタおかず、4音シーケンス下降、ジャコ／マーカス／ピノ流フィル、10度・m7・maj7・トライトーン・パワーコード重音奏法、4小節ボトム→重音ソロ
+12. **[backing_patterns_spec.json](file:///Users/naoki/.gemini/antigravity/scratch/FretBox/handoff/backing_patterns_spec.json)**
+    - **追加コード進行 5種**・**コードクオリティ別ウォーキングベース規則**・**音楽理論修正仕様**
+13. **[BOOK_EXTRACTION_TRACKER.md](file:///Users/naoki/.gemini/antigravity/scratch/FretBox/handoff/BOOK_EXTRACTION_TRACKER.md)**
+    - 蔵書ごとの閲覧・確認済みページ範囲と抽出先・未開拓エリアの管理票
 
-> **合計：150フレーズ**（全8 JSON ファイル横断で ID 重複ゼロ・全12キー移調時フレット `0...22` 範囲内・`{d:...}` 構文検証済み・エラー 0件）
+> **合計：200フレーズ**（全11 JSON ファイル横断で ID 重複ゼロ・全12キー移調時フレット `0...22` 範囲内・`{d:...}` 構文検証済み・エラー 0件）
 
 ---
 

@@ -133,6 +133,7 @@ final class AppState {
     var selectedGenreFilter: PhraseGenre? = nil
     var selectedBarCountFilter: Int? = nil
     var favoritesOnlyFilter: Bool = false
+    var selectedBoxID: UUID? = nil
     var pendingPhraseIDToFocus: String? = nil
     var toastMessage: String? = nil
     var audioErrorMessage: String? = nil
@@ -246,7 +247,11 @@ final class AppState {
 
     func previewLick(item: ScaleTipItem) {
         audioErrorMessage = nil
-        let resolved = item.resolvedSteps(root: activeContext.root, instrument: settings.instrument)
+        let resolved = item.resolvedSteps(
+            root: activeContext.root,
+            instrument: settings.instrument,
+            constrainedBox: selectedBox
+        ) ?? item.resolvedSteps(root: activeContext.root, instrument: settings.instrument)
         do {
             isPreviewingLick = true
             activeLickStepIndex = nil
@@ -306,8 +311,40 @@ final class AppState {
         activeLickBPM = nil
     }
 
+    var orderedPositionBoxes: [PositionBox] {
+        settings.positionBoxes.sorted {
+            if $0.startFret != $1.startFret { return $0.startFret < $1.startFret }
+            if $0.endFret != $1.endFret { return $0.endFret < $1.endFret }
+            return $0.id.uuidString < $1.id.uuidString
+        }
+    }
+
+    var selectedBox: PositionBox? {
+        guard let id = selectedBoxID else { return nil }
+        return settings.positionBoxes.first(where: { $0.id == id })
+    }
+
+    var selectedBoxDisplayNumber: String? {
+        guard let id = selectedBoxID,
+              let idx = orderedPositionBoxes.firstIndex(where: { $0.id == id }) else { return nil }
+        return PositionBox.circledNumber(for: idx)
+    }
+
+    func toggleSelectedBox(id: UUID) {
+        selectBox(id: selectedBoxID == id ? nil : id)
+    }
+
+    func selectBox(id: UUID?) {
+        guard selectedBoxID != id else { return }
+        if isPreviewingLick {
+            stopLickPreview()
+        }
+        selectedBoxID = id
+        phraseTipIndex = 0
+    }
+
     var currentAdvice: ImprovAdvice {
-        ImprovAdvisor.advice(
+        let base = ImprovAdvisor.advice(
             context: activeContext,
             superimposition: settings.superimposition,
             voicing: settings.voicing,
@@ -320,6 +357,11 @@ final class AppState {
             favoritesOnly: favoritesOnlyFilter,
             favoriteIDs: Set(settings.favoritePhraseIDs)
         )
+        guard let box = selectedBox else { return base }
+        let filtered = base.items.filter { item in
+            item.resolvedSteps(root: activeContext.root, instrument: settings.instrument, constrainedBox: box) != nil
+        }
+        return ImprovAdvice(primaryTip: base.primaryTip, items: filtered)
     }
 
     var currentPhraseItem: ScaleTipItem? {
@@ -450,6 +492,10 @@ final class AppState {
     }
 
     func removePositionBox(id: UUID) {
+        if selectedBoxID == id {
+            selectedBoxID = nil
+            phraseTipIndex = 0
+        }
         settings.positionBoxes.removeAll { $0.id == id }
     }
 
@@ -471,6 +517,7 @@ final class AppState {
     func resetToDefaults() {
         stopPlayback()
         currentBarIndex = 0
+        selectedBoxID = nil
         settings = PersistedSettings()
         showToast("設定を初期状態に戻しました")
     }

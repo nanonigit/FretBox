@@ -12,6 +12,10 @@ struct LickTabView: View {
     var body: some View {
         let resolved = item.resolvedSteps(
             root: state.activeContext.root,
+            instrument: state.settings.instrument,
+            constrainedBox: state.selectedBox
+        ) ?? item.resolvedSteps(
+            root: state.activeContext.root,
             instrument: state.settings.instrument
         )
         let stringNames = state.settings.instrument == .guitar
@@ -52,6 +56,18 @@ struct LickTabView: View {
                             .fill(theme.accentBlue.opacity(theme.isDark ? 0.24 : 0.14))
                     )
                     .foregroundStyle(theme.isDark ? Color(red: 0.72, green: 0.87, blue: 1.0) : theme.accentBlue)
+
+                if let box = state.selectedBox, let num = state.selectedBoxDisplayNumber {
+                    Text("\(num) \(box.startFret)-\(box.endFret)F 運指")
+                        .font(.system(size: 10 * min(textScale, 1.2), weight: .bold, design: .monospaced))
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 1.5)
+                        .background(
+                            Capsule()
+                                .fill(Color(red: 0.12, green: 0.62, blue: 0.94).opacity(theme.isDark ? 0.28 : 0.16))
+                        )
+                        .foregroundStyle(theme.isDark ? Color(red: 0.50, green: 0.88, blue: 1.0) : Color(red: 0.05, green: 0.48, blue: 0.78))
+                }
 
                 Text(grooveLabel(item.defaultGrooveRhythm))
                     .font(.system(size: 10.5 * min(textScale, 1.2), weight: .semibold))
