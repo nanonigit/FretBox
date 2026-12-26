@@ -143,7 +143,7 @@ struct LickTabView: View {
                     HStack(spacing: 3) {
                         Image(systemName: "repeat")
                             .font(.system(size: 10, weight: .bold))
-                        Text("リピート")
+                        Text("ループ")
                             .font(.system(size: 10.5 * min(textScale, 1.15), weight: .semibold))
                     }
                     .padding(.horizontal, 7)
@@ -161,7 +161,62 @@ struct LickTabView: View {
                     .foregroundStyle(state.loopLickPreview ? theme.accentBlue : theme.secondaryText)
                 }
                 .buttonStyle(.plain)
-                .help("フレーズ試聴をループ再生（無窮動トレーニングに最適）")
+                .help("フレーズ試聴をループ再生（ショートカット: L）")
+
+                // Auto +5 BPM toggle (active when loop is ON)
+                Button {
+                    state.autoTempoUpEnabled.toggle()
+                } label: {
+                    let isOn = state.loopLickPreview && state.autoTempoUpEnabled
+                    let liveLabel: String = {
+                        if state.isPreviewingLick, isOn, let liveBPM = state.activeLickBPM {
+                            return "自動+5 (\(liveBPM))"
+                        }
+                        return "自動+5BPM"
+                    }()
+                    Text(liveLabel)
+                        .font(.system(size: 10 * min(textScale, 1.15), weight: .semibold, design: .monospaced))
+                        .padding(.horizontal, 6.5)
+                        .padding(.vertical, 4)
+                        .background(
+                            RoundedRectangle(cornerRadius: 5)
+                                .fill(isOn
+                                      ? Color.orange.opacity(theme.isDark ? 0.28 : 0.16)
+                                      : theme.controlBackground)
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 5)
+                                        .stroke(isOn ? Color.orange.opacity(0.85) : theme.controlBorder, lineWidth: 1)
+                                )
+                        )
+                        .foregroundStyle(isOn ? Color.orange : theme.secondaryText)
+                }
+                .buttonStyle(.plain)
+                .disabled(!state.loopLickPreview)
+                .opacity(state.loopLickPreview ? 1.0 : 0.45)
+                .help("ループON時、2周ごとに自動で +5 BPM（上限 200 BPM）")
+
+                // 4-beat count-in toggle
+                Button {
+                    state.countInEnabled.toggle()
+                } label: {
+                    Text("カウント")
+                        .font(.system(size: 10 * min(textScale, 1.15), weight: .semibold))
+                        .padding(.horizontal, 6.5)
+                        .padding(.vertical, 4)
+                        .background(
+                            RoundedRectangle(cornerRadius: 5)
+                                .fill(state.countInEnabled
+                                      ? theme.accentBlue.opacity(theme.isDark ? 0.30 : 0.16)
+                                      : theme.controlBackground)
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 5)
+                                        .stroke(state.countInEnabled ? theme.accentBlue : theme.controlBorder, lineWidth: 1)
+                                )
+                        )
+                        .foregroundStyle(state.countInEnabled ? theme.accentBlue : theme.secondaryText)
+                }
+                .buttonStyle(.plain)
+                .help("試聴開始前に1小節（4拍）のカウントインクリックを鳴らす")
 
                 Button {
                     if state.isPreviewingLick {
@@ -388,14 +443,27 @@ struct LickTabView: View {
                         .position(x: (leftLabelWidth - 4) / 2, y: topPad + CGFloat(sIdx) * stringSpacing)
                 }
 
-                // Beat markers on top + Fret number pills on strings
+                // Beat markers on top + Active step vertical playhead + Fret number pills on strings
                 ForEach(rowSteps) { step in
                     let x = stepX(step)
+                    let isActiveStep = state.isPreviewingLick && state.activeLickStepIndex == step.id
+
+                    if isActiveStep {
+                        RoundedRectangle(cornerRadius: 4)
+                            .fill(theme.accentBlue.opacity(theme.isDark ? 0.24 : 0.16))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 4)
+                                    .stroke(theme.accentBlue.opacity(0.75), lineWidth: 1.2)
+                            )
+                            .frame(width: 24, height: staffHeight + 18)
+                            .position(x: x, y: topPad + staffHeight * 0.5)
+                            .allowsHitTesting(false)
+                    }
 
                     if let beatLabel = beatLabelText(for: step.beatPosition, rhythm: step.rhythm) {
                         Text(beatLabel)
-                            .font(.system(size: 9.5 * min(textScale, 1.2), weight: beatLabel.first?.isNumber == true ? .bold : .medium, design: .monospaced))
-                            .foregroundStyle(beatLabel.first?.isNumber == true ? theme.accentBlue : theme.secondaryText.opacity(0.75))
+                            .font(.system(size: 9.5 * min(textScale, 1.2), weight: (isActiveStep || beatLabel.first?.isNumber == true) ? .bold : .medium, design: .monospaced))
+                            .foregroundStyle(isActiveStep ? Color.orange : (beatLabel.first?.isNumber == true ? theme.accentBlue : theme.secondaryText.opacity(0.75)))
                             .position(x: x, y: 7)
                     }
 
@@ -403,15 +471,18 @@ struct LickTabView: View {
                         // Crisp rest symbol centered on staff
                         Text(restSymbol(for: step.rhythm))
                             .font(.system(size: 14 * min(textScale, 1.2), weight: .bold))
-                            .foregroundStyle(theme.secondaryText)
+                            .foregroundStyle(isActiveStep ? Color.orange : theme.secondaryText)
                             .padding(.horizontal, 3)
                             .background(theme.cardBackground)
                             .position(x: x, y: topPad + staffHeight * 0.5)
                     } else {
                         ForEach(Array(step.notes.enumerated()), id: \.offset) { _, note in
                             let y = topPad + CGFloat(note.stringIndex) * stringSpacing
-                            tabNoteBadge(note: note, showDegrees: showDegrees)
+                            tabNoteBadge(note: note, showDegrees: showDegrees, isPlayingNow: isActiveStep)
+                                .scaleEffect(isActiveStep ? 1.16 : 1.0)
+                                .shadow(color: isActiveStep ? Color.orange.opacity(0.85) : .clear, radius: isActiveStep ? 5 : 0)
                                 .position(x: x, y: showDegrees ? (y + 3.5) : y)
+                                .animation(.easeOut(duration: 0.08), value: isActiveStep)
                         }
                     }
                 }
@@ -466,7 +537,7 @@ struct LickTabView: View {
     }
 
     @ViewBuilder
-    private func tabNoteBadge(note: ResolvedLickNote, showDegrees: Bool) -> some View {
+    private func tabNoteBadge(note: ResolvedLickNote, showDegrees: Bool, isPlayingNow: Bool = false) -> some View {
         let info = noteRole(for: note)
         let highlight = state.tabColorHighlight
         let rootRed = Color(red: 0.88, green: 0.23, blue: 0.23)
@@ -474,6 +545,7 @@ struct LickTabView: View {
         let overlayCyan = theme.isDark ? Color(red: 0.28, green: 0.84, blue: 0.94) : Color(red: 0.05, green: 0.52, blue: 0.68)
 
         let textColor: Color = {
+            if isPlayingNow { return .white }
             if info.role == .ghost { return theme.secondaryText }
             guard highlight else { return theme.primaryText }
             switch info.role {
@@ -485,6 +557,7 @@ struct LickTabView: View {
         }()
 
         let badgeFill: Color = {
+            if isPlayingNow { return Color.orange }
             guard highlight else { return theme.cardBackground }
             switch info.role {
             case .root: return rootRed
@@ -495,6 +568,7 @@ struct LickTabView: View {
         }()
 
         let badgeBorder: Color = {
+            if isPlayingNow { return Color.white.opacity(0.9) }
             guard highlight else { return .clear }
             switch info.role {
             case .root: return rootRed

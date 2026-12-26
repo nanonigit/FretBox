@@ -46,6 +46,44 @@ public enum ClickSound: String, CaseIterable, Codable, Sendable, Identifiable {
     }
 }
 
+public enum ClickPattern: String, CaseIterable, Codable, Sendable, Identifiable {
+    case allBeats
+    case backbeat24
+    case gapBar4
+
+    public var id: String { rawValue }
+
+    public var displayName: String {
+        switch self {
+        case .allBeats: return "全拍"
+        case .backbeat24: return "2・4拍"
+        case .gapBar4: return "ギャップ(3鳴1休)"
+        }
+    }
+
+    /// Returns whether the click should sound on `beatIndex` (0...3) of `barSequenceIndex` (0-based running bar count).
+    public func shouldSoundClick(beatIndex: Int, barSequenceIndex: Int) -> Bool {
+        switch self {
+        case .allBeats:
+            return true
+        case .backbeat24:
+            return beatIndex == 1 || beatIndex == 3
+        case .gapBar4:
+            return (barSequenceIndex % 4) != 3
+        }
+    }
+
+    /// Returns whether drums should sound on `barSequenceIndex` (supports 4th-bar silent break in gap mode).
+    public func shouldSoundDrums(barSequenceIndex: Int) -> Bool {
+        switch self {
+        case .gapBar4:
+            return (barSequenceIndex % 4) != 3
+        case .allBeats, .backbeat24:
+            return true
+        }
+    }
+}
+
 public enum GrooveFeel: String, CaseIterable, Codable, Sendable, Identifiable {
     case straight
     case shuffle
@@ -83,6 +121,7 @@ public struct BackingAudioConfig: Equatable, Sendable {
     public var rhythmMode: RhythmMode
     public var rhythmVolume: Float
     public var clickSound: ClickSound
+    public var clickPattern: ClickPattern
     public var accentBeatOne: Bool
     public var grooveFeel: GrooveFeel
 
@@ -99,6 +138,7 @@ public struct BackingAudioConfig: Equatable, Sendable {
         rhythmMode: RhythmMode = .click,
         rhythmVolume: Float = 0.8,
         clickSound: ClickSound = .electronic,
+        clickPattern: ClickPattern = .allBeats,
         accentBeatOne: Bool = true,
         grooveFeel: GrooveFeel = .straight
     ) {
@@ -114,6 +154,7 @@ public struct BackingAudioConfig: Equatable, Sendable {
         self.rhythmMode = rhythmMode
         self.rhythmVolume = min(max(rhythmVolume, 0), 1)
         self.clickSound = clickSound
+        self.clickPattern = clickPattern
         self.accentBeatOne = accentBeatOne
         self.grooveFeel = grooveFeel
     }
@@ -158,6 +199,7 @@ private final class SynthRenderState: @unchecked Sendable {
     // Sequencer timing (8th-note subdivisions: 8 steps per 4/4 bar)
     var samplesUntilNextSubdivision: Double = 0
     var currentBarIndex: Int = 0
+    var barSequenceIndex: Int = 0
     var currentSubdivision: Int = 0 // 0...7 (even = quarter-note beats 0..3)
 
     // Organ 4-voice additive synth with smooth close-voicing voice leading
@@ -202,6 +244,7 @@ private final class SynthRenderState: @unchecked Sendable {
 
     func resetTransport(startingBar: Int = 0) {
         currentBarIndex = max(0, min(startingBar, max(0, config.bars.count - 1)))
+        barSequenceIndex = 0
         currentSubdivision = 0
         samplesUntilNextSubdivision = 0
         organEnv = 0
@@ -302,11 +345,11 @@ private final class SynthRenderState: @unchecked Sendable {
             bassEnv = 0
         }
 
-        // 3. Rhythm (Click or Drums)
+        // 3. Rhythm (Click or Drums) with ClickPattern support (all beats / 2&4 backbeat / 3-on 1-gap)
         if config.rhythmEnabled {
             switch config.rhythmMode {
             case .click:
-                if isQuarterBeat {
+                if isQuarterBeat && config.clickPattern.shouldSoundClick(beatIndex: beatIndex, barSequenceIndex: barSequenceIndex) {
                     let accent = (beatIndex == 0 && config.accentBeatOne)
                     clickIsWoodblock = (config.clickSound == .woodblock)
                     if clickIsWoodblock {
@@ -322,18 +365,20 @@ private final class SynthRenderState: @unchecked Sendable {
                 }
 
             case .drums:
-                // Hi-hat on every 8th note
-                hatEnv = isQuarterBeat ? 0.55 : 0.30
-                // Kick on beats 1 and 3
-                if isQuarterBeat && (beatIndex == 0 || beatIndex == 2) {
-                    kickEnv = (beatIndex == 0) ? 1.0 : 0.88
-                    kickPitchEnv = 1.0
-                    kickPhase = 0
-                }
-                // Snare on beats 2 and 4
-                if isQuarterBeat && (beatIndex == 1 || beatIndex == 3) {
-                    snareEnv = 0.90
-                    snarePhase = 0
+                if config.clickPattern.shouldSoundDrums(barSequenceIndex: barSequenceIndex) {
+                    // Hi-hat on every 8th note
+                    hatEnv = isQuarterBeat ? 0.55 : 0.30
+                    // Kick on beats 1 and 3
+                    if isQuarterBeat && (beatIndex == 0 || beatIndex == 2) {
+                        kickEnv = (beatIndex == 0) ? 1.0 : 0.88
+                        kickPitchEnv = 1.0
+                        kickPhase = 0
+                    }
+                    // Snare on beats 2 and 4
+                    if isQuarterBeat && (beatIndex == 1 || beatIndex == 3) {
+                        snareEnv = 0.90
+                        snarePhase = 0
+                    }
                 }
             }
         }
@@ -353,6 +398,7 @@ private final class SynthRenderState: @unchecked Sendable {
         if currentSubdivision >= 8 {
             currentSubdivision = 0
             currentBarIndex = (currentBarIndex + 1) % config.bars.count
+            barSequenceIndex += 1
         }
         samplesUntilNextSubdivision += samplesPerBeat * subdivisionBeats
     }
@@ -567,10 +613,20 @@ private final class LickPreviewState: @unchecked Sendable {
 
     var sampleRate: Double = 44100.0
     var steps: [ResolvedLickStep] = []
+    var baseBPM: Double = 108.0
     var bpm: Double = 108.0
     var grooveFeel: GrooveFeel = .straight
     var instrument: Instrument = .guitar
     var loop: Bool = false
+    var autoTempoUp: Bool = false
+    var autoTempoUpStep: Int = 5
+    var loopsPerRamp: Int = 2
+    var maxBpm: Double = 200.0
+    var completedLoops: Int = 0
+    var countInBeatsRemaining: Int = 0
+    var countInClickPhase: Double = 0
+    var countInClickFreq: Double = 1040.0
+    var countInClickEnv: Double = 0
     var currentStepIndex: Int = 0
     var samplesUntilNextStep: Double = 0
     var isPlaying: Bool = false
@@ -578,14 +634,35 @@ private final class LickPreviewState: @unchecked Sendable {
     var activeVoiceCount: Int = 0
     var rngState: UInt64 = 0x517CC1B727220A95
     var prevNoise: Double = 0
+    var onStepChanged: (@Sendable (Int?) -> Void)?
+    var onBPMChanged: (@Sendable (Double) -> Void)?
     var onFinished: (@Sendable () -> Void)?
 
-    func load(steps: [ResolvedLickStep], bpm: Double, grooveFeel: GrooveFeel, instrument: Instrument, loop: Bool) {
+    func load(
+        steps: [ResolvedLickStep],
+        bpm: Double,
+        grooveFeel: GrooveFeel,
+        instrument: Instrument,
+        loop: Bool,
+        autoTempoUp: Bool,
+        autoTempoUpStep: Int,
+        loopsPerRamp: Int,
+        maxBpm: Double,
+        countIn: Bool
+    ) {
         self.steps = steps
-        self.bpm = min(max(bpm, 40), 300)
+        self.baseBPM = min(max(bpm, 40), 300)
+        self.bpm = self.baseBPM
         self.grooveFeel = grooveFeel
         self.instrument = instrument
         self.loop = loop
+        self.autoTempoUp = autoTempoUp
+        self.autoTempoUpStep = max(1, autoTempoUpStep)
+        self.loopsPerRamp = max(1, loopsPerRamp)
+        self.maxBpm = max(self.baseBPM, min(maxBpm, 300))
+        self.completedLoops = 0
+        self.countInBeatsRemaining = countIn ? 4 : 0
+        self.countInClickEnv = 0
         self.currentStepIndex = 0
         self.samplesUntilNextStep = 0
         self.activeVoiceCount = 0
@@ -605,31 +682,66 @@ private final class LickPreviewState: @unchecked Sendable {
         guard isPlaying else { return 0 }
 
         if samplesUntilNextStep <= 0 {
-            if currentStepIndex >= steps.count {
-                if loop && !steps.isEmpty {
-                    currentStepIndex = 0
-                } else {
-                    let anyRinging = (0..<activeVoiceCount).contains(where: { voices[$0].env >= 0.008 })
-                    if !anyRinging {
-                        isPlaying = false
-                        if let cb = onFinished {
-                            DispatchQueue.main.async { cb() }
+            if countInBeatsRemaining > 0 {
+                // 4-beat count-in click before first loop
+                let isAccent = (countInBeatsRemaining == 4)
+                countInClickFreq = isAccent ? 1320.0 : 880.0
+                countInClickPhase = 0
+                countInClickEnv = isAccent ? 0.95 : 0.72
+                countInBeatsRemaining -= 1
+                samplesUntilNextStep = (60.0 / bpm) * sampleRate
+                if let stepCb = onStepChanged {
+                    DispatchQueue.main.async { stepCb(nil) }
+                }
+            } else {
+                if currentStepIndex >= steps.count {
+                    if loop && !steps.isEmpty {
+                        completedLoops += 1
+                        let nextBPM = LickPreviewPlayer.effectivePreviewBPM(
+                            baseBPM: baseBPM,
+                            completedLoops: completedLoops,
+                            autoTempoUp: autoTempoUp,
+                            stepBPM: autoTempoUpStep,
+                            loopsPerRamp: loopsPerRamp,
+                            maxBPM: maxBpm
+                        )
+                        if abs(nextBPM - bpm) > 0.01 {
+                            bpm = nextBPM
+                            if let bpmCb = onBPMChanged {
+                                let reported = nextBPM
+                                DispatchQueue.main.async { bpmCb(reported) }
+                            }
                         }
-                        return 0
+                        currentStepIndex = 0
+                    } else {
+                        let anyRinging = (0..<activeVoiceCount).contains(where: { voices[$0].env >= 0.008 })
+                        if !anyRinging {
+                            isPlaying = false
+                            if let stepCb = onStepChanged {
+                                DispatchQueue.main.async { stepCb(nil) }
+                            }
+                            if let cb = onFinished {
+                                DispatchQueue.main.async { cb() }
+                            }
+                            return 0
+                        }
                     }
                 }
-            }
-            if currentStepIndex < steps.count {
-                let step = steps[currentStepIndex]
-                let stepBeats: Double
-                if grooveFeel == .shuffle && step.rhythm == .eighth {
-                    let frac = step.beatPosition - floor(step.beatPosition)
-                    let isDownbeat = frac < 0.25
-                    stepBeats = grooveFeel.eighthSubdivisionBeats(isDownbeat: isDownbeat)
-                } else {
-                    stepBeats = step.rhythm.beats
-                }
-                let durationSec = max(stepBeats * (60.0 / bpm), 0.10)
+                if currentStepIndex < steps.count {
+                    let triggeredIndex = currentStepIndex
+                    if let stepCb = onStepChanged {
+                        DispatchQueue.main.async { stepCb(triggeredIndex) }
+                    }
+                    let step = steps[currentStepIndex]
+                    let stepBeats: Double
+                    if grooveFeel == .shuffle && step.rhythm == .eighth {
+                        let frac = step.beatPosition - floor(step.beatPosition)
+                        let isDownbeat = frac < 0.25
+                        stepBeats = grooveFeel.eighthSubdivisionBeats(isDownbeat: isDownbeat)
+                    } else {
+                        stepBeats = step.rhythm.beats
+                    }
+                    let durationSec = max(stepBeats * (60.0 / bpm), 0.10)
 
                 if step.notes.isEmpty {
                     // Rest: smoothly damp any ringing notes for crisp silence/pocket
@@ -698,14 +810,22 @@ private final class LickPreviewState: @unchecked Sendable {
                         }
                     }
                 }
-                samplesUntilNextStep = durationSec * sampleRate
-                currentStepIndex += 1
+                    samplesUntilNextStep = durationSec * sampleRate
+                    currentStepIndex += 1
+                }
             }
         }
         samplesUntilNextStep -= 1.0
 
         let twoPi = Double.pi * 2.0
         var mix: Double = 0
+
+        if countInClickEnv > 0.0005 {
+            countInClickPhase += twoPi * countInClickFreq / sampleRate
+            if countInClickPhase > twoPi { countInClickPhase -= twoPi }
+            mix += sin(countInClickPhase) * countInClickEnv * 0.45
+            countInClickEnv *= exp(-1.0 / (0.016 * sampleRate))
+        }
         for i in 0..<activeVoiceCount where voices[i].env > 0.0005 {
             if voices[i].attackEnv < 1.0 {
                 voices[i].attackEnv = min(1.0, voices[i].attackEnv + voices[i].attackStep)
@@ -773,18 +893,54 @@ public final class LickPreviewPlayer: @unchecked Sendable {
         stop()
     }
 
+    public static func effectivePreviewBPM(
+        baseBPM: Double,
+        completedLoops: Int,
+        autoTempoUp: Bool,
+        stepBPM: Int = 5,
+        loopsPerRamp: Int = 2,
+        maxBPM: Double = 200.0
+    ) -> Double {
+        let clampedBase = min(max(baseBPM, 40.0), 300.0)
+        guard autoTempoUp, completedLoops > 0 else { return clampedBase }
+        let safeLoopsPerRamp = max(1, loopsPerRamp)
+        let rampSteps = completedLoops / safeLoopsPerRamp
+        let cap = max(clampedBase, min(maxBPM, 300.0))
+        return min(cap, clampedBase + Double(rampSteps * max(1, stepBPM)))
+    }
+
     public func play(
         steps: [ResolvedLickStep],
         bpm: Double,
         grooveFeel: GrooveFeel = .straight,
         instrument: Instrument = .guitar,
         loop: Bool = false,
+        autoTempoUp: Bool = false,
+        autoTempoUpStep: Int = 5,
+        loopsPerRamp: Int = 2,
+        maxBpm: Double = 200.0,
+        countIn: Bool = false,
+        onStepChanged: (@Sendable (Int?) -> Void)? = nil,
+        onBPMChanged: (@Sendable (Double) -> Void)? = nil,
         onFinished: (@Sendable () -> Void)? = nil
     ) throws {
         configureIfNeeded()
         stateLock.withLock { state in
+            state.onStepChanged = onStepChanged
+            state.onBPMChanged = onBPMChanged
             state.onFinished = onFinished
-            state.load(steps: steps, bpm: bpm, grooveFeel: grooveFeel, instrument: instrument, loop: loop)
+            state.load(
+                steps: steps,
+                bpm: bpm,
+                grooveFeel: grooveFeel,
+                instrument: instrument,
+                loop: loop,
+                autoTempoUp: autoTempoUp,
+                autoTempoUpStep: autoTempoUpStep,
+                loopsPerRamp: loopsPerRamp,
+                maxBpm: maxBpm,
+                countIn: countIn
+            )
         }
         if !engine.isRunning {
             try engine.start()
@@ -797,12 +953,23 @@ public final class LickPreviewPlayer: @unchecked Sendable {
         }
     }
 
-    public func stop() {
+    public func setAutoTempoUp(_ enabled: Bool) {
         stateLock.withLock { state in
+            state.autoTempoUp = enabled
+        }
+    }
+
+    public func stop() {
+        let stepCb: (@Sendable (Int?) -> Void)? = stateLock.withLock { state in
             state.isPlaying = false
+            state.countInBeatsRemaining = 0
+            return state.onStepChanged
         }
         if engine.isRunning {
             engine.pause()
+        }
+        if let stepCb {
+            DispatchQueue.main.async { stepCb(nil) }
         }
     }
 

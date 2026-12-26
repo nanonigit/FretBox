@@ -484,4 +484,73 @@ struct MusicTheoryTests {
         #expect(ScaleType.mixolydian.recommendedChordQuality == .dom7)
         #expect(ScaleType.locrian.recommendedChordQuality == .m7b5)
     }
+
+    @Test("ClickPattern gates beats accurately for allBeats, backbeat24, and gapBar4")
+    func clickPatternBeatGating() {
+        // All beats: every beat in every bar sounds
+        for bar in 0..<8 {
+            for beat in 0..<4 {
+                #expect(ClickPattern.allBeats.shouldSoundClick(beatIndex: beat, barSequenceIndex: bar))
+            }
+        }
+
+        // Backbeat 2 & 4 (0-indexed beats 1 and 3 only)
+        for bar in 0..<4 {
+            #expect(!ClickPattern.backbeat24.shouldSoundClick(beatIndex: 0, barSequenceIndex: bar))
+            #expect(ClickPattern.backbeat24.shouldSoundClick(beatIndex: 1, barSequenceIndex: bar))
+            #expect(!ClickPattern.backbeat24.shouldSoundClick(beatIndex: 2, barSequenceIndex: bar))
+            #expect(ClickPattern.backbeat24.shouldSoundClick(beatIndex: 3, barSequenceIndex: bar))
+        }
+
+        // Gap click (3 bars on, 4th bar muted — both click and drums)
+        for beat in 0..<4 {
+            #expect(ClickPattern.gapBar4.shouldSoundClick(beatIndex: beat, barSequenceIndex: 0))
+            #expect(ClickPattern.gapBar4.shouldSoundClick(beatIndex: beat, barSequenceIndex: 1))
+            #expect(ClickPattern.gapBar4.shouldSoundClick(beatIndex: beat, barSequenceIndex: 2))
+            #expect(!ClickPattern.gapBar4.shouldSoundClick(beatIndex: beat, barSequenceIndex: 3))
+            #expect(ClickPattern.gapBar4.shouldSoundClick(beatIndex: beat, barSequenceIndex: 4))
+            #expect(!ClickPattern.gapBar4.shouldSoundClick(beatIndex: beat, barSequenceIndex: 7))
+        }
+        #expect(ClickPattern.gapBar4.shouldSoundDrums(barSequenceIndex: 2))
+        #expect(!ClickPattern.gapBar4.shouldSoundDrums(barSequenceIndex: 3))
+    }
+
+    @Test("LickPreviewPlayer auto-tempo-up ramps +5 BPM every 2 loops and clamps at maxBPM")
+    func lickPreviewAutoTempoUpCalculation() {
+        // Off: stays at baseBPM
+        #expect(LickPreviewPlayer.effectivePreviewBPM(baseBPM: 100, completedLoops: 6, autoTempoUp: false) == 100)
+
+        // On: +5 every 2 loops
+        #expect(LickPreviewPlayer.effectivePreviewBPM(baseBPM: 100, completedLoops: 0, autoTempoUp: true) == 100)
+        #expect(LickPreviewPlayer.effectivePreviewBPM(baseBPM: 100, completedLoops: 1, autoTempoUp: true) == 100)
+        #expect(LickPreviewPlayer.effectivePreviewBPM(baseBPM: 100, completedLoops: 2, autoTempoUp: true) == 105)
+        #expect(LickPreviewPlayer.effectivePreviewBPM(baseBPM: 100, completedLoops: 3, autoTempoUp: true) == 105)
+        #expect(LickPreviewPlayer.effectivePreviewBPM(baseBPM: 100, completedLoops: 4, autoTempoUp: true) == 110)
+
+        // Clamps cleanly at maxBPM (200)
+        #expect(LickPreviewPlayer.effectivePreviewBPM(baseBPM: 195, completedLoops: 10, autoTempoUp: true, maxBPM: 200) == 200)
+    }
+
+    @Test("Resolved lick step coordinates sync accurately with fretboard pitch classes")
+    func lickStepFretboardCoordinateSync() {
+        let db = PhraseDatabase.shared
+        let sampleGuitar = db.singlePhrases.first(where: { $0.instrument == .guitar })!
+        let sampleBass = db.singlePhrases.first(where: { $0.instrument == .bass })!
+
+        for record in [sampleGuitar, sampleBass] {
+            for key in [PitchClass.c, .e, .a] {
+                let item = record.toScaleTipItem(root: key, preferFlat: key.prefersFlats, labelMode: .degree)
+                let resolved = item.resolvedSteps(root: key, instrument: record.instrument)
+                for step in resolved {
+                    for note in step.notes {
+                        #expect(note.stringIndex >= 0 && note.stringIndex < record.instrument.stringCount)
+                        #expect(note.fret >= 0 && note.fret <= 22)
+                        let boardPC = record.instrument.pitchClass(stringIndex: note.stringIndex, fret: note.fret)
+                        let midiPC = PitchClass(rawValue: ((note.midiNote % 12) + 12) % 12)
+                        #expect(boardPC == midiPC)
+                    }
+                }
+            }
+        }
+    }
 }

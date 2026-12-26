@@ -84,6 +84,30 @@ struct FretboardView: View {
                             )
                             .allowsHitTesting(false)
 
+                            // 3.5. Live lick preview active note pulse rings
+                            if state.isPreviewingLick && !state.activeLickNotes.isEmpty {
+                                let pulseSize = min(min(cellWidth * 0.92, rowHeight * 0.92), 34.0)
+                                ForEach(Array(state.activeLickNotes.enumerated()), id: \.offset) { _, pos in
+                                    if pos.stringIndex >= 0 && pos.stringIndex < stringCount && pos.fret >= 0 && pos.fret <= maxFret {
+                                        Circle()
+                                            .fill(Color.orange.opacity(0.28))
+                                            .overlay(
+                                                Circle()
+                                                    .stroke(Color.orange, lineWidth: 2.8)
+                                            )
+                                            .shadow(color: Color.orange.opacity(0.85), radius: 6)
+                                            .frame(width: pulseSize, height: pulseSize)
+                                            .position(
+                                                x: (CGFloat(pos.fret) + 0.5) * cellWidth,
+                                                y: (CGFloat(pos.stringIndex) + 0.5) * rowHeight
+                                            )
+                                            .transition(.scale(scale: 0.75).combined(with: .opacity))
+                                    }
+                                }
+                                .allowsHitTesting(false)
+                                .animation(.easeOut(duration: 0.08), value: state.activeLickStepIndex)
+                            }
+
                             // 4. Existing interactive PositionBoxes
                             ForEach(state.settings.positionBoxes) { box in
                                 if box.startFret <= maxFret {

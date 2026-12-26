@@ -57,6 +57,9 @@ final class AppState {
     private static let storageKey = "com.nanonigit.FretBox.settings.v8"
     private static let tabColorKey = "com.nanonigit.FretBox.tabColorHighlight"
     private static let tabDegreeKey = "com.nanonigit.FretBox.tabShowDegrees"
+    private static let clickPatternKey = "com.nanonigit.FretBox.clickPattern"
+    private static let phraseTipIndexKey = "com.nanonigit.FretBox.phraseTipIndex"
+    private static let countInKey = "com.nanonigit.FretBox.countInEnabled"
 
     private let audioEngine = BackingAudioEngine()
     private let lickPreviewPlayer = LickPreviewPlayer()
@@ -84,6 +87,31 @@ final class AppState {
     var loopLickPreview: Bool = false {
         didSet {
             lickPreviewPlayer.setLoop(loopLickPreview)
+        }
+    }
+    var autoTempoUpEnabled: Bool = false {
+        didSet {
+            lickPreviewPlayer.setAutoTempoUp(autoTempoUpEnabled)
+        }
+    }
+    var countInEnabled: Bool = false {
+        didSet {
+            UserDefaults.standard.set(countInEnabled, forKey: Self.countInKey)
+        }
+    }
+    var activeLickStepIndex: Int? = nil
+    var activeLickNotes: [(stringIndex: Int, fret: Int)] = []
+    var activeLickBPM: Int? = nil
+
+    var clickPattern: ClickPattern = .allBeats {
+        didSet {
+            UserDefaults.standard.set(clickPattern.rawValue, forKey: Self.clickPatternKey)
+            syncAudioConfig()
+        }
+    }
+    var phraseTipIndex: Int = 0 {
+        didSet {
+            UserDefaults.standard.set(phraseTipIndex, forKey: Self.phraseTipIndexKey)
         }
     }
     var tabColorHighlight: Bool = true {
@@ -123,6 +151,16 @@ final class AppState {
         }
         if let savedDeg = UserDefaults.standard.object(forKey: Self.tabDegreeKey) as? Bool {
             self.tabShowDegrees = savedDeg
+        }
+        if let savedPatternRaw = UserDefaults.standard.string(forKey: Self.clickPatternKey),
+           let savedPattern = ClickPattern(rawValue: savedPatternRaw) {
+            self.clickPattern = savedPattern
+        }
+        if let savedTipIdx = UserDefaults.standard.object(forKey: Self.phraseTipIndexKey) as? Int {
+            self.phraseTipIndex = savedTipIdx
+        }
+        if let savedCountIn = UserDefaults.standard.object(forKey: Self.countInKey) as? Bool {
+            self.countInEnabled = savedCountIn
         }
 
         audioEngine.setOnBeat { [weak self] barIndex, beatIndex in
@@ -211,19 +249,51 @@ final class AppState {
         let resolved = item.resolvedSteps(root: activeContext.root, instrument: settings.instrument)
         do {
             isPreviewingLick = true
+            activeLickStepIndex = nil
+            activeLickNotes = []
+            activeLickBPM = settings.bpm
             try lickPreviewPlayer.play(
                 steps: resolved,
                 bpm: Double(settings.bpm),
                 grooveFeel: settings.grooveFeel,
                 instrument: settings.instrument,
-                loop: loopLickPreview
-            ) { [weak self] in
-                Task { @MainActor [weak self] in
-                    self?.isPreviewingLick = false
+                loop: loopLickPreview,
+                autoTempoUp: autoTempoUpEnabled,
+                autoTempoUpStep: 5,
+                loopsPerRamp: 2,
+                maxBpm: 200.0,
+                countIn: countInEnabled,
+                onStepChanged: { [weak self] stepIdx in
+                    Task { @MainActor [weak self] in
+                        guard let self, self.isPreviewingLick else { return }
+                        self.activeLickStepIndex = stepIdx
+                        if let idx = stepIdx, resolved.indices.contains(idx) {
+                            self.activeLickNotes = resolved[idx].notes.map { ($0.stringIndex, $0.fret) }
+                        } else {
+                            self.activeLickNotes = []
+                        }
+                    }
+                },
+                onBPMChanged: { [weak self] newBPM in
+                    Task { @MainActor [weak self] in
+                        guard let self, self.isPreviewingLick else { return }
+                        self.activeLickBPM = Int(newBPM.rounded())
+                    }
+                },
+                onFinished: { [weak self] in
+                    Task { @MainActor [weak self] in
+                        self?.isPreviewingLick = false
+                        self?.activeLickStepIndex = nil
+                        self?.activeLickNotes = []
+                        self?.activeLickBPM = nil
+                    }
                 }
-            }
+            )
         } catch {
             isPreviewingLick = false
+            activeLickStepIndex = nil
+            activeLickNotes = []
+            activeLickBPM = nil
             audioErrorMessage = "フレーズの試聴を開始できませんでした: \(error.localizedDescription)"
         }
     }
@@ -231,6 +301,53 @@ final class AppState {
     func stopLickPreview() {
         lickPreviewPlayer.stop()
         isPreviewingLick = false
+        activeLickStepIndex = nil
+        activeLickNotes = []
+        activeLickBPM = nil
+    }
+
+    var currentAdvice: ImprovAdvice {
+        ImprovAdvisor.advice(
+            context: activeContext,
+            superimposition: settings.superimposition,
+            voicing: settings.voicing,
+            displayMode: settings.displayMode,
+            labelMode: settings.labelMode,
+            instrument: settings.instrument,
+            overlayScale: settings.overlayEnabled ? settings.overlayScale : nil,
+            genreFilter: selectedGenreFilter,
+            barCountFilter: selectedBarCountFilter,
+            favoritesOnly: favoritesOnlyFilter,
+            favoriteIDs: Set(settings.favoritePhraseIDs)
+        )
+    }
+
+    var currentPhraseItem: ScaleTipItem? {
+        let items = currentAdvice.items
+        guard !items.isEmpty else { return nil }
+        let safeIdx = ((phraseTipIndex % items.count) + items.count) % items.count
+        return items[safeIdx]
+    }
+
+    func stepPhrase(by delta: Int) {
+        let count = currentAdvice.items.count
+        guard count > 0 else { return }
+        if isPreviewingLick {
+            stopLickPreview()
+        }
+        phraseTipIndex = (((phraseTipIndex + delta) % count) + count) % count
+    }
+
+    func toggleCurrentLickPreview() {
+        if isPreviewingLick {
+            stopLickPreview()
+        } else if let item = currentPhraseItem {
+            previewLick(item: item)
+        }
+    }
+
+    func transposeKey(by semitones: Int) {
+        settings.key = settings.key.transposed(by: semitones)
     }
 
     func selectBar(_ index: Int) {
@@ -394,6 +511,7 @@ final class AppState {
             rhythmMode: settings.rhythmMode,
             rhythmVolume: Float(settings.rhythmVolume / 100.0),
             clickSound: settings.clickSound,
+            clickPattern: clickPattern,
             accentBeatOne: settings.accentBeatOne,
             grooveFeel: settings.grooveFeel
         )

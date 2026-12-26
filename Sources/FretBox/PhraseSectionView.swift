@@ -5,28 +5,15 @@ struct PhraseSectionView: View {
     @Bindable var state: AppState
     @Environment(\.colorScheme) private var colorScheme
 
-    @AppStorage("com.nanonigit.FretBox.phraseTipIndex") private var tipIndex: Int = 0
     @AppStorage("com.nanonigit.FretBox.showLickTab") private var showLickTab: Bool = true
 
     private var theme: AppTheme { AppTheme(colorScheme: colorScheme) }
     private var textScale: CGFloat { state.settings.textSize.scale }
 
     var body: some View {
-        let advice = ImprovAdvisor.advice(
-            context: state.activeContext,
-            superimposition: state.settings.superimposition,
-            voicing: state.settings.voicing,
-            displayMode: state.settings.displayMode,
-            labelMode: state.settings.labelMode,
-            instrument: state.settings.instrument,
-            overlayScale: state.settings.overlayEnabled ? state.settings.overlayScale : nil,
-            genreFilter: state.selectedGenreFilter,
-            barCountFilter: state.selectedBarCountFilter,
-            favoritesOnly: state.favoritesOnlyFilter,
-            favoriteIDs: Set(state.settings.favoritePhraseIDs)
-        )
+        let advice = state.currentAdvice
         let tipCount = max(advice.items.count, 1)
-        let safeTipIndex = ((tipIndex % tipCount) + tipCount) % tipCount
+        let safeTipIndex = ((state.phraseTipIndex % tipCount) + tipCount) % tipCount
         let currentItem = advice.items.isEmpty ? nil : advice.items[safeTipIndex]
 
         HStack(alignment: .top, spacing: 12) {
@@ -44,7 +31,7 @@ struct PhraseSectionView: View {
                         HStack(alignment: .center, spacing: 8) {
                             HStack(spacing: 3) {
                                 Button {
-                                    tipIndex = (safeTipIndex - 1 + tipCount) % tipCount
+                                    state.stepPhrase(by: -1)
                                 } label: {
                                     Text("◁")
                                         .font(.system(size: 11 * min(textScale, 1.25), weight: .bold))
@@ -65,7 +52,7 @@ struct PhraseSectionView: View {
                                     .frame(minWidth: 28)
 
                                 Button {
-                                    tipIndex = (safeTipIndex + 1) % tipCount
+                                    state.stepPhrase(by: 1)
                                 } label: {
                                     Text("▷")
                                         .font(.system(size: 11 * min(textScale, 1.25), weight: .bold))
@@ -87,7 +74,7 @@ struct PhraseSectionView: View {
                                     let active = state.selectedBarCountFilter == barVal
                                     Button {
                                         state.selectedBarCountFilter = barVal
-                                        tipIndex = 0
+                                        state.phraseTipIndex = 0
                                     } label: {
                                         Text(label)
                                             .font(.system(size: 10 * min(textScale, 1.2), weight: active ? .bold : .medium))
@@ -231,30 +218,22 @@ struct PhraseSectionView: View {
             }
         }
         .onChange(of: state.activeContext.scale) { _, _ in
-            if state.pendingPhraseIDToFocus == nil { tipIndex = 0 }
+            if state.pendingPhraseIDToFocus == nil { state.phraseTipIndex = 0 }
         }
         .onChange(of: state.settings.instrument) { _, _ in
-            if state.pendingPhraseIDToFocus == nil { tipIndex = 0 }
+            if state.pendingPhraseIDToFocus == nil { state.phraseTipIndex = 0 }
         }
         .onChange(of: state.settings.overlayEnabled) { _, _ in
-            if state.pendingPhraseIDToFocus == nil { tipIndex = 0 }
+            if state.pendingPhraseIDToFocus == nil { state.phraseTipIndex = 0 }
         }
         .onChange(of: state.settings.overlayScale) { _, _ in
-            if state.pendingPhraseIDToFocus == nil { tipIndex = 0 }
+            if state.pendingPhraseIDToFocus == nil { state.phraseTipIndex = 0 }
         }
         .onChange(of: state.pendingPhraseIDToFocus) { _, newID in
             guard let targetID = newID else { return }
-            let currentAdvice = ImprovAdvisor.advice(
-                context: state.activeContext,
-                superimposition: state.settings.superimposition,
-                voicing: state.settings.voicing,
-                displayMode: state.settings.displayMode,
-                labelMode: state.settings.labelMode,
-                instrument: state.settings.instrument,
-                overlayScale: state.settings.overlayEnabled ? state.settings.overlayScale : nil
-            )
+            let currentAdvice = state.currentAdvice
             if let idx = currentAdvice.items.firstIndex(where: { $0.id == targetID }) {
-                tipIndex = idx
+                state.phraseTipIndex = idx
             }
             state.pendingPhraseIDToFocus = nil
         }

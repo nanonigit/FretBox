@@ -156,6 +156,25 @@ struct SettingsPanelView: View {
                     .disabled(state.settings.rhythmMode != .click)
             }
 
+            // Click / Rhythm training pattern (All beats / 2&4 backbeat / Gap 3-on 1-off)
+            HStack(spacing: 8) {
+                Text("拍パターン")
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(.secondary)
+                    .frame(width: leftLabelWidth, alignment: .leading)
+
+                HStack(spacing: 4) {
+                    ForEach(ClickPattern.allCases) { pattern in
+                        pillButton(
+                            title: pattern.displayName,
+                            isSelected: state.clickPattern == pattern
+                        ) {
+                            state.clickPattern = pattern
+                        }
+                    }
+                }
+            }
+
             // Groove feel (Even / Shuffle)
             HStack(spacing: 8) {
                 Text("ノリ")

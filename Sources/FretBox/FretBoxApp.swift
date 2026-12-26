@@ -24,22 +24,74 @@ struct FretBoxApp: App {
         .defaultSize(width: 1120, height: 740)
         .commands {
             CommandMenu("練習コントロール") {
-                Button(appState.isPlaying ? "ストップ" : "スタート") {
-                    appState.togglePlayback()
-                }
-                .keyboardShortcut(.space, modifiers: [])
+                Group {
+                    Button(appState.isPlaying ? "バッキング停止" : "バッキング再生") {
+                        appState.togglePlayback()
+                    }
+                    .keyboardShortcut(.space, modifiers: [])
 
-                Divider()
+                    Button(appState.isPreviewingLick ? "フレーズ試聴を停止" : "フレーズを試聴") {
+                        appState.toggleCurrentLickPreview()
+                    }
+                    .keyboardShortcut("p", modifiers: [])
 
-                Button("テンポ +1") {
-                    appState.adjustBPM(by: 1)
-                }
-                .keyboardShortcut(.upArrow, modifiers: [.command])
+                    Button(appState.loopLickPreview ? "試聴ループをOFF" : "試聴ループをON") {
+                        appState.loopLickPreview.toggle()
+                    }
+                    .keyboardShortcut("l", modifiers: [])
 
-                Button("テンポ -1") {
-                    appState.adjustBPM(by: -1)
+                    Divider()
+
+                    Button("前のフレーズ") {
+                        appState.stepPhrase(by: -1)
+                    }
+                    .keyboardShortcut(.leftArrow, modifiers: [])
+
+                    Button("次のフレーズ") {
+                        appState.stepPhrase(by: 1)
+                    }
+                    .keyboardShortcut(.rightArrow, modifiers: [])
+
+                    Divider()
+
+                    Button("テンポ +5 BPM") {
+                        appState.adjustBPM(by: 5)
+                    }
+                    .keyboardShortcut(.upArrow, modifiers: [])
+
+                    Button("テンポ -5 BPM") {
+                        appState.adjustBPM(by: -5)
+                    }
+                    .keyboardShortcut(.downArrow, modifiers: [])
+
+                    Button("テンポ +1 BPM") {
+                        appState.adjustBPM(by: 1)
+                    }
+                    .keyboardShortcut(.upArrow, modifiers: [.command])
+
+                    Button("テンポ -1 BPM") {
+                        appState.adjustBPM(by: -1)
+                    }
+                    .keyboardShortcut(.downArrow, modifiers: [.command])
+
+                    Divider()
+
+                    Button("キーを半音下げる") {
+                        appState.transposeKey(by: -1)
+                    }
+                    .keyboardShortcut("[", modifiers: [])
+
+                    Button("キーを半音上げる") {
+                        appState.transposeKey(by: 1)
+                    }
+                    .keyboardShortcut("]", modifiers: [])
+
+                    Button("キーを4度進行送り（+5半音）") {
+                        appState.transposeKey(by: 5)
+                    }
+                    .keyboardShortcut("]", modifiers: [.shift])
                 }
-                .keyboardShortcut(.downArrow, modifiers: [.command])
+                .disabled(appState.showPhraseBrowser)
 
                 Divider()
 

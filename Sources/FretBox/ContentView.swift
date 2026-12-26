@@ -66,18 +66,51 @@ struct ContentView: View {
         .animation(.easeInOut(duration: 0.18), value: state.showSettings)
         .animation(.easeInOut(duration: 0.2), value: state.toastMessage)
         .focusable()
-        .onKeyPress(.space) {
-            state.togglePlayback()
+        .onKeyPress(keys: [.space]) { press in
+            if press.modifiers.contains(.shift) {
+                state.toggleCurrentLickPreview()
+            } else {
+                state.togglePlayback()
+            }
             return .handled
         }
         .onKeyPress(keys: [.leftArrow, .rightArrow]) { press in
             let delta = (press.key == .leftArrow) ? -1 : 1
-            if press.modifiers.contains(.shift) {
+            if press.modifiers.contains(.option) {
+                state.moveLastBox(by: delta)
+            } else if press.modifiers.contains(.shift) {
                 state.resizeLastBox(endDelta: delta)
             } else {
-                state.moveLastBox(by: delta)
+                state.stepPhrase(by: delta)
             }
             return .handled
+        }
+        .onKeyPress(keys: [.upArrow, .downArrow]) { press in
+            let step = press.modifiers.contains(.command) ? 1 : 5
+            state.adjustBPM(by: press.key == .upArrow ? step : -step)
+            return .handled
+        }
+        .onKeyPress(characters: CharacterSet(charactersIn: "pPlL[]{}")) { press in
+            let ch = press.characters.lowercased()
+            switch ch {
+            case "p":
+                state.toggleCurrentLickPreview()
+                return .handled
+            case "l":
+                state.loopLickPreview.toggle()
+                return .handled
+            case "[":
+                state.transposeKey(by: -1)
+                return .handled
+            case "]":
+                state.transposeKey(by: press.modifiers.contains(.shift) ? 5 : 1)
+                return .handled
+            case "}":
+                state.transposeKey(by: 5)
+                return .handled
+            default:
+                return .ignored
+            }
         }
         .onKeyPress(.escape) {
             state.showSettings.toggle()
