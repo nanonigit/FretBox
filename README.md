@@ -1,3 +1,7 @@
+<p align="left">
+  <img src="Resources/AppIcon/FretBox.png" alt="FretBox App Icon" width="96" height="96">
+</p>
+
 # FretBox
 
 Native macOS guitar & bass practice trainer built with SwiftUI and `AVAudioEngine`.
