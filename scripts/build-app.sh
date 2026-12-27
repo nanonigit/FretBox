@@ -7,6 +7,8 @@ APP_BUNDLE="${APP_BUNDLE_OVERRIDE:-/Applications/${APP_NAME}.app}"
 STAGING_BUNDLE="${ROOT_DIR}/.build/staging/${APP_NAME}.app"
 OFFICIAL_ICNS="${ROOT_DIR}/Resources/AppIcon/AppIcon.icns"
 OFFICIAL_PNG="${ROOT_DIR}/Resources/AppIcon/FretBox.png"
+ICON_COMPOSER_BUNDLE="${ROOT_DIR}/Resources/AppIcon/AppIcon.icon"
+ASSETS_CATALOG="${ROOT_DIR}/Resources/Assets.xcassets"
 ICONSET_DIR="${ROOT_DIR}/.build/AppIcon.iconset"
 
 cd "${ROOT_DIR}"
@@ -20,8 +22,33 @@ rm -rf "${STAGING_BUNDLE}"
 mkdir -p "${STAGING_BUNDLE}/Contents/MacOS" "${STAGING_BUNDLE}/Contents/Resources"
 cp "${BIN_PATH}" "${STAGING_BUNDLE}/Contents/MacOS/${APP_NAME}"
 
-# Use official provided ICNS verbatim; fallback to iconutil from official PNG if ICNS is absent
-if [ -f "${OFFICIAL_ICNS}" ]; then
+# Compile native macOS 26/27 Icon Composer bundle (.icon) -> Assets.car + AppIcon.icns via actool.
+# Falls back to Assets.xcassets -> official ICNS -> official PNG if .icon or actool is unavailable.
+if [ -d "${ICON_COMPOSER_BUNDLE}" ] && xcrun --find actool >/dev/null 2>&1; then
+    xcrun actool "${ICON_COMPOSER_BUNDLE}" \
+        --compile "${STAGING_BUNDLE}/Contents/Resources" \
+        --platform macosx \
+        --minimum-deployment-target 15.0 \
+        --app-icon AppIcon \
+        --enable-on-demand-resources NO \
+        --output-partial-info-plist "${ROOT_DIR}/.build/assetcatalog_generated_info.plist" >/dev/null
+    # Ensure AppIcon.icns is also present for legacy macOS (<26)
+    if [ ! -f "${STAGING_BUNDLE}/Contents/Resources/AppIcon.icns" ] && [ -f "${OFFICIAL_ICNS}" ]; then
+        cp "${OFFICIAL_ICNS}" "${STAGING_BUNDLE}/Contents/Resources/AppIcon.icns"
+    fi
+elif [ -d "${ASSETS_CATALOG}" ] && xcrun --find actool >/dev/null 2>&1; then
+    xcrun actool "${ASSETS_CATALOG}" \
+        --compile "${STAGING_BUNDLE}/Contents/Resources" \
+        --platform macosx \
+        --minimum-deployment-target 15.0 \
+        --app-icon AppIcon \
+        --enable-on-demand-resources NO \
+        --output-partial-info-plist "${ROOT_DIR}/.build/assetcatalog_generated_info.plist" >/dev/null
+    # Ensure AppIcon.icns is also present for legacy consumers
+    if [ ! -f "${STAGING_BUNDLE}/Contents/Resources/AppIcon.icns" ] && [ -f "${OFFICIAL_ICNS}" ]; then
+        cp "${OFFICIAL_ICNS}" "${STAGING_BUNDLE}/Contents/Resources/AppIcon.icns"
+    fi
+elif [ -f "${OFFICIAL_ICNS}" ]; then
     cp "${OFFICIAL_ICNS}" "${STAGING_BUNDLE}/Contents/Resources/AppIcon.icns"
 elif [ -f "${OFFICIAL_PNG}" ]; then
     rm -rf "${ICONSET_DIR}"
@@ -33,7 +60,7 @@ elif [ -f "${OFFICIAL_PNG}" ]; then
     done
     iconutil -c icns "${ICONSET_DIR}" -o "${STAGING_BUNDLE}/Contents/Resources/AppIcon.icns"
 else
-    echo "Error: Official icon assets not found in Resources/AppIcon/" >&2
+    echo "Error: Official icon assets not found in Resources/" >&2
     exit 1
 fi
 
@@ -52,6 +79,8 @@ cat > "${STAGING_BUNDLE}/Contents/Info.plist" <<'EOF'
     <key>CFBundleExecutable</key>
     <string>FretBox</string>
     <key>CFBundleIconFile</key>
+    <string>AppIcon</string>
+    <key>CFBundleIconName</key>
     <string>AppIcon</string>
     <key>CFBundleIdentifier</key>
     <string>com.nanonigit.FretBox</string>
