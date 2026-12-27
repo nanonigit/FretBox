@@ -1236,7 +1236,8 @@ public enum ImprovAdvisor {
         genreFilter: PhraseGenre? = nil,
         barCountFilter: Int? = nil,
         favoritesOnly: Bool = false,
-        favoriteIDs: Set<String> = []
+        favoriteIDs: Set<String> = [],
+        scaleStrictCrossSearch: Bool = false
     ) -> ImprovAdvice {
         let preferFlat = context.root.prefersFlats
         let chordBar = context.chordBar
@@ -1338,6 +1339,29 @@ public enum ImprovAdvisor {
                     labelMode: labelMode
                 ))
             }
+        }
+
+        if scaleStrictCrossSearch {
+            let allowed = context.primaryPitchClasses.union(context.secondaryPitchClasses)
+            // Keep primary/overlay matches that strictly fit first, then append cross-scale matches from the entire instrument DB
+            var strictItems = items.filter {
+                $0.fitsWithinScale(root: context.root, instrument: instrument, allowedPitchClasses: allowed)
+            }
+            var seenIDs = Set(strictItems.map(\.id))
+            let allInstrumentItems = db.allItems(
+                forInstrument: instrument,
+                root: context.root,
+                preferFlat: preferFlat,
+                labelMode: labelMode,
+                genre: genreFilter
+            )
+            for candidate in allInstrumentItems where !seenIDs.contains(candidate.id) {
+                if candidate.fitsWithinScale(root: context.root, instrument: instrument, allowedPitchClasses: allowed) {
+                    strictItems.append(candidate)
+                    seenIDs.insert(candidate.id)
+                }
+            }
+            items = strictItems
         }
 
         if let barCountFilter {

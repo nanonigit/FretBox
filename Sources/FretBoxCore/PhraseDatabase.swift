@@ -258,6 +258,22 @@ public final class PhraseDatabase: Sendable {
             .map { $0.toScaleTipItem(root: root, preferFlat: preferFlat, labelMode: labelMode) }
     }
 
+    /// Returns all phrases (single + overlay) for the given instrument, for cross-scale strict filtering.
+    public func allItems(
+        forInstrument instrument: Instrument,
+        root: PitchClass,
+        preferFlat: Bool,
+        labelMode: MarkerLabelMode,
+        genre: PhraseGenre? = nil
+    ) -> [ScaleTipItem] {
+        allPhrases
+            .filter { record in
+                record.instrument == instrument &&
+                (genre == nil || record.genre == genre)
+            }
+            .map { $0.toScaleTipItem(root: root, preferFlat: preferFlat, labelMode: labelMode) }
+    }
+
     private static func loadJSON(named filename: String) -> [PhraseRecord] {
         let candidateBundles: [Bundle] = [
             Bundle.module,

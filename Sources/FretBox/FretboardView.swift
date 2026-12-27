@@ -109,12 +109,14 @@ struct FretboardView: View {
                             }
 
                             // 4. Existing interactive PositionBoxes (numbered ①②③... by startFret)
+                            let hasBoxSelection = (state.boxSelectionMode != .allPositions)
                             ForEach(Array(state.orderedPositionBoxes.enumerated()), id: \.element.id) { idx, box in
                                 if box.startFret <= maxFret {
                                     positionBoxOverlay(
                                         box: box,
                                         numberLabel: PositionBox.circledNumber(for: idx),
-                                        isSelected: state.selectedBoxID == box.id,
+                                        isSelected: state.isBoxHighlighted(box.id),
+                                        isDimmed: hasBoxSelection && !state.isBoxHighlighted(box.id),
                                         maxFret: maxFret,
                                         cellWidth: cellWidth,
                                         boardHeight: boardHeight
@@ -328,6 +330,7 @@ struct FretboardView: View {
         box: PositionBox,
         numberLabel: String,
         isSelected: Bool,
+        isDimmed: Bool,
         maxFret: Int,
         cellWidth: CGFloat,
         boardHeight: CGFloat
@@ -337,14 +340,16 @@ struct FretboardView: View {
         let width = max(CGFloat(clampedEnd - box.startFret + 1) * cellWidth, cellWidth)
         let strokeColor = isSelected
             ? Color(red: 0.14, green: 0.72, blue: 1.0)
-            : Color(red: 0.14, green: 0.42, blue: 0.86)
+            : Color(red: 0.14, green: 0.42, blue: 0.86).opacity(isDimmed ? 0.48 : 1.0)
 
         ZStack(alignment: .topTrailing) {
             RoundedRectangle(cornerRadius: 4)
-                .fill(isSelected ? Color(red: 0.14, green: 0.72, blue: 1.0).opacity(0.12) : Color.blue.opacity(0.05))
+                .fill(isSelected
+                      ? Color(red: 0.14, green: 0.72, blue: 1.0).opacity(0.13)
+                      : Color.blue.opacity(isDimmed ? 0.02 : 0.05))
                 .overlay(
                     RoundedRectangle(cornerRadius: 4)
-                        .stroke(strokeColor, lineWidth: isSelected ? 3.0 : 2.2)
+                        .stroke(strokeColor, lineWidth: isSelected ? 3.0 : (isDimmed ? 1.5 : 2.2))
                 )
                 .shadow(color: isSelected ? Color(red: 0.14, green: 0.72, blue: 1.0).opacity(0.45) : .clear, radius: isSelected ? 6 : 0)
                 .allowsHitTesting(false)

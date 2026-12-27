@@ -128,12 +128,12 @@ struct PhraseSectionView: View {
                             .buttonStyle(.plain)
                             .help("現在のスケール（＋重ねスケール）内の音だけで構成されたフレーズに絞り込む")
 
-                            // Quick Position Box Filter ([全ポジ] [① 5-8F] [② 12-15F] ...)
+                            // Quick Position Box Filter ([全ポジ] [全囲み(①+②)] [① 5-8F] [② 12-15F] ...)
                             if !state.orderedPositionBoxes.isEmpty {
                                 HStack(spacing: 2) {
-                                    let allPosActive = state.selectedBoxID == nil
+                                    let allPosActive = state.boxSelectionMode == .allPositions
                                     Button {
-                                        state.selectBox(id: nil)
+                                        state.selectBoxMode(.allPositions)
                                     } label: {
                                         Text("全ポジ")
                                             .font(.system(size: 10 * min(textScale, 1.2), weight: allPosActive ? .bold : .medium))
@@ -148,8 +148,28 @@ struct PhraseSectionView: View {
                                     }
                                     .buttonStyle(.plain)
 
+                                    if state.orderedPositionBoxes.count >= 2 {
+                                        let allBoxesActive = state.boxSelectionMode == .allBoxes
+                                        Button {
+                                            state.selectBoxMode(.allBoxes)
+                                        } label: {
+                                            Text(state.allBoxesShortLabel)
+                                                .font(.system(size: 10 * min(textScale, 1.2), weight: allBoxesActive ? .bold : .medium, design: .monospaced))
+                                                .padding(.horizontal, 6)
+                                                .padding(.vertical, 3)
+                                                .background(
+                                                    RoundedRectangle(cornerRadius: 4)
+                                                        .fill(allBoxesActive ? Color(red: 0.12, green: 0.62, blue: 0.94) : theme.controlBackground)
+                                                        .overlay(RoundedRectangle(cornerRadius: 4).stroke(allBoxesActive ? Color(red: 0.14, green: 0.72, blue: 1.0) : theme.controlBorder, lineWidth: 1))
+                                                )
+                                                .foregroundStyle(allBoxesActive ? Color.white : theme.primaryText)
+                                        }
+                                        .buttonStyle(.plain)
+                                        .help("いずれかの青い囲み内に全音が収まるフレーズ（囲み間の横移動・スライド含む）を表示")
+                                    }
+
                                     ForEach(Array(state.orderedPositionBoxes.enumerated()), id: \.element.id) { idx, box in
-                                        let active = state.selectedBoxID == box.id
+                                        let active = state.boxSelectionMode == .single(box.id)
                                         let num = PositionBox.circledNumber(for: idx)
                                         Button {
                                             state.toggleSelectedBox(id: box.id)
@@ -215,8 +235,8 @@ struct PhraseSectionView: View {
                             .font(.system(size: 14.5 * textScale, weight: .medium))
                             .foregroundStyle(theme.primaryText.opacity(0.94))
                             .fixedSize(horizontal: false, vertical: true)
-                    } else if let box = state.selectedBox {
-                        Text("選択中の囲み（\(box.startFret)〜\(box.endFret)F）に収まるフレーズがありません（「全ポジ」に戻すか、囲みの幅を広げてください）")
+                    } else if !state.activeConstraintBoxes.isEmpty || state.scaleStrictFilter {
+                        Text("この囲み＆スケール条件に収まるフレーズがありません（囲みを広げるか『全ポジ』をお試しください）")
                             .font(.system(size: 12 * textScale))
                             .foregroundStyle(theme.secondaryText)
                     } else {

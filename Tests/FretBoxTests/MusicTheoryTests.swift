@@ -691,4 +691,85 @@ struct MusicTheoryTests {
             }
         }
     }
+
+    @Test("Multi-box union repositioning places every note inside at least one active box without string collisions")
+    func multiBoxUnionRepositioning() {
+        let box1 = PositionBox(startFret: 5, endFret: 8)
+        let box2 = PositionBox(startFret: 12, endFret: 15)
+
+        // Wide phrase spanning Box-1 (5F) and high octave (12F..15F) on guitar
+        let wideItem = ScaleTipItem(
+            id: "test-wide-union",
+            styleName: "Union Slide",
+            text: "Box1 to Box2 slide",
+            lickTitle: "Box1-to-Box2 Slide",
+            steps: [
+                LickStep(6, 0),            // A on 6th string 5F (in box1)
+                LickStep(5, 2, "/"),       // E on 5th string 7F (in box1)
+                LickStep(1, 7),            // E on 1st string 12F (in box2)
+                LickStep.doubleStop(2, 8, "", 1, 10, "~") // C + G on 13F/15F (in box2)
+            ]
+        )
+
+        // Cannot fit in box1 alone (1st string 15F is too high for 5...8)
+        #expect(wideItem.resolvedSteps(root: .a, instrument: .guitar, constrainedBox: box1) == nil)
+
+        // Fits cleanly in the union [box1, box2]
+        let unionSteps = wideItem.resolvedSteps(root: .a, instrument: .guitar, constrainedBoxes: [box1, box2])
+        #expect(unionSteps != nil)
+        if let steps = unionSteps {
+            #expect(steps.count == 4)
+            for step in steps {
+                let strings = Set(step.notes.map(\.stringIndex))
+                #expect(strings.count == step.notes.count)
+                for note in step.notes {
+                    #expect(box1.contains(fret: note.fret) || box2.contains(fret: note.fret),
+                            "Note fret \(note.fret) outside union [5..8, 12..15]")
+                }
+            }
+        }
+    }
+
+    @Test("Cross-scale strict filter searches all instrument phrases while prioritizing primary scale")
+    func crossScaleStrictSearchFindsCompatiblePhrases() {
+        let ctx = FretboardCalculator.activeContext(
+            key: .a,
+            selectedScale: .dorian,
+            overlayEnabled: false,
+            overlayScale: .minorPentatonic,
+            followChordScale: false,
+            v7Override: .none,
+            superimposition: .currentChord,
+            voicing: .tetrad,
+            activeBar: ChordBar(id: 0, root: .a, quality: .m7)
+        )
+
+        let normalAdvice = ImprovAdvisor.advice(
+            context: ctx,
+            superimposition: .currentChord,
+            voicing: .tetrad,
+            displayMode: .scaleOnly,
+            labelMode: .degree,
+            instrument: .guitar,
+            scaleStrictCrossSearch: false
+        )
+        let crossAdvice = ImprovAdvisor.advice(
+            context: ctx,
+            superimposition: .currentChord,
+            voicing: .tetrad,
+            displayMode: .scaleOnly,
+            labelMode: .degree,
+            instrument: .guitar,
+            scaleStrictCrossSearch: true
+        )
+
+        // Dorian strictly contains minorPentatonic, so cross-scale strict search should yield MORE phrases than dorian-only
+        #expect(crossAdvice.items.count > normalAdvice.items.count)
+
+        let allowed = ctx.primaryPitchClasses.union(ctx.secondaryPitchClasses)
+        for item in crossAdvice.items {
+            #expect(item.fitsWithinScale(root: .a, instrument: .guitar, allowedPitchClasses: allowed),
+                    "Strict cross-scale item \(item.id) contains out-of-scale note")
+        }
+    }
 }

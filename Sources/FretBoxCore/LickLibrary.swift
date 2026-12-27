@@ -273,18 +273,49 @@ public struct ScaleTipItem: Equatable, Sendable, Identifiable {
     }
 
     /// Resolves key-transposed steps and optionally re-fingers every note to stay strictly inside `constrainedBox`.
-    /// Tries octave shifts `[0, +12, -12]` and uses dynamic programming to minimize left-hand movement while
-    /// preventing double-stop string collisions. Returns `nil` if the phrase cannot physically fit inside `box`.
     public func resolvedSteps(
         root: PitchClass,
         instrument: Instrument,
         constrainedBox box: PositionBox?
     ) -> [ResolvedLickStep]? {
+        guard let box else { return resolvedSteps(root: root, instrument: instrument) }
+        return resolvedSteps(root: root, instrument: instrument, constrainedBoxes: [box])
+    }
+
+    /// Resolves key-transposed steps and optionally re-fingers every note so each note lands inside at least one box
+    /// in `constrainedBoxes` (union of all active blue boxes). Tries octave shifts `[0, +12, -12]` and uses dynamic
+    /// programming to minimize left-hand movement while preventing double-stop string collisions.
+    /// Returns `nil` if the phrase cannot physically fit inside the union of `constrainedBoxes`.
+    public func resolvedSteps(
+        root: PitchClass,
+        instrument: Instrument,
+        constrainedBoxes boxes: [PositionBox]
+    ) -> [ResolvedLickStep]? {
         let baseSteps = resolvedSteps(root: root, instrument: instrument)
-        guard let box else { return baseSteps }
+        guard !boxes.isEmpty else { return baseSteps }
 
         let openMidis = instrument.openStringMidiNotes
-        let boxCenter = Double(box.startFret + box.endFret) * 0.5
+        let minFretAll = boxes.map(\.startFret).min() ?? 0
+        let maxFretAll = boxes.map(\.endFret).max() ?? 22
+        let boxCenter = Double(minFretAll + maxFretAll) * 0.5
+
+        func fretAllowed(_ f: Int) -> Bool {
+            boxes.contains(where: { $0.contains(fret: f) })
+        }
+
+        func nearestAllowedFret(to target: Int) -> Int {
+            var best = boxes[0].startFret
+            var bestDist = Int.max
+            for b in boxes {
+                let clamped = min(max(target, b.startFret), b.endFret)
+                let dist = abs(clamped - target)
+                if dist < bestDist {
+                    bestDist = dist
+                    best = clamped
+                }
+            }
+            return best
+        }
 
         var bestResult: [ResolvedLickStep]? = nil
         var bestTotalCost = Double.infinity
@@ -304,8 +335,8 @@ public struct ScaleTipItem: Equatable, Sendable, Identifiable {
                 for note in step.notes {
                     var cands: [ResolvedLickNote] = []
                     if note.isGhost {
-                        // Ghost notes have percussive mute pitch: keep on valid string inside box
-                        let clampedFret = min(max(note.fret, box.startFret), box.endFret)
+                        // Ghost notes have percussive mute pitch: keep on valid string inside union of boxes
+                        let clampedFret = nearestAllowedFret(to: note.fret)
                         let sIdx = min(max(note.stringIndex, 0), openMidis.count - 1)
                         cands.append(ResolvedLickNote(
                             stringIndex: sIdx,
@@ -313,7 +344,6 @@ public struct ScaleTipItem: Equatable, Sendable, Identifiable {
                             suffix: note.suffix,
                             midiNote: openMidis[sIdx] + clampedFret
                         ))
-                        // Also allow adjacent strings in case a double-stop collides on sIdx
                         for altS in 0..<openMidis.count where altS != sIdx {
                             cands.append(ResolvedLickNote(
                                 stringIndex: altS,
@@ -326,7 +356,7 @@ public struct ScaleTipItem: Equatable, Sendable, Identifiable {
                         let targetMidi = note.midiNote + octShift
                         for (sIdx, openMidi) in openMidis.enumerated() {
                             let f = targetMidi - openMidi
-                            if f >= box.startFret && f <= box.endFret {
+                            if f >= 0 && f <= 22 && fretAllowed(f) {
                                 cands.append(ResolvedLickNote(
                                     stringIndex: sIdx,
                                     fret: f,

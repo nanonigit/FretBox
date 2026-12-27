@@ -2,6 +2,12 @@ import Foundation
 import FretBoxCore
 import Observation
 
+enum PositionBoxSelectionMode: Equatable, Sendable {
+    case allPositions
+    case allBoxes
+    case single(UUID)
+}
+
 enum WorkspaceSection: String, CaseIterable, Codable, Sendable, Identifiable {
     case fretboard
     case phraseTab
@@ -150,7 +156,7 @@ final class AppState {
     var selectedGenreFilter: PhraseGenre? = nil
     var selectedBarCountFilter: Int? = nil
     var favoritesOnlyFilter: Bool = false
-    var selectedBoxID: UUID? = nil
+    var boxSelectionMode: PositionBoxSelectionMode = .allPositions
     var pendingPhraseIDToFocus: String? = nil
     var toastMessage: String? = nil
     var audioErrorMessage: String? = nil
@@ -307,7 +313,7 @@ final class AppState {
         let resolved = item.resolvedSteps(
             root: activeContext.root,
             instrument: settings.instrument,
-            constrainedBox: selectedBox
+            constrainedBoxes: activeConstraintBoxes
         ) ?? item.resolvedSteps(root: activeContext.root, instrument: settings.instrument)
         do {
             isPreviewingLick = true
@@ -376,28 +382,87 @@ final class AppState {
         }
     }
 
+    var selectedBoxID: UUID? {
+        if case .single(let id) = boxSelectionMode { return id }
+        return nil
+    }
+
     var selectedBox: PositionBox? {
         guard let id = selectedBoxID else { return nil }
         return settings.positionBoxes.first(where: { $0.id == id })
     }
 
-    var selectedBoxDisplayNumber: String? {
-        guard let id = selectedBoxID,
-              let idx = orderedPositionBoxes.firstIndex(where: { $0.id == id }) else { return nil }
-        return PositionBox.circledNumber(for: idx)
+    var activeConstraintBoxes: [PositionBox] {
+        switch boxSelectionMode {
+        case .allPositions:
+            return []
+        case .allBoxes:
+            return orderedPositionBoxes
+        case .single(let id):
+            if let box = settings.positionBoxes.first(where: { $0.id == id }) {
+                return [box]
+            }
+            return []
+        }
     }
 
-    func toggleSelectedBox(id: UUID) {
-        selectBox(id: selectedBoxID == id ? nil : id)
+    var activeBoxConstraintBadgeText: String? {
+        switch boxSelectionMode {
+        case .allPositions:
+            return nil
+        case .allBoxes:
+            let count = orderedPositionBoxes.count
+            guard count >= 2 else { return nil }
+            let nums = (0..<count).map { PositionBox.circledNumber(for: $0) }.joined(separator: "+")
+            return "全囲み(\(nums)) 運指"
+        case .single(let id):
+            guard let idx = orderedPositionBoxes.firstIndex(where: { $0.id == id }) else { return nil }
+            let box = orderedPositionBoxes[idx]
+            return "\(PositionBox.circledNumber(for: idx)) \(box.startFret)-\(box.endFret)F 運指"
+        }
     }
 
-    func selectBox(id: UUID?) {
-        guard selectedBoxID != id else { return }
+    var allBoxesShortLabel: String {
+        let count = orderedPositionBoxes.count
+        guard count >= 2 else { return "全囲み" }
+        let nums = (0..<count).map { PositionBox.circledNumber(for: $0) }.joined(separator: "+")
+        return "全囲み(\(nums))"
+    }
+
+    func isBoxHighlighted(_ id: UUID) -> Bool {
+        switch boxSelectionMode {
+        case .allPositions:
+            return false
+        case .allBoxes:
+            return true
+        case .single(let selected):
+            return selected == id
+        }
+    }
+
+    func selectBoxMode(_ mode: PositionBoxSelectionMode) {
+        guard boxSelectionMode != mode else { return }
         if isPreviewingLick {
             stopLickPreview()
         }
-        selectedBoxID = id
+        boxSelectionMode = mode
         phraseTipIndex = 0
+    }
+
+    func toggleSelectedBox(id: UUID) {
+        if case .single(let current) = boxSelectionMode, current == id {
+            selectBoxMode(.allPositions)
+        } else {
+            selectBoxMode(.single(id))
+        }
+    }
+
+    func selectBox(id: UUID?) {
+        if let id {
+            selectBoxMode(.single(id))
+        } else {
+            selectBoxMode(.allPositions)
+        }
     }
 
     var currentAdvice: ImprovAdvice {
@@ -412,19 +477,13 @@ final class AppState {
             genreFilter: selectedGenreFilter,
             barCountFilter: selectedBarCountFilter,
             favoritesOnly: favoritesOnlyFilter,
-            favoriteIDs: Set(settings.favoritePhraseIDs)
+            favoriteIDs: Set(settings.favoritePhraseIDs),
+            scaleStrictCrossSearch: scaleStrictFilter
         )
-        var filtered = base.items
-        if scaleStrictFilter {
-            let allowed = activeContext.primaryPitchClasses.union(activeContext.secondaryPitchClasses)
-            filtered = filtered.filter { item in
-                item.fitsWithinScale(root: activeContext.root, instrument: settings.instrument, allowedPitchClasses: allowed)
-            }
-        }
-        if let box = selectedBox {
-            filtered = filtered.filter { item in
-                item.resolvedSteps(root: activeContext.root, instrument: settings.instrument, constrainedBox: box) != nil
-            }
+        let boxes = activeConstraintBoxes
+        guard !boxes.isEmpty else { return base }
+        let filtered = base.items.filter { item in
+            item.resolvedSteps(root: activeContext.root, instrument: settings.instrument, constrainedBoxes: boxes) != nil
         }
         return ImprovAdvice(primaryTip: base.primaryTip, items: filtered)
     }
@@ -554,14 +613,20 @@ final class AppState {
         }
         let box = PositionBox(startFret: startFret, endFret: endFret)
         settings.positionBoxes.append(box)
+        // Auto-select newly created box so TAB immediately syncs to it
+        selectBoxMode(.single(box.id))
     }
 
     func removePositionBox(id: UUID) {
-        if selectedBoxID == id {
-            selectedBoxID = nil
-            phraseTipIndex = 0
-        }
         settings.positionBoxes.removeAll { $0.id == id }
+        switch boxSelectionMode {
+        case .single(let selectedID) where selectedID == id:
+            selectBoxMode(.allPositions)
+        case .allBoxes where settings.positionBoxes.count < 2:
+            selectBoxMode(.allPositions)
+        default:
+            break
+        }
     }
 
     func updatePositionBox(_ updated: PositionBox) {
@@ -582,7 +647,7 @@ final class AppState {
     func resetToDefaults() {
         stopPlayback()
         currentBarIndex = 0
-        selectedBoxID = nil
+        boxSelectionMode = .allPositions
         settings = PersistedSettings()
         showToast("設定を初期状態に戻しました")
     }
