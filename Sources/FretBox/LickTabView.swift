@@ -27,21 +27,15 @@ struct LickTabView: View {
         let phraseChordBars = item.resolvedChordBars(for: state.activeContext.root)
         let totalBars = max(1, max(lastNoteStartBar, phraseChordBars?.count ?? 0))
 
-        // Compute balanced collision-free minimum width per bar now that strings show pure 1–2 digit fret numbers
+        // Compute balanced collision-free minimum width per bar based on ACTUAL step density
+        // (avoids stretching sparse 6–8 note bars with a single 16th pair into huge 2-bar rows)
         let minBarWidths: [CGFloat] = (0..<totalBars).map { b in
             let barSteps = resolved.filter { Int(floor(($0.beatPosition + 0.001) / 4.0)) == b }
-            let slotCount: Int = barSteps.reduce(4) { acc, st in
-                switch st.rhythm {
-                case .sixteenth: return max(acc, 16)
-                case .triplet: return max(acc, 12)
-                case .eighth: return max(acc, 8)
-                case .quarter, .half: return max(acc, 4)
-                }
-            }
             let hasBend = barSteps.contains { $0.notes.contains { $0.bendKind != nil } }
             let s = min(textScale, 1.2)
-            let slotPx: CGFloat = (hasBend ? 24.5 : 21.0) * s
-            return CGFloat(slotCount) * slotPx + 38.0
+            let effectiveSlots = max(barSteps.count, 6)
+            let slotPx: CGFloat = (hasBend ? 25.0 : 22.0) * s
+            return CGFloat(effectiveSlots) * slotPx + 42.0
         }
         let maxBarMinWidth = minBarWidths.max() ?? 190.0
 
@@ -50,7 +44,7 @@ struct LickTabView: View {
         let leftHeaderWidth: CGFloat = clefColumnWidth + stringLabelWidth + 6.0
         let usableWidth = max(containerWidth - leftHeaderWidth - 28.0, 260.0)
 
-        // Wrap to 2 bars/row automatically when 4 bars would overflow usableWidth
+        // Fit 4 bars/row cleanly whenever bars fit comfortably; wrap to 2 bars/row only for truly dense 16th bars or narrow windows
         let barsPerRow: Int = {
             if totalBars <= 2 { return totalBars }
             if maxBarMinWidth * 4.0 > usableWidth + 48.0 { return 2 }
@@ -717,11 +711,17 @@ struct LickTabView: View {
                             continue
                         }
 
+                        // Group consecutive beamable notes within the same beat.
+                        // Standard music engraving: mix .eighth and .sixteenth inside 1 beat with a continuous primary beam
+                        // and partial secondary beams for 16th segments (e.g., 16+16+8 -> |===+---|).
+                        let isMixedDuple = (r == .eighth || r == .sixteenth)
                         var j = i + 1
                         while j < rowSteps.count
                                 && !rowSteps[j].isRest
-                                && (j - i) < groupMaxSize
-                                && rowSteps[j].rhythm == r
+                                && (j - i) < (isMixedDuple ? 4 : groupMaxSize)
+                                && (isMixedDuple
+                                    ? (rowSteps[j].rhythm == .eighth || rowSteps[j].rhythm == .sixteenth)
+                                    : (rowSteps[j].rhythm == r))
                                 && Int(floor((rowSteps[j].beatPosition + 0.001) / 4.0)) == barOfI
                                 && Int(floor(rowSteps[j].beatPosition + 0.001)) == beatOfI {
                             j += 1
@@ -731,22 +731,51 @@ struct LickTabView: View {
                         let endX = stepX(rowSteps[j - 1])
 
                         if j - i >= 2 {
+                            // Primary 8th/triplet beam spanning the whole beat group
                             var beam1 = Path()
                             beam1.move(to: CGPoint(x: startX - 0.5, y: stemBottomY))
                             beam1.addLine(to: CGPoint(x: endX + 0.5, y: stemBottomY))
                             ctx.stroke(beam1, with: .color(stemColor), lineWidth: 2.2)
 
-                            if r.beamCount >= 2 {
-                                var beam2 = Path()
-                                beam2.move(to: CGPoint(x: startX - 0.5, y: stemBottomY - 4.2))
-                                beam2.addLine(to: CGPoint(x: endX + 0.5, y: stemBottomY - 4.2))
-                                ctx.stroke(beam2, with: .color(stemColor), lineWidth: 1.8)
+                            // Secondary 16th partial beams for every 16th-note run inside the beat
+                            if isMixedDuple {
+                                var k = i
+                                while k < j {
+                                    if rowSteps[k].rhythm == .sixteenth {
+                                        var m = k + 1
+                                        while m < j && rowSteps[m].rhythm == .sixteenth {
+                                            m += 1
+                                        }
+                                        let sx = stepX(rowSteps[k])
+                                        let ex: CGFloat
+                                        if m - k >= 2 {
+                                            ex = stepX(rowSteps[m - 1])
+                                        } else {
+                                            // Single 16th adjacent to an 8th: short inward half-beam stub
+                                            let pointRight = (k == i)
+                                            ex = pointRight ? (sx + 7.5) : (sx - 7.5)
+                                        }
+                                        var beam2 = Path()
+                                        beam2.move(to: CGPoint(x: min(sx, ex) - 0.5, y: stemBottomY - 4.2))
+                                        beam2.addLine(to: CGPoint(x: max(sx, ex) + 0.5, y: stemBottomY - 4.2))
+                                        ctx.stroke(beam2, with: .color(stemColor), lineWidth: 1.8)
+                                        k = m
+                                    } else {
+                                        k += 1
+                                    }
+                                }
                             }
                         } else {
                             var flag = Path()
                             flag.move(to: CGPoint(x: startX, y: stemBottomY))
                             flag.addLine(to: CGPoint(x: startX + 7.0, y: stemBottomY - 4.5))
                             ctx.stroke(flag, with: .color(stemColor), lineWidth: 1.5)
+                            if r.beamCount >= 2 {
+                                var flag2 = Path()
+                                flag2.move(to: CGPoint(x: startX, y: stemBottomY - 4.2))
+                                flag2.addLine(to: CGPoint(x: startX + 7.0, y: stemBottomY - 8.7))
+                                ctx.stroke(flag2, with: .color(stemColor), lineWidth: 1.5)
+                            }
                         }
 
                         i = j

@@ -107,6 +107,7 @@ codesign --verify --deep --strict "${STAGING_BUNDLE}"
 if [ "${APP_BUNDLE}" != "${STAGING_BUNDLE}" ]; then
     rm -rf "${APP_BUNDLE}"
     cp -R "${STAGING_BUNDLE}" "${APP_BUNDLE}"
+    rm -rf "${STAGING_BUNDLE}"
     codesign --verify --deep --strict "${APP_BUNDLE}"
     # Refresh LaunchServices registration scoped only to this app bundle
     /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "${APP_BUNDLE}" >/dev/null 2>&1 || true

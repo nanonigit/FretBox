@@ -10,3 +10,6 @@ DerivedData/
 build/
 dist/
 FretBox.app/
+
+__pycache__/
+*.pyc

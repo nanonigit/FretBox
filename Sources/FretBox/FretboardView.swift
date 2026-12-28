@@ -172,9 +172,67 @@ struct FretboardView: View {
             }
             .frame(height: cardHeight)
 
-            Text("囲みの ● を動かして幅を調整、指板をドラッグして新しい囲みを作れます（最大6個）。")
-                .font(.system(size: 11.5 * textScale))
-                .foregroundStyle(theme.secondaryText)
+            HStack(spacing: 8) {
+                Text("囲みの ● を動かして幅を調整、指板をドラッグして新しい囲みを作れます（最大6個）。")
+                    .font(.system(size: 11 * min(textScale, 1.15)))
+                    .foregroundStyle(theme.secondaryText)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+
+                Spacer(minLength: 6)
+
+                // Quick Fretboard Label Mode (度数 / 音名)
+                HStack(spacing: 2) {
+                    ForEach(MarkerLabelMode.allCases) { mode in
+                        let selected = state.settings.labelMode == mode
+                        Button {
+                            state.settings.labelMode = mode
+                        } label: {
+                            Text(mode.displayName)
+                                .font(.system(size: 10.5, weight: selected ? .bold : .medium))
+                                .padding(.horizontal, 7)
+                                .padding(.vertical, 3)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 4)
+                                        .fill(selected ? theme.controlSelectedBackground : theme.controlBackground)
+                                        .overlay(
+                                            RoundedRectangle(cornerRadius: 4)
+                                                .stroke(selected ? theme.accentBlue : theme.controlBorder, lineWidth: 1)
+                                        )
+                                )
+                                .foregroundStyle(selected ? Color.white : theme.primaryText)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .help("指板上の表記を「度数（R, ♭3, 5…）」と「音名（E, G, B…）」で切替")
+
+                // Memorization Mode (hide non-roots right alongside the fretboard it affects)
+                let hideOn = state.settings.hideNonRoots
+                Button {
+                    state.settings.hideNonRoots.toggle()
+                } label: {
+                    HStack(spacing: 3.5) {
+                        Image(systemName: hideOn ? "eye.slash.fill" : "eye")
+                            .font(.system(size: 10, weight: .semibold))
+                        Text(hideOn ? "暗記: Rのみ" : "暗記モード")
+                            .font(.system(size: 10.5, weight: .semibold))
+                    }
+                    .foregroundStyle(hideOn ? Color.white : theme.secondaryText)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 3)
+                    .background(
+                        RoundedRectangle(cornerRadius: 5)
+                            .fill(hideOn ? Color.orange : theme.controlBackground)
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 5)
+                                    .stroke(hideOn ? Color.orange : theme.controlBorder, lineWidth: 1)
+                            )
+                    )
+                }
+                .buttonStyle(.plain)
+                .help("指板上のルート以外の音を隠してスケール暗記練習")
+            }
         }
     }
 

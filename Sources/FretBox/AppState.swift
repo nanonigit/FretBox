@@ -10,9 +10,10 @@ enum PositionBoxSelectionMode: Equatable, Sendable {
 
 enum WorkspaceSection: String, CaseIterable, Codable, Sendable, Identifiable {
     case fretboard
+    case backing
     case phraseTab
-    case practiceTip
     case settings
+    case practiceTip
 
     var id: String { rawValue }
 }
@@ -66,7 +67,11 @@ final class AppState {
     private static let clickPatternKey = "com.nanonigit.FretBox.clickPattern"
     private static let phraseTipIndexKey = "com.nanonigit.FretBox.phraseTipIndex"
     private static let countInKey = "com.nanonigit.FretBox.countInEnabled"
-    private static let scaleStrictKey = "com.nanonigit.FretBox.scaleStrictFilter"
+    private static let scaleStrictKey = "com.nanonigit.FretBox.scaleStrictFilter.v2"
+    private static let barCountFilterKey = "com.nanonigit.FretBox.selectedBarCountFilter"
+    private static let boxSelectionModeKey = "com.nanonigit.FretBox.boxSelectionMode"
+
+    private var isRestoringState: Bool = false
 
     private let audioEngine = BackingAudioEngine()
     private let lickPreviewPlayer = LickPreviewPlayer()
@@ -135,8 +140,9 @@ final class AppState {
             UserDefaults.standard.set(tabShowDegrees, forKey: Self.tabDegreeKey)
         }
     }
-    var scaleStrictFilter: Bool = false {
+    var scaleStrictFilter: Bool = true {
         didSet {
+            guard !isRestoringState else { return }
             UserDefaults.standard.set(scaleStrictFilter, forKey: Self.scaleStrictKey)
             phraseTipIndex = 0
         }
@@ -154,9 +160,30 @@ final class AppState {
     var showPhraseBrowser: Bool = false
     var openBrowserOnFavorites: Bool = false
     var selectedGenreFilter: PhraseGenre? = nil
-    var selectedBarCountFilter: Int? = nil
+    var selectedBarCountFilter: Int? = nil {
+        didSet {
+            guard !isRestoringState else { return }
+            if let v = selectedBarCountFilter {
+                UserDefaults.standard.set(v, forKey: Self.barCountFilterKey)
+            } else {
+                UserDefaults.standard.removeObject(forKey: Self.barCountFilterKey)
+            }
+        }
+    }
     var favoritesOnlyFilter: Bool = false
-    var boxSelectionMode: PositionBoxSelectionMode = .allPositions
+    var boxSelectionMode: PositionBoxSelectionMode = .allPositions {
+        didSet {
+            guard !isRestoringState else { return }
+            switch boxSelectionMode {
+            case .allPositions:
+                UserDefaults.standard.set("allPositions", forKey: Self.boxSelectionModeKey)
+            case .allBoxes:
+                UserDefaults.standard.set("allBoxes", forKey: Self.boxSelectionModeKey)
+            case .single(let id):
+                UserDefaults.standard.set("single:\(id.uuidString)", forKey: Self.boxSelectionModeKey)
+            }
+        }
+    }
     var pendingPhraseIDToFocus: String? = nil
     var toastMessage: String? = nil
     var audioErrorMessage: String? = nil
@@ -170,6 +197,11 @@ final class AppState {
         } else {
             self.settings = PersistedSettings()
         }
+        // Migrate legacy 4-section order to the new 5-section order (Scale+Fretboard -> Backing -> Phrase -> Settings -> Tip)
+        if Set(self.settings.sectionOrder) != Set(WorkspaceSection.allCases) {
+            self.settings.sectionOrder = WorkspaceSection.allCases
+        }
+        isRestoringState = true
         if let savedColor = UserDefaults.standard.object(forKey: Self.tabColorKey) as? Bool {
             self.tabColorHighlight = savedColor
         }
@@ -180,15 +212,30 @@ final class AppState {
            let savedPattern = ClickPattern(rawValue: savedPatternRaw) {
             self.clickPattern = savedPattern
         }
-        if let savedTipIdx = UserDefaults.standard.object(forKey: Self.phraseTipIndexKey) as? Int {
-            self.phraseTipIndex = savedTipIdx
-        }
         if let savedCountIn = UserDefaults.standard.object(forKey: Self.countInKey) as? Bool {
             self.countInEnabled = savedCountIn
         }
         if let savedStrict = UserDefaults.standard.object(forKey: Self.scaleStrictKey) as? Bool {
             self.scaleStrictFilter = savedStrict
         }
+        if let savedBarCount = UserDefaults.standard.object(forKey: Self.barCountFilterKey) as? Int {
+            self.selectedBarCountFilter = savedBarCount
+        }
+        if let savedBoxMode = UserDefaults.standard.string(forKey: Self.boxSelectionModeKey) {
+            if savedBoxMode == "allBoxes", self.settings.positionBoxes.count >= 2 {
+                self.boxSelectionMode = .allBoxes
+            } else if savedBoxMode.hasPrefix("single:"),
+                      let uuid = UUID(uuidString: String(savedBoxMode.dropFirst("single:".count))),
+                      self.settings.positionBoxes.contains(where: { $0.id == uuid }) {
+                self.boxSelectionMode = .single(uuid)
+            } else {
+                self.boxSelectionMode = .allPositions
+            }
+        }
+        if let savedTipIdx = UserDefaults.standard.object(forKey: Self.phraseTipIndexKey) as? Int {
+            self.phraseTipIndex = max(0, savedTipIdx)
+        }
+        isRestoringState = false
 
         audioEngine.setOnBeat { [weak self] barIndex, beatIndex in
             Task { @MainActor [weak self] in

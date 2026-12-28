@@ -17,12 +17,7 @@ struct ContentView: View {
             pedalHeader
 
             ScrollView {
-                VStack(alignment: .leading, spacing: 12) {
-                    topControlsBar
-                    if state.bars.count > 1 {
-                        chordProgressionStrip
-                    }
-                    legendLine
+                VStack(alignment: .leading, spacing: 10) {
                     if let audioError = state.audioErrorMessage {
                         Text(audioError)
                             .font(.caption)
@@ -420,21 +415,213 @@ struct ContentView: View {
 
     // MARK: - Top Controls Bar (Responsive)
 
-    private var topControlsBar: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: 10) {
-                keyAndTempoControls
-                Spacer(minLength: 8)
-                quickScaleButtonsRow
+    // MARK: - Unified Session & Scale Card (Key/Tempo + Primary/Other Scale + Overlay/Legend)
+
+    private var sessionScaleCard: some View {
+        let recs = state.settings.selectedScale.recommendedOverlays
+        let recScales = Set(recs.map(\.scale))
+
+        return VStack(alignment: .leading, spacing: 8) {
+            // Row 1: Key + BPM (left)  |  Main Scale Quick Buttons + Other Scales Menu + Chord Tones (right)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 10) {
+                    keyAndTempoControls
+                    Spacer(minLength: 8)
+                    quickScaleButtonsRow
+                }
+
+                VStack(alignment: .leading, spacing: 7) {
+                    keyAndTempoControls
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        quickScaleButtonsRow
+                    }
+                }
             }
 
-            VStack(alignment: .leading, spacing: 8) {
-                keyAndTempoControls
+            Divider().opacity(0.45)
+
+            // Row 2: Compact Legend + Inline Overlay Scale Chips & Menu + Sound Guide
+            HStack(spacing: 8) {
+                // Compact Legend
+                HStack(spacing: 4) {
+                    RoundedRectangle(cornerRadius: 2)
+                        .fill(theme.rootFillActive)
+                        .frame(width: 9.5, height: 9.5)
+                    Text("R")
+                        .font(.system(size: 11, weight: .bold))
+                        .foregroundStyle(theme.primaryText)
+                }
+
+                HStack(spacing: 4) {
+                    Circle()
+                        .stroke(theme.scaleStrokeActive, lineWidth: 1.5)
+                        .frame(width: 9.5, height: 9.5)
+                    Text(state.legendDescription)
+                        .font(.system(size: 11.5, weight: .semibold))
+                        .foregroundStyle(theme.primaryText)
+                        .lineLimit(1)
+                }
+
+                if state.settings.displayMode != .scaleOnly {
+                    HStack(spacing: 4) {
+                        Circle()
+                            .fill(theme.chordFillActive)
+                            .overlay(Circle().stroke(Color.black.opacity(0.65), lineWidth: 1))
+                            .frame(width: 9.5, height: 9.5)
+                        Text(state.settings.superimposition.label(over: state.activeBar, preferFlat: state.settings.key.prefersFlats))
+                            .font(.system(size: 10.5, weight: .medium))
+                            .foregroundStyle(theme.secondaryText)
+                            .lineLimit(1)
+                    }
+                }
+
+                Rectangle()
+                    .fill(theme.controlBorder)
+                    .frame(width: 1, height: 14)
+
+                // Overlay Toggle Chip
+                Button {
+                    state.settings.overlayEnabled.toggle()
+                } label: {
+                    HStack(spacing: 3.5) {
+                        Circle()
+                            .strokeBorder(
+                                state.settings.overlayEnabled
+                                    ? Color.white
+                                    : Color(red: 0.24, green: 0.78, blue: 0.92),
+                                style: StrokeStyle(lineWidth: 1.3, dash: [2, 1.5])
+                            )
+                            .frame(width: 9, height: 9)
+                        Text("＋重ね")
+                            .font(.system(size: 10.5, weight: .bold))
+                    }
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 3)
+                    .background(
+                        RoundedRectangle(cornerRadius: 5)
+                            .fill(state.settings.overlayEnabled
+                                  ? Color(red: 0.12, green: 0.62, blue: 0.78)
+                                  : theme.controlBackground)
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 5)
+                                    .stroke(state.settings.overlayEnabled
+                                            ? Color(red: 0.28, green: 0.84, blue: 0.95)
+                                            : theme.controlBorder, lineWidth: 1)
+                            )
+                    )
+                    .foregroundStyle(state.settings.overlayEnabled ? Color.white : theme.primaryText)
+                }
+                .buttonStyle(.plain)
+                .help("別スケールを重ねて表示（点線シアン）")
+
+                // 1-click Recommended Overlay Chips + All Scales Menu
                 ScrollView(.horizontal, showsIndicators: false) {
-                    quickScaleButtonsRow
+                    HStack(spacing: 4) {
+                        ForEach(recs) { rec in
+                            let isChosen = state.settings.overlayEnabled && state.settings.overlayScale == rec.scale
+                            Button {
+                                if isChosen {
+                                    state.settings.overlayEnabled = false
+                                } else {
+                                    state.settings.overlayScale = rec.scale
+                                    state.settings.overlayEnabled = true
+                                }
+                            } label: {
+                                Text("\(rec.scale.shortName) \(rec.addedDegrees)")
+                                    .font(.system(size: 10, weight: isChosen ? .bold : .medium))
+                                    .padding(.horizontal, 6.5)
+                                    .padding(.vertical, 3)
+                                    .background(
+                                        RoundedRectangle(cornerRadius: 5)
+                                            .fill(isChosen
+                                                  ? Color(red: 0.12, green: 0.62, blue: 0.78).opacity(theme.isDark ? 0.34 : 0.18)
+                                                  : theme.controlBackground)
+                                            .overlay(
+                                                RoundedRectangle(cornerRadius: 5)
+                                                    .stroke(isChosen
+                                                            ? Color(red: 0.28, green: 0.84, blue: 0.95)
+                                                            : theme.controlBorder, lineWidth: 1)
+                                            )
+                                    )
+                                    .foregroundStyle(isChosen
+                                                     ? (theme.isDark ? Color(red: 0.54, green: 0.92, blue: 1.0) : Color(red: 0.04, green: 0.45, blue: 0.60))
+                                                     : theme.secondaryText)
+                            }
+                            .buttonStyle(.plain)
+                            .help(rec.character)
+                        }
+
+                        // Compact menu for any other overlay scale (avoids truncated wide picker)
+                        let customOverlaySelected = state.settings.overlayEnabled && !recScales.contains(state.settings.overlayScale)
+                        Menu {
+                            Section("★ おすすめの重ね") {
+                                ForEach(recs) { rec in
+                                    Button("★ \(rec.scale.displayName)（\(rec.addedDegrees)）") {
+                                        state.settings.overlayScale = rec.scale
+                                        state.settings.overlayEnabled = true
+                                    }
+                                }
+                            }
+                            Section("その他のスケール") {
+                                ForEach(ScaleType.allCases.filter { !recScales.contains($0) }) { scale in
+                                    Button(scale.displayName) {
+                                        state.settings.overlayScale = scale
+                                        state.settings.overlayEnabled = true
+                                    }
+                                }
+                            }
+                        } label: {
+                            HStack(spacing: 3) {
+                                Text(customOverlaySelected ? state.settings.overlayScale.shortName : "その他")
+                                    .font(.system(size: 10, weight: customOverlaySelected ? .bold : .medium))
+                                Image(systemName: "chevron.down")
+                                    .font(.system(size: 8, weight: .semibold))
+                            }
+                            .padding(.horizontal, 6.5)
+                            .padding(.vertical, 3)
+                            .background(
+                                RoundedRectangle(cornerRadius: 5)
+                                    .fill(customOverlaySelected
+                                          ? Color(red: 0.12, green: 0.62, blue: 0.78).opacity(theme.isDark ? 0.34 : 0.18)
+                                          : theme.controlBackground)
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: 5)
+                                            .stroke(customOverlaySelected
+                                                    ? Color(red: 0.28, green: 0.84, blue: 0.95)
+                                                    : theme.controlBorder, lineWidth: 1)
+                                    )
+                            )
+                            .foregroundStyle(customOverlaySelected
+                                             ? (theme.isDark ? Color(red: 0.54, green: 0.92, blue: 1.0) : Color(red: 0.04, green: 0.45, blue: 0.60))
+                                             : theme.secondaryText)
+                        }
+                        .menuStyle(.borderlessButton)
+                        .fixedSize()
+                        .help("全17スケールから重ねるスケールを選択")
+                    }
+                }
+
+                if state.settings.overlayEnabled {
+                    let guide = state.settings.selectedScale.overlayGuide(for: state.settings.overlayScale)
+                    Text("→ \(guide.character)")
+                        .font(.system(size: 10.5, weight: .medium))
+                        .foregroundStyle(theme.isDark ? Color(red: 0.48, green: 0.86, blue: 0.96) : Color(red: 0.05, green: 0.48, blue: 0.64))
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                        .help("\(guide.addedDegrees) を追加 → \(guide.character)")
                 }
             }
         }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 9)
+        .background(
+            RoundedRectangle(cornerRadius: 8)
+                .fill(theme.cardBackground)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 8)
+                        .stroke(theme.cardBorder, lineWidth: 1)
+                )
+        )
     }
 
     private var keyAndTempoControls: some View {
@@ -450,7 +637,7 @@ struct ContentView: View {
                     }
                 }
                 .labelsHidden()
-                .frame(width: 82)
+                .frame(width: 78)
             }
 
             // Tempo Control
@@ -463,7 +650,7 @@ struct ContentView: View {
                     .textFieldStyle(.roundedBorder)
                     .font(.system(size: 13, weight: .bold, design: .monospaced))
                     .multilineTextAlignment(.center)
-                    .frame(width: 54)
+                    .frame(width: 52)
 
                 Stepper("", value: $state.settings.bpm, in: 40...300)
                     .labelsHidden()
@@ -473,13 +660,44 @@ struct ContentView: View {
     }
 
     private var quickScaleButtonsRow: some View {
-        HStack(spacing: 6) {
+        let isOtherActive = (state.settings.displayMode != .chordTonesOnly && !state.settings.selectedScale.isPrimary)
+        return HStack(spacing: 5) {
             ForEach(ScaleType.primaryScales) { scale in
                 let active = (state.settings.displayMode != .chordTonesOnly && state.settings.selectedScale == scale)
                 quickButton(title: scale.shortName, isSelected: active) {
                     state.selectQuickScale(scale)
                 }
             }
+
+            // Other 12 scales menu right alongside primary scales
+            Menu {
+                ForEach(ScaleType.otherScales) { scale in
+                    Button(scale.displayName) {
+                        state.selectQuickScale(scale)
+                    }
+                }
+            } label: {
+                HStack(spacing: 3) {
+                    Text(isOtherActive ? state.settings.selectedScale.shortName : "他のスケール")
+                        .font(.system(size: 11.5, weight: isOtherActive ? .bold : .medium))
+                    Image(systemName: "chevron.down")
+                        .font(.system(size: 8.5, weight: .semibold))
+                }
+                .padding(.horizontal, 9)
+                .padding(.vertical, 5)
+                .background(
+                    RoundedRectangle(cornerRadius: 6)
+                        .fill(isOtherActive ? theme.controlSelectedBackground : theme.controlBackground)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 6)
+                                .stroke(isOtherActive ? theme.accentBlue : theme.controlBorder, lineWidth: 1)
+                        )
+                )
+                .foregroundStyle(isOtherActive ? Color.white : theme.primaryText)
+            }
+            .menuStyle(.borderlessButton)
+            .fixedSize()
+            .help("ドリアン・ミクソリディアン・オルタードなど全12スケールから選択")
 
             quickButton(
                 title: "コードトーン",
@@ -488,6 +706,161 @@ struct ContentView: View {
                 state.selectChordTonesQuickMode()
             }
         }
+    }
+
+    // MARK: - Unified Chord Progression Controls & Display
+
+    private var chordProgressionSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            // Controls row right above the live chord bars (with chord/degree toggle & active chord badge on the right)
+            HStack(spacing: 8) {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 10) {
+                        HStack(spacing: 5) {
+                            Text("進行")
+                                .font(.system(size: 11.5, weight: .semibold))
+                                .foregroundStyle(theme.secondaryText)
+
+                            Picker("", selection: Binding(
+                                get: { state.settings.progression },
+                                set: { newProg in
+                                    state.settings.progression = newProg
+                                    state.currentBarIndex = 0
+                                }
+                            )) {
+                                ForEach(ProgressionType.allCases) { prog in
+                                    Text(prog.displayName).tag(prog)
+                                }
+                            }
+                            .labelsHidden()
+                            .frame(width: 152)
+                        }
+
+                        if !state.settings.progression.isMultiBar {
+                            HStack(spacing: 4) {
+                                Text("コード")
+                                    .font(.system(size: 11, weight: .medium))
+                                    .foregroundStyle(theme.secondaryText)
+
+                                ForEach(ChordQuality.allCases) { quality in
+                                    let active = state.settings.oneChordQuality == quality
+                                    Button {
+                                        state.settings.oneChordQuality = quality
+                                    } label: {
+                                        Text(quality.symbol)
+                                            .font(.system(size: 11, weight: active ? .bold : .medium, design: .monospaced))
+                                            .padding(.horizontal, 7)
+                                            .padding(.vertical, 3.5)
+                                            .background(
+                                                RoundedRectangle(cornerRadius: 5)
+                                                    .fill(active ? theme.controlSelectedBackground : theme.controlBackground)
+                                                    .overlay(
+                                                        RoundedRectangle(cornerRadius: 5)
+                                                            .stroke(active ? theme.accentBlue : theme.controlBorder, lineWidth: 1)
+                                                    )
+                                            )
+                                            .foregroundStyle(active ? .white : theme.primaryText)
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                            }
+                        } else {
+                            HStack(spacing: 4) {
+                                Text("スケール追従")
+                                    .font(.system(size: 11, weight: .medium))
+                                    .foregroundStyle(theme.secondaryText)
+
+                                ForEach([(false, "キーのまま"), (true, "コードに合わせる")], id: \.0) { follow, title in
+                                    let active = state.settings.followChordScale == follow
+                                    Button {
+                                        state.settings.followChordScale = follow
+                                    } label: {
+                                        Text(title)
+                                            .font(.system(size: 11, weight: active ? .bold : .medium))
+                                            .padding(.horizontal, 7)
+                                            .padding(.vertical, 3.5)
+                                            .background(
+                                                RoundedRectangle(cornerRadius: 5)
+                                                    .fill(active ? theme.controlSelectedBackground : theme.controlBackground)
+                                                    .overlay(
+                                                        RoundedRectangle(cornerRadius: 5)
+                                                            .stroke(active ? theme.accentBlue : theme.controlBorder, lineWidth: 1)
+                                                    )
+                                            )
+                                            .foregroundStyle(active ? .white : theme.primaryText)
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                            }
+
+                            HStack(spacing: 5) {
+                                Text(state.dominantBarLabel)
+                                    .font(.system(size: 11, weight: .medium))
+                                    .foregroundStyle(theme.secondaryText)
+
+                                Picker("", selection: $state.settings.v7Override) {
+                                    let defaultLabel = "\(state.settings.key.displayName(preferFlat: state.settings.key.prefersFlats)) \(state.settings.selectedScale.shortName)"
+                                    ForEach(V7ScaleOverride.allCases) { option in
+                                        Text(option.displayName(defaultLabel: defaultLabel)).tag(option)
+                                    }
+                                }
+                                .labelsHidden()
+                                .frame(minWidth: 130, maxWidth: 190)
+                            }
+                        }
+                    }
+                }
+
+                Spacer(minLength: 4)
+
+                if state.settings.progression.isMultiBar {
+                    HStack(spacing: 2) {
+                        ForEach(ChordBarDisplayStyle.allCases) { style in
+                            let selected = state.settings.chordBarDisplayStyle == style
+                            Button {
+                                state.settings.chordBarDisplayStyle = style
+                            } label: {
+                                Text(style.shortName)
+                                    .font(.system(size: 10.5, weight: selected ? .bold : .medium))
+                                    .padding(.horizontal, 7)
+                                    .padding(.vertical, 2.5)
+                                    .background(
+                                        RoundedRectangle(cornerRadius: 4)
+                                            .fill(selected ? theme.controlSelectedBackground : theme.controlBackground)
+                                            .overlay(
+                                                RoundedRectangle(cornerRadius: 4)
+                                                    .stroke(selected ? theme.accentBlue : theme.controlBorder, lineWidth: 1)
+                                            )
+                                    )
+                                    .foregroundStyle(selected ? Color.white : theme.primaryText)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+
+                Text("コード: \(activeChordBadgeText)")
+                    .font(.system(size: 11.5, weight: .bold))
+                    .foregroundStyle(theme.primaryText)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 2.5)
+                    .background(Capsule().fill(theme.controlBackground).overlay(Capsule().stroke(theme.controlBorder, lineWidth: 1)))
+            }
+
+            if state.bars.count > 1 {
+                chordProgressionStrip
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .background(
+            RoundedRectangle(cornerRadius: 8)
+                .fill(theme.cardBackground)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 8)
+                        .stroke(theme.cardBorder, lineWidth: 1)
+                )
+        )
     }
 
     // MARK: - Chord Progression Strip
@@ -528,75 +901,157 @@ struct ContentView: View {
         }
     }
 
-    // MARK: - Legend Line
+    // MARK: - Legend Line (+ Inline Overlay Scale Controls)
 
     private var legendLine: some View {
-        HStack(spacing: 12) {
-            HStack(spacing: 4) {
-                RoundedRectangle(cornerRadius: 2)
-                    .fill(theme.rootFillActive)
-                    .frame(width: 11, height: 11)
-                Text("ルート")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(theme.primaryText)
-            }
+        let recs = state.settings.selectedScale.recommendedOverlays
+        let recScales = Set(recs.map(\.scale))
 
-            HStack(spacing: 4) {
-                Circle()
-                    .stroke(theme.scaleStrokeActive, lineWidth: 1.5)
-                    .frame(width: 11, height: 11)
-                Text(state.legendDescription)
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(theme.primaryText)
-            }
+        return VStack(alignment: .leading, spacing: 5) {
+            HStack(spacing: 10) {
+                HStack(spacing: 4) {
+                    RoundedRectangle(cornerRadius: 2)
+                        .fill(theme.rootFillActive)
+                        .frame(width: 11, height: 11)
+                    Text("ルート")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(theme.primaryText)
+                }
 
-            if state.settings.displayMode != .scaleOnly {
                 HStack(spacing: 4) {
                     Circle()
-                        .fill(theme.chordFillActive)
-                        .overlay(Circle().stroke(Color.black.opacity(0.7), lineWidth: 1))
+                        .stroke(theme.scaleStrokeActive, lineWidth: 1.5)
                         .frame(width: 11, height: 11)
-                    Text(state.settings.superimposition.label(over: state.activeBar, preferFlat: state.settings.key.prefersFlats))
-                        .font(.system(size: 11, weight: .medium))
-                        .foregroundStyle(theme.secondaryText)
+                    Text(state.legendDescription)
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(theme.primaryText)
                         .lineLimit(1)
                 }
-            }
 
-            Spacer()
-
-            if state.settings.progression.isMultiBar {
-                HStack(spacing: 2) {
-                    ForEach(ChordBarDisplayStyle.allCases) { style in
-                        let selected = state.settings.chordBarDisplayStyle == style
-                        Button {
-                            state.settings.chordBarDisplayStyle = style
-                        } label: {
-                            Text(style.shortName)
-                                .font(.system(size: 10.5, weight: selected ? .bold : .medium))
-                                .padding(.horizontal, 7)
-                                .padding(.vertical, 2.5)
-                                .background(
-                                    RoundedRectangle(cornerRadius: 4)
-                                        .fill(selected ? theme.controlSelectedBackground : theme.controlBackground)
-                                        .overlay(
-                                            RoundedRectangle(cornerRadius: 4)
-                                                .stroke(selected ? theme.accentBlue : theme.controlBorder, lineWidth: 1)
-                                        )
-                                )
-                                .foregroundStyle(selected ? Color.white : theme.primaryText)
-                        }
-                        .buttonStyle(.plain)
+                if state.settings.displayMode != .scaleOnly {
+                    HStack(spacing: 4) {
+                        Circle()
+                            .fill(theme.chordFillActive)
+                            .overlay(Circle().stroke(Color.black.opacity(0.7), lineWidth: 1))
+                            .frame(width: 11, height: 11)
+                        Text(state.settings.superimposition.label(over: state.activeBar, preferFlat: state.settings.key.prefersFlats))
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundStyle(theme.secondaryText)
+                            .lineLimit(1)
                     }
                 }
+
+                // Inline Overlay Scale Toggle + Picker (right above the fretboard)
+                HStack(spacing: 6) {
+                    Toggle("スケールを重ねる", isOn: $state.settings.overlayEnabled)
+                        .toggleStyle(.checkbox)
+                        .font(.system(size: 11.5, weight: .semibold))
+
+                    Picker("", selection: $state.settings.overlayScale) {
+                        Section("★ おすすめの重ね") {
+                            ForEach(recs) { rec in
+                                Text("★ \(rec.scale.displayName)（\(rec.addedDegrees)）").tag(rec.scale)
+                            }
+                        }
+                        Section("その他のスケール") {
+                            ForEach(ScaleType.allCases.filter { !recScales.contains($0) }) { scale in
+                                Text(scale.displayName).tag(scale)
+                            }
+                        }
+                    }
+                    .labelsHidden()
+                    .frame(minWidth: 130, maxWidth: 195)
+                    .disabled(!state.settings.overlayEnabled)
+                }
+
+                Spacer(minLength: 6)
+
+                if state.settings.progression.isMultiBar {
+                    HStack(spacing: 2) {
+                        ForEach(ChordBarDisplayStyle.allCases) { style in
+                            let selected = state.settings.chordBarDisplayStyle == style
+                            Button {
+                                state.settings.chordBarDisplayStyle = style
+                            } label: {
+                                Text(style.shortName)
+                                    .font(.system(size: 10.5, weight: selected ? .bold : .medium))
+                                    .padding(.horizontal, 7)
+                                    .padding(.vertical, 2.5)
+                                    .background(
+                                        RoundedRectangle(cornerRadius: 4)
+                                            .fill(selected ? theme.controlSelectedBackground : theme.controlBackground)
+                                            .overlay(
+                                                RoundedRectangle(cornerRadius: 4)
+                                                    .stroke(selected ? theme.accentBlue : theme.controlBorder, lineWidth: 1)
+                                            )
+                                    )
+                                    .foregroundStyle(selected ? Color.white : theme.primaryText)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+
+                Text("コード: \(activeChordBadgeText)")
+                    .font(.system(size: 12, weight: .bold))
+                    .foregroundStyle(theme.primaryText)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 2)
+                    .background(Capsule().fill(theme.controlBackground).overlay(Capsule().stroke(theme.controlBorder, lineWidth: 1)))
             }
 
-            Text("コード: \(activeChordBadgeText)")
-                .font(.system(size: 12, weight: .bold))
-                .foregroundStyle(theme.primaryText)
-                .padding(.horizontal, 8)
-                .padding(.vertical, 2)
-                .background(Capsule().fill(theme.controlBackground).overlay(Capsule().stroke(theme.controlBorder, lineWidth: 1)))
+            // 1-click recommended overlay chips + sound guide (compact row right above fretboard)
+            HStack(spacing: 6) {
+                Text("★おすすめ重ね:")
+                    .font(.system(size: 10, weight: .bold))
+                    .foregroundStyle(Color.orange)
+
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 4) {
+                        ForEach(recs) { rec in
+                            let isChosen = state.settings.overlayEnabled && state.settings.overlayScale == rec.scale
+                            Button {
+                                if isChosen {
+                                    state.settings.overlayEnabled = false
+                                } else {
+                                    state.settings.overlayScale = rec.scale
+                                    state.settings.overlayEnabled = true
+                                }
+                            } label: {
+                                Text("\(rec.scale.shortName) (\(rec.addedDegrees))")
+                                    .font(.system(size: 10, weight: isChosen ? .bold : .medium))
+                                    .padding(.horizontal, 6)
+                                    .padding(.vertical, 2)
+                                    .background(
+                                        RoundedRectangle(cornerRadius: 4)
+                                            .fill(isChosen
+                                                  ? Color(red: 0.12, green: 0.62, blue: 0.78)
+                                                  : theme.controlBackground)
+                                            .overlay(
+                                                RoundedRectangle(cornerRadius: 4)
+                                                    .stroke(isChosen
+                                                            ? Color(red: 0.26, green: 0.82, blue: 0.92)
+                                                            : theme.controlBorder, lineWidth: 1)
+                                            )
+                                    )
+                                    .foregroundStyle(isChosen ? Color.white : theme.primaryText)
+                            }
+                            .buttonStyle(.plain)
+                            .help(rec.character)
+                        }
+                    }
+                }
+
+                if state.settings.overlayEnabled {
+                    let guide = state.settings.selectedScale.overlayGuide(for: state.settings.overlayScale)
+                    Text("｜ \(guide.addedDegrees) 追加 → \(guide.character)")
+                        .font(.system(size: 10.5, weight: .medium))
+                        .foregroundStyle(theme.isDark ? Color(red: 0.48, green: 0.86, blue: 0.96) : Color(red: 0.05, green: 0.48, blue: 0.64))
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                        .help("\(guide.addedDegrees) を追加 → \(guide.character)")
+                }
+            }
         }
     }
 
@@ -674,14 +1129,19 @@ struct ContentView: View {
     private func sectionBody(for section: WorkspaceSection) -> some View {
         switch section {
         case .fretboard:
-            FretboardView(state: state)
+            VStack(alignment: .leading, spacing: 8) {
+                sessionScaleCard
+                FretboardView(state: state)
+            }
+        case .backing:
+            chordProgressionSection
         case .phraseTab:
             PhraseSectionView(state: state)
-        case .practiceTip:
-            practiceTipStrip
         case .settings:
             SettingsPanelView(state: state)
                 .transition(.opacity.combined(with: .move(edge: .top)))
+        case .practiceTip:
+            practiceTipStrip
         }
     }
 
@@ -776,7 +1236,7 @@ struct ContentView: View {
             } label: {
                 HStack(spacing: 6) {
                     Image(systemName: state.isPlaying ? "stop.fill" : "play.fill")
-                    Text(state.isPlaying ? "ストップ" : "スタート")
+                    Text(state.isPlaying ? "バッキング停止" : "バッキング再生")
                         .font(.system(size: 14, weight: .bold))
                 }
                 .frame(maxWidth: .infinity)
@@ -810,7 +1270,7 @@ struct ContentView: View {
             Button {
                 state.showHelp = true
             } label: {
-                Text("使い方・楽器切替")
+                Text("使い方・キー操作")
                     .font(.system(size: 13, weight: .semibold))
                     .frame(minWidth: 110, maxWidth: 150)
                     .padding(.horizontal, 12)
