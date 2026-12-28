@@ -106,6 +106,346 @@ public enum GrooveFeel: String, CaseIterable, Codable, Sendable, Identifiable {
             return isDownbeat ? (2.0 / 3.0) : (1.0 / 3.0)
         }
     }
+
+    /// Returns the duration in beats for a 16th-note step (0...3 within each quarter-note beat).
+    public func sixteenthStepBeats(stepInBeat: Int) -> Double {
+        switch self {
+        case .straight:
+            return 0.25
+        case .shuffle:
+            // Swing 8th pairs (steps 0+1 = 2/3 beat, steps 2+3 = 1/3 beat)
+            return (stepInBeat < 2) ? (1.0 / 3.0) : (1.0 / 6.0)
+        }
+    }
+}
+
+public enum KeyboardTone: String, CaseIterable, Codable, Sendable, Identifiable {
+    case organ
+    case electricPiano
+    case piano
+
+    public var id: String { rawValue }
+
+    public var displayName: String {
+        switch self {
+        case .organ: return "オルガン"
+        case .electricPiano: return "エレピ"
+        case .piano: return "ピアノ"
+        }
+    }
+
+    /// General MIDI program number in Apple DLS SoundBank (`gs_instruments.dls`).
+    public var gmProgramNumber: UInt8 {
+        switch self {
+        case .organ: return 16          // Drawbar Organ (Hammond B3)
+        case .electricPiano: return 4   // Electric Piano 1 (Rhodes)
+        case .piano: return 0           // Acoustic Grand Piano
+        }
+    }
+}
+
+public enum BassStepRole: Equatable, Sendable {
+    case none
+    case root
+    case fifth
+    case walkingBeat(Int) // 0...3
+    case passingNextRoot
+}
+
+public struct BackingStepEvent: Equatable, Sendable {
+    public var kick: Double = 0
+    public var snare: Double = 0
+    public var snareDelayMs: Double = 0
+    public var rimClick: Double = 0
+    public var hiHat: Double = 0
+    public var ride: Double = 0
+    public var tomPitchHz: Double? = nil
+    public var tomPan: Double = 0
+    public var crash: Double = 0
+    public var keyboardHit: Double = 0
+    public var keyboardDecayBeats: Double = 0.75
+    public var bassHit: Double = 0
+    public var bassRole: BassStepRole = .none
+    public var bassDecayBeats: Double = 0.75
+
+    public init() {}
+}
+
+public enum BackingStyle: String, CaseIterable, Codable, Sendable, Identifiable {
+    case standard
+    case jazzSwing
+    case bluesShuffle
+    case funkNeoSoul
+    case bossaNova
+    case rockDrive
+    case chillRnBLoFi
+
+    public var id: String { rawValue }
+
+    public var displayName: String {
+        switch self {
+        case .standard: return "Standard（基本）"
+        case .jazzSwing: return "Jazz Swing"
+        case .bluesShuffle: return "Blues Shuffle"
+        case .funkNeoSoul: return "Funk / Neo-Soul"
+        case .bossaNova: return "Bossa Nova"
+        case .rockDrive: return "Rock / Drive"
+        case .chillRnBLoFi: return "Chill R&B / Lo-Fi"
+        }
+    }
+
+    public var shortName: String {
+        switch self {
+        case .standard: return "基本"
+        case .jazzSwing: return "Jazz"
+        case .bluesShuffle: return "Blues"
+        case .funkNeoSoul: return "Funk/Soul"
+        case .bossaNova: return "Bossa"
+        case .rockDrive: return "Rock"
+        case .chillRnBLoFi: return "Lo-Fi"
+        }
+    }
+
+    public var recommendedGrooveFeel: GrooveFeel {
+        switch self {
+        case .jazzSwing, .bluesShuffle:
+            return .shuffle
+        default:
+            return .straight
+        }
+    }
+
+    public var usesRootlessVoicing: Bool {
+        switch self {
+        case .jazzSwing, .funkNeoSoul, .bossaNova, .chillRnBLoFi:
+            return true
+        case .standard, .bluesShuffle, .rockDrive:
+            return false
+        }
+    }
+
+    public var recommendedKeyboardTone: KeyboardTone {
+        switch self {
+        case .standard, .bluesShuffle, .rockDrive:
+            return .organ
+        case .funkNeoSoul, .chillRnBLoFi:
+            return .electricPiano
+        case .jazzSwing, .bossaNova:
+            return .piano
+        }
+    }
+
+    /// Returns true on every 4th bar (bars 4, 8, 12... -> 0-based index 3, 7, 11...).
+    public static func isDrumFillBar(barSequenceIndex: Int) -> Bool {
+        (barSequenceIndex % 4) == 3
+    }
+
+    /// Returns true on beat 1 of the bar immediately following a 4th-bar fill (0-based index 4, 8, 12...).
+    public static func isCrashBar(barSequenceIndex: Int) -> Bool {
+        barSequenceIndex > 0 && (barSequenceIndex % 4) == 0
+    }
+
+    /// Expected microtiming humanize bounds in milliseconds (Lo-Fi snare intentionally laid-back +10..14ms).
+    public func microtimingBoundsMs(isSnare: Bool) -> ClosedRange<Double> {
+        if self == .chillRnBLoFi && isSnare {
+            return 10.0...14.0
+        }
+        return -5.0...5.0
+    }
+
+    /// Generates the 16th-note band event (drums, bass, keyboard comping) for `stepIndex` (0...15) of a 4/4 bar.
+    public func stepEvent(
+        stepIndex: Int,
+        barSequenceIndex: Int,
+        drumFillEnabled: Bool
+    ) -> BackingStepEvent {
+        let s = ((stepIndex % 16) + 16) % 16
+        let beat = s / 4
+        let isQuarter = (s % 4 == 0)
+        var ev = BackingStepEvent()
+
+        switch self {
+        case .standard:
+            if s % 2 == 0 { ev.hiHat = isQuarter ? 0.55 : 0.30 }
+            if s == 0 || s == 8 { ev.kick = (s == 0) ? 1.0 : 0.88 }
+            if s == 4 || s == 12 { ev.snare = 0.88 }
+            if isQuarter {
+                ev.keyboardHit = (beat == 0) ? 0.95 : 0.78
+                ev.keyboardDecayBeats = 0.68
+                ev.bassHit = (beat == 0) ? 1.0 : 0.85
+                ev.bassRole = .walkingBeat(beat)
+                ev.bassDecayBeats = 0.80
+            }
+
+        case .jazzSwing:
+            // Classic spang-a-lang ride cymbal (beats 1, 2, 2&, 3, 4, 4&) + 2 & 4 hi-hat pedal + subtle comping snare
+            if [0, 4, 6, 8, 12, 14].contains(s) {
+                ev.ride = isQuarter ? 0.72 : 0.46
+            }
+            if s == 4 || s == 12 { ev.hiHat = 0.50 }
+            if s == 0 { ev.kick = 0.38 } // feathered bass drum
+            if s == 6 || s == 14 { ev.snare = 0.24 } // subtle snare comping
+            // Charleston & upbeat comping with space
+            if s == 0 {
+                ev.keyboardHit = 0.82; ev.keyboardDecayBeats = 1.25
+            } else if s == 6 {
+                ev.keyboardHit = 0.64; ev.keyboardDecayBeats = 0.85
+            } else if s == 14 && (barSequenceIndex % 2 == 1) {
+                ev.keyboardHit = 0.56; ev.keyboardDecayBeats = 0.60
+            }
+            // Smooth 4-beat walking bass
+            if isQuarter {
+                ev.bassHit = (beat == 0) ? 0.95 : 0.84
+                ev.bassRole = .walkingBeat(beat)
+                ev.bassDecayBeats = 0.92
+            }
+
+        case .bluesShuffle:
+            // Bouncing triplet-feel ride/hi-hat + heavy 2 & 4 backbeat snare
+            if s % 2 == 0 {
+                ev.ride = isQuarter ? 0.62 : 0.38
+                ev.hiHat = isQuarter ? 0.42 : 0.24
+            }
+            if s == 0 || s == 8 || s == 10 { ev.kick = (s == 10) ? 0.58 : 0.96 }
+            if s == 4 || s == 12 { ev.snare = 0.96 }
+            // Hammond comping hitting beat 1 & anticipating beat 3-and
+            if s == 0 {
+                ev.keyboardHit = 0.92; ev.keyboardDecayBeats = 1.4
+            } else if s == 6 || s == 10 {
+                ev.keyboardHit = 0.72; ev.keyboardDecayBeats = 0.75
+            }
+            // Shuffle walking bass + bounce skip note
+            if isQuarter {
+                ev.bassHit = (beat == 0) ? 1.0 : 0.86
+                ev.bassRole = .walkingBeat(beat)
+                ev.bassDecayBeats = 0.82
+            } else if s == 2 || s == 10 {
+                ev.bassHit = 0.58
+                ev.bassRole = .root
+                ev.bassDecayBeats = 0.32
+            }
+
+        case .funkNeoSoul:
+            // 16th hi-hat + syncopated kick + subtle ghost snares
+            ev.hiHat = (s % 4 == 0) ? 0.58 : ((s % 2 == 0) ? 0.36 : 0.20)
+            if [0, 3, 10].contains(s) { ev.kick = (s == 0) ? 1.0 : 0.76 }
+            if s == 4 || s == 12 {
+                ev.snare = 0.92
+            } else if s == 7 || s == 9 || s == 15 {
+                ev.snare = 0.22 // delicate funk ghost snare
+            }
+            // Spacious rootless Rhodes comping
+            if s == 0 {
+                ev.keyboardHit = 0.86; ev.keyboardDecayBeats = 1.15
+            } else if s == 7 {
+                ev.keyboardHit = 0.58; ev.keyboardDecayBeats = 0.55
+            } else if s == 10 {
+                ev.keyboardHit = 0.72; ev.keyboardDecayBeats = 1.10
+            }
+            // Pocket 16th-note syncopated bass with rests
+            if s == 0 {
+                ev.bassHit = 1.0; ev.bassRole = .root; ev.bassDecayBeats = 0.60
+            } else if s == 3 {
+                ev.bassHit = 0.74; ev.bassRole = .root; ev.bassDecayBeats = 0.30
+            } else if s == 6 {
+                ev.bassHit = 0.78; ev.bassRole = .fifth; ev.bassDecayBeats = 0.45
+            } else if s == 10 {
+                ev.bassHit = 0.88; ev.bassRole = .walkingBeat(1); ev.bassDecayBeats = 0.55
+            } else if s == 14 {
+                ev.bassHit = 0.76; ev.bassRole = .passingNextRoot; ev.bassDecayBeats = 0.40
+            }
+
+        case .bossaNova:
+            // 3-2 Bossa Clave rim click across 2-bar cycle + gentle shaker hi-hat + classic bossa kick
+            let barInClave = barSequenceIndex % 2
+            let claveSteps: Set<Int> = (barInClave == 0) ? [0, 6, 12] : [4, 10]
+            if claveSteps.contains(s) { ev.rimClick = 0.78 }
+            ev.hiHat = (s % 2 == 0) ? 0.30 : 0.16
+            if [0, 6, 8, 14].contains(s) { ev.kick = (s == 0 || s == 8) ? 0.74 : 0.56 }
+            // Syncopated gentle piano/EP comping
+            if [0, 6, 10].contains(s) {
+                ev.keyboardHit = (s == 0) ? 0.76 : 0.60
+                ev.keyboardDecayBeats = 1.05
+            }
+            // Classic dotted-quarter + eighth Bossa bass (Root <-> 5th)
+            if s == 0 {
+                ev.bassHit = 0.92; ev.bassRole = .root; ev.bassDecayBeats = 1.35
+            } else if s == 6 {
+                ev.bassHit = 0.76; ev.bassRole = .fifth; ev.bassDecayBeats = 0.48
+            } else if s == 8 {
+                ev.bassHit = 0.88; ev.bassRole = .fifth; ev.bassDecayBeats = 1.35
+            } else if s == 14 {
+                ev.bassHit = 0.76; ev.bassRole = .root; ev.bassDecayBeats = 0.48
+            }
+
+        case .rockDrive:
+            // Tight driving 8th hi-hat + punchy 2 & 4 snare + driving kick
+            if s % 2 == 0 { ev.hiHat = isQuarter ? 0.66 : 0.42 }
+            if [0, 6, 8, 10].contains(s) { ev.kick = (s == 0 || s == 8) ? 1.0 : 0.80 }
+            if s == 4 || s == 12 { ev.snare = 0.98 }
+            if s == 0 || s == 8 {
+                ev.keyboardHit = 0.86; ev.keyboardDecayBeats = 1.65
+            } else if s == 6 || s == 14 {
+                ev.keyboardHit = 0.58; ev.keyboardDecayBeats = 0.45
+            }
+            // Driving 8th-note root bass + passing note at bar end
+            if s % 2 == 0 {
+                ev.bassHit = isQuarter ? 0.95 : 0.72
+                ev.bassRole = (s == 14) ? .passingNextRoot : ((s == 8) ? .fifth : .root)
+                ev.bassDecayBeats = 0.46
+            }
+
+        case .chillRnBLoFi:
+            // Warm laid-back groove: 2 & 4 snare intentionally delayed +12ms!
+            if s % 2 == 0 { ev.hiHat = isQuarter ? 0.40 : 0.22 }
+            if [0, 7, 10].contains(s) { ev.kick = (s == 0) ? 0.88 : 0.66 }
+            if s == 4 || s == 12 {
+                ev.snare = 0.80
+                ev.snareDelayMs = 12.0
+            }
+            // Lush Rhodes 9th/11th pad comping
+            if s == 0 {
+                ev.keyboardHit = 0.78; ev.keyboardDecayBeats = 2.4
+            } else if s == 10 {
+                ev.keyboardHit = 0.56; ev.keyboardDecayBeats = 1.4
+            }
+            // Warm minimal R&B bass pocket
+            if s == 0 {
+                ev.bassHit = 0.92; ev.bassRole = .root; ev.bassDecayBeats = 1.6
+            } else if s == 10 {
+                ev.bassHit = 0.76; ev.bassRole = .fifth; ev.bassDecayBeats = 0.95
+            } else if s == 14 {
+                ev.bassHit = 0.66; ev.bassRole = .passingNextRoot; ev.bassDecayBeats = 0.45
+            }
+        }
+
+        // Section transitions: 4th-bar beat-4 drum fill + next-bar beat-1 crash cymbal
+        if drumFillEnabled {
+            if Self.isDrumFillBar(barSequenceIndex: barSequenceIndex) && s >= 12 {
+                switch self {
+                case .jazzSwing, .bossaNova:
+                    if s == 12 { ev.snare = 0.68 }
+                    if s == 14 { ev.tomPitchHz = 185.0; ev.tomPan = -0.15 }
+                    if s == 15 { ev.tomPitchHz = 135.0; ev.tomPan = 0.18 }
+                case .chillRnBLoFi:
+                    if s == 12 { ev.snare = 0.72; ev.snareDelayMs = 12.0 }
+                    if s == 14 { ev.snare = 0.48 }
+                    if s == 15 { ev.tomPitchHz = 140.0; ev.tomPan = 0.12 }
+                default:
+                    // Classic snare + descending tom roll (high -> mid -> floor)
+                    if s == 12 { ev.snare = 0.86 }
+                    if s == 13 { ev.tomPitchHz = 195.0; ev.tomPan = -0.20 }
+                    if s == 14 { ev.tomPitchHz = 148.0; ev.tomPan = 0.0 }
+                    if s == 15 { ev.tomPitchHz = 104.0; ev.tomPan = 0.22 }
+                }
+            }
+            if Self.isCrashBar(barSequenceIndex: barSequenceIndex) && s == 0 {
+                ev.crash = (self == .bossaNova || self == .chillRnBLoFi) ? 0.45 : 0.78
+            }
+        }
+
+        return ev
+    }
 }
 
 public struct BackingAudioConfig: Equatable, Sendable {
@@ -124,6 +464,9 @@ public struct BackingAudioConfig: Equatable, Sendable {
     public var clickPattern: ClickPattern
     public var accentBeatOne: Bool
     public var grooveFeel: GrooveFeel
+    public var backingStyle: BackingStyle
+    public var keyboardTone: KeyboardTone
+    public var drumFillEnabled: Bool
 
     public init(
         bpm: Double = 108,
@@ -140,7 +483,10 @@ public struct BackingAudioConfig: Equatable, Sendable {
         clickSound: ClickSound = .electronic,
         clickPattern: ClickPattern = .allBeats,
         accentBeatOne: Bool = true,
-        grooveFeel: GrooveFeel = .straight
+        grooveFeel: GrooveFeel = .straight,
+        backingStyle: BackingStyle = .standard,
+        keyboardTone: KeyboardTone = .organ,
+        drumFillEnabled: Bool = true
     ) {
         self.bpm = min(max(bpm, 40), 300)
         self.bars = bars.isEmpty ? [ChordBar(id: 0, root: .a, quality: .m7)] : bars
@@ -157,6 +503,9 @@ public struct BackingAudioConfig: Equatable, Sendable {
         self.clickPattern = clickPattern
         self.accentBeatOne = accentBeatOne
         self.grooveFeel = grooveFeel
+        self.backingStyle = backingStyle
+        self.keyboardTone = keyboardTone
+        self.drumFillEnabled = drumFillEnabled
     }
 
     public static func midiToFrequency(_ midi: Int) -> Double {
@@ -196,19 +545,23 @@ private final class SynthRenderState: @unchecked Sendable {
     var isPlaying: Bool = false
     var sampleRate: Double = 44100.0
 
-    // Sequencer timing (8th-note subdivisions: 8 steps per 4/4 bar)
+    // Sequencer timing (16th-note subdivisions: 16 steps per 4/4 bar)
     var samplesUntilNextSubdivision: Double = 0
     var currentBarIndex: Int = 0
     var barSequenceIndex: Int = 0
-    var currentSubdivision: Int = 0 // 0...7 (even = quarter-note beats 0..3)
+    var currentSubdivision: Int = 0 // 0...15 (multiples of 4 = quarter-note beats 0..3)
 
-    // Organ 4-voice additive synth with smooth close-voicing voice leading
+    // Keyboard 4-voice synth (Organ / Rhodes EP / Acoustic Piano) — used automatically when DLS sampler is unavailable
+    var useFallbackKeyboardSynth: Bool = true
     var organPhases: [Double] = [0, 0, 0, 0]
     var organFreqs: [Double] = [0, 0, 0, 0]
+    var organMidiNotes: [Int] = [60, 64, 67, 71]
     var organVoiceCount: Int = 0
     var organEnv: Double = 0
+    var organBellEnv: Double = 0
     var organDecayPerSample: Double = 0.9995
-    var organLastCentroid: Double = 65.0
+    var organLastCentroid: Double = 65.5
+    var tremoloPhase: Double = 0
 
     // Bass synth
     var bassPhase: Double = 0
@@ -224,19 +577,40 @@ private final class SynthRenderState: @unchecked Sendable {
     var clickEnv: Double = 0
     var clickIsWoodblock: Bool = false
 
-    // Drum synth
+    // Drum synth (Kick, Snare with laid-back microtiming delay, Rim Click, Hi-Hat, Ride, Toms, Crash)
     var kickPhase: Double = 0
     var kickEnv: Double = 0
     var kickPitchEnv: Double = 0
 
     var snarePhase: Double = 0
     var snareEnv: Double = 0
+    var pendingSnareSamples: Int = 0
+    var pendingSnareVel: Double = 0
+
+    var rimPhase: Double = 0
+    var rimEnv: Double = 0
 
     var hatEnv: Double = 0
+
+    var ridePhase1: Double = 0
+    var ridePhase2: Double = 0
+    var rideEnv: Double = 0
+
+    var tomPhase: Double = 0
+    var tomFreq: Double = 160
+    var tomPitchEnv: Double = 0
+    var tomEnv: Double = 0
+    var tomPan: Double = 0
+
+    var crashPhase1: Double = 0
+    var crashPhase2: Double = 0
+    var crashEnv: Double = 0
+
     var prevNoise: Double = 0
     var rngState: UInt64 = 0x9E3779B97F4A7C15
 
     var onBeatCallback: (@Sendable (Int, Int) -> Void)?
+    var onKeyboardTrigger: (@Sendable ([Int], UInt8, Double) -> Void)?
 
     init(config: BackingAudioConfig) {
         self.config = config
@@ -248,11 +622,18 @@ private final class SynthRenderState: @unchecked Sendable {
         currentSubdivision = 0
         samplesUntilNextSubdivision = 0
         organEnv = 0
+        organBellEnv = 0
         bassEnv = 0
         clickEnv = 0
         kickEnv = 0
         snareEnv = 0
+        pendingSnareSamples = 0
+        pendingSnareVel = 0
+        rimEnv = 0
         hatEnv = 0
+        rideEnv = 0
+        tomEnv = 0
+        crashEnv = 0
     }
 
     @inline(__always)
@@ -264,6 +645,13 @@ private final class SynthRenderState: @unchecked Sendable {
         return (Double(val >> 11) / Double(1 << 53)) * 2.0 - 1.0
     }
 
+    /// Returns subtle ±7% velocity humanization multiplier.
+    @inline(__always)
+    func humanizeVelocity(_ base: Double) -> Double {
+        let jitter = nextWhiteNoise() * 0.07
+        return min(max(base * (1.0 + jitter), 0.05), 1.0)
+    }
+
     func triggerSubdivision() {
         guard !config.bars.isEmpty else { return }
         if currentBarIndex >= config.bars.count {
@@ -271,72 +659,106 @@ private final class SynthRenderState: @unchecked Sendable {
         }
 
         let bar = config.bars[currentBarIndex]
-        let isQuarterBeat = (currentSubdivision % 2 == 0)
-        let beatIndex = currentSubdivision / 2 // 0...3
+        let isQuarterBeat = (currentSubdivision % 4 == 0)
+        let beatIndex = currentSubdivision / 4 // 0...3
         let isBarStart = (currentSubdivision == 0)
-
         let samplesPerBeat = (60.0 / max(config.bpm, 40.0)) * sampleRate
 
-        // 1. Organ (close-voicing voice leading across chord changes)
+        let ev = config.backingStyle.stepEvent(
+            stepIndex: currentSubdivision,
+            barSequenceIndex: barSequenceIndex,
+            drumFillEnabled: config.drumFillEnabled
+        )
+
+        // 1. Keyboard comping (Rootless 9th/13th voicing for Jazz/Funk/Bossa/Lo-Fi; Close voicing for Standard/Blues/Rock)
         if config.organEnabled {
             if isBarStart || organVoiceCount == 0 {
-                let notes = bar.quality.closeVoicingOrganMidiNotes(root: bar.root, targetCentroid: organLastCentroid)
+                let notes = config.backingStyle.usesRootlessVoicing
+                    ? bar.quality.rootlessVoicingMidiNotes(root: bar.root, targetCentroid: organLastCentroid)
+                    : bar.quality.closeVoicingOrganMidiNotes(root: bar.root, targetCentroid: organLastCentroid)
                 organVoiceCount = min(notes.count, 4)
                 if organVoiceCount > 0 {
                     var sum = 0.0
                     for idx in 0..<organVoiceCount {
+                        organMidiNotes[idx] = notes[idx]
                         organFreqs[idx] = BackingAudioConfig.midiToFrequency(notes[idx])
                         sum += Double(notes[idx])
                     }
                     organLastCentroid = sum / Double(organVoiceCount)
                 }
             }
+
+            let shouldTriggerKey: Bool
+            let keyVel: Double
+            let keyDurationBeats: Double
             switch config.organStyle {
             case .staccato:
-                if isQuarterBeat {
-                    organEnv = (beatIndex == 0) ? 1.0 : 0.80
-                    let decaySeconds = min(0.38, (60.0 / config.bpm) * 0.68)
-                    organDecayPerSample = exp(-2.8 / max(decaySeconds * sampleRate, 1.0))
-                } else if config.grooveFeel == .shuffle && (currentSubdivision == 3 || currentSubdivision == 7) {
-                    // Swung upbeat comping on the "and" of beats 2 and 4
-                    organEnv = 0.58
-                    let decaySeconds = min(0.18, (60.0 / config.bpm) * 0.30)
-                    organDecayPerSample = exp(-3.4 / max(decaySeconds * sampleRate, 1.0))
-                }
+                shouldTriggerKey = ev.keyboardHit > 0
+                keyVel = humanizeVelocity(ev.keyboardHit)
+                keyDurationBeats = ev.keyboardDecayBeats
             case .sustain:
-                if isBarStart || organEnv < 0.05 {
-                    organEnv = 0.92
-                    let barSeconds = (240.0 / config.bpm)
-                    organDecayPerSample = exp(-0.8 / max(barSeconds * sampleRate, 1.0))
+                shouldTriggerKey = isBarStart || organEnv < 0.05
+                keyVel = humanizeVelocity(0.86)
+                keyDurationBeats = 3.85
+            }
+
+            if shouldTriggerKey {
+                let decaySeconds = max((60.0 / config.bpm) * keyDurationBeats, 0.14)
+                if useFallbackKeyboardSynth {
+                    organEnv = keyVel
+                    organBellEnv = keyVel
+                    let decayRate: Double = {
+                        switch config.keyboardTone {
+                        case .organ: return (config.organStyle == .sustain) ? 0.8 : 2.6
+                        case .electricPiano: return 2.2
+                        case .piano: return 2.8
+                        }
+                    }()
+                    organDecayPerSample = exp(-decayRate / max(decaySeconds * sampleRate, 1.0))
+                } else if let kbTrigger = onKeyboardTrigger {
+                    let notesToPlay = Array(organMidiNotes.prefix(organVoiceCount))
+                    let midiVel = UInt8(min(max(Int((keyVel * Double(config.organVolume) * 112.0).rounded()), 1), 127))
+                    let holdSec = min(decaySeconds * 0.92, 2.6)
+                    DispatchQueue.main.async {
+                        kbTrigger(notesToPlay, midiVel, holdSec)
+                    }
                 }
             }
         } else {
             organEnv = 0
         }
 
-        // 2. Bass (chord-quality-safe walking + beat-4 chromatic approach)
+        // 2. Bass (style-aware pocket + chord-quality-safe walking + beat-4 chromatic approach)
         if config.bassEnabled {
             let nextBar = config.bars[(currentBarIndex + 1) % config.bars.count]
             let rootMidi = bar.quality.bassRootMidi(root: bar.root)
+            let fifthInterval = bar.quality.triadIntervals.count > 2 ? bar.quality.triadIntervals[2] : 7
+
             switch config.bassStyle {
             case .staccato:
-                if isQuarterBeat {
-                    let midiNote = BackingAudioConfig.bassWalkingMidi(for: bar, nextBar: nextBar, beatIndex: beatIndex)
+                if ev.bassHit > 0 && ev.bassRole != .none {
+                    let midiNote: Int
+                    switch ev.bassRole {
+                    case .none:
+                        midiNote = rootMidi
+                    case .root:
+                        midiNote = rootMidi
+                    case .fifth:
+                        midiNote = rootMidi + fifthInterval
+                    case .walkingBeat(let b):
+                        midiNote = BackingAudioConfig.bassWalkingMidi(for: bar, nextBar: nextBar, beatIndex: b)
+                    case .passingNextRoot:
+                        midiNote = BackingAudioConfig.bassWalkingMidi(for: bar, nextBar: nextBar, beatIndex: 3)
+                    }
                     bassFreq = BackingAudioConfig.midiToFrequency(midiNote)
-                    bassEnv = (beatIndex == 0) ? 1.0 : 0.85
-                    let decaySeconds = min(0.42, (60.0 / config.bpm) * 0.80)
-                    bassDecayPerSample = exp(-2.6 / max(decaySeconds * sampleRate, 1.0))
-                } else if config.grooveFeel == .shuffle && (currentSubdivision == 1 || currentSubdivision == 5) {
-                    // Classic blues/jazz shuffle bounce skip note on chord root
-                    bassFreq = BackingAudioConfig.midiToFrequency(rootMidi)
-                    bassEnv = 0.62
-                    let decaySeconds = min(0.16, (60.0 / config.bpm) * 0.28)
-                    bassDecayPerSample = exp(-3.4 / max(decaySeconds * sampleRate, 1.0))
+                    bassEnv = humanizeVelocity(ev.bassHit)
+                    let decaySeconds = max((60.0 / config.bpm) * ev.bassDecayBeats, 0.14)
+                    bassDecayPerSample = exp(-2.5 / max(decaySeconds * sampleRate, 1.0))
                 }
             case .sustain:
                 if isBarStart || bassEnv < 0.05 {
                     bassFreq = BackingAudioConfig.midiToFrequency(rootMidi)
-                    bassEnv = 0.95
+                    bassEnv = humanizeVelocity(0.92)
                     let barSeconds = (240.0 / config.bpm)
                     bassDecayPerSample = exp(-0.8 / max(barSeconds * sampleRate, 1.0))
                 }
@@ -345,7 +767,7 @@ private final class SynthRenderState: @unchecked Sendable {
             bassEnv = 0
         }
 
-        // 3. Rhythm (Click or Drums) with ClickPattern support (all beats / 2&4 backbeat / 3-on 1-gap)
+        // 3. Rhythm (Click or Stereo Drums with 7 styles, 4th-bar fills, crash & Lo-Fi laid-back snare)
         if config.rhythmEnabled {
             switch config.rhythmMode {
             case .click:
@@ -366,18 +788,45 @@ private final class SynthRenderState: @unchecked Sendable {
 
             case .drums:
                 if config.clickPattern.shouldSoundDrums(barSequenceIndex: barSequenceIndex) {
-                    // Hi-hat on every 8th note
-                    hatEnv = isQuarterBeat ? 0.55 : 0.30
-                    // Kick on beats 1 and 3
-                    if isQuarterBeat && (beatIndex == 0 || beatIndex == 2) {
-                        kickEnv = (beatIndex == 0) ? 1.0 : 0.88
+                    if ev.kick > 0 {
+                        kickEnv = humanizeVelocity(ev.kick)
                         kickPitchEnv = 1.0
                         kickPhase = 0
                     }
-                    // Snare on beats 2 and 4
-                    if isQuarterBeat && (beatIndex == 1 || beatIndex == 3) {
-                        snareEnv = 0.90
-                        snarePhase = 0
+                    if ev.snare > 0 {
+                        let vel = humanizeVelocity(ev.snare)
+                        let delayMs = ev.snareDelayMs + nextWhiteNoise() * 2.5
+                        if delayMs > 1.0 {
+                            pendingSnareSamples = Int((delayMs / 1000.0) * sampleRate)
+                            pendingSnareVel = vel
+                        } else {
+                            snareEnv = vel
+                            snarePhase = 0
+                        }
+                    }
+                    if ev.rimClick > 0 {
+                        rimEnv = humanizeVelocity(ev.rimClick)
+                        rimPhase = 0
+                    }
+                    if ev.hiHat > 0 {
+                        hatEnv = humanizeVelocity(ev.hiHat)
+                    }
+                    if ev.ride > 0 {
+                        rideEnv = humanizeVelocity(ev.ride)
+                        ridePhase1 = 0
+                        ridePhase2 = 0
+                    }
+                    if let tomHz = ev.tomPitchHz {
+                        tomFreq = tomHz
+                        tomPan = ev.tomPan
+                        tomEnv = humanizeVelocity(0.84)
+                        tomPitchEnv = 1.0
+                        tomPhase = 0
+                    }
+                    if ev.crash > 0 {
+                        crashEnv = humanizeVelocity(ev.crash)
+                        crashPhase1 = 0
+                        crashPhase2 = 0
                     }
                 }
             }
@@ -392,10 +841,11 @@ private final class SynthRenderState: @unchecked Sendable {
             }
         }
 
-        // Advance subdivision & schedule next (with swing ratio when shuffle is active)
-        let subdivisionBeats = config.grooveFeel.eighthSubdivisionBeats(isDownbeat: isQuarterBeat)
+        // Advance 16th-note subdivision (with swing ratio when shuffle is active) + subtle ±3ms humanize
+        let stepInBeat = currentSubdivision % 4
+        let subdivisionBeats = config.grooveFeel.sixteenthStepBeats(stepInBeat: stepInBeat)
         currentSubdivision += 1
-        if currentSubdivision >= 8 {
+        if currentSubdivision >= 16 {
             currentSubdivision = 0
             currentBarIndex = (currentBarIndex + 1) % config.bars.count
             barSequenceIndex += 1
@@ -403,42 +853,86 @@ private final class SynthRenderState: @unchecked Sendable {
         samplesUntilNextSubdivision += samplesPerBeat * subdivisionBeats
     }
 
-    func renderNextSample() -> Float {
-        guard isPlaying else { return 0 }
+    /// Helper to pan a mono signal (-1.0 = full left, 0.0 = center, +1.0 = full right) into stereo accumulators.
+    @inline(__always)
+    private func addPanned(_ sample: Double, pan: Double, left: inout Double, right: inout Double) {
+        let clamped = min(max(pan, -1.0), 1.0)
+        let lGain = (1.0 - clamped) * 0.5 + 0.5 * (1.0 - abs(clamped)) * 0.0
+        // Equal-power-like linear stereo spread
+        let gL = min(1.0, 1.0 - max(0.0, clamped))
+        let gR = min(1.0, 1.0 + min(0.0, clamped))
+        _ = lGain
+        left += sample * gL
+        right += sample * gR
+    }
+
+    func renderNextStereoSample() -> (Float, Float) {
+        guard isPlaying else { return (0, 0) }
 
         if samplesUntilNextSubdivision <= 0 {
             triggerSubdivision()
         }
         samplesUntilNextSubdivision -= 1.0
 
-        let twoPi = Double.pi * 2.0
-        var mix: Double = 0
+        // Fire delayed laid-back snare (Lo-Fi +12ms pocket)
+        if pendingSnareSamples > 0 {
+            pendingSnareSamples -= 1
+            if pendingSnareSamples == 0 {
+                snareEnv = pendingSnareVel
+                snarePhase = 0
+                pendingSnareVel = 0
+            }
+        }
 
-        // Organ synthesis (warm tonewheel drawbar harmonics)
-        if config.organEnabled && organEnv > 0.0005 && organVoiceCount > 0 {
-            var organSum: Double = 0
+        let twoPi = Double.pi * 2.0
+        var mixL: Double = 0
+        var mixR: Double = 0
+
+        // 1. Fallback Keyboard Synth (panned slightly left -0.22; muted automatically when Apple DLS sampler is active)
+        if config.organEnabled && useFallbackKeyboardSynth && organEnv > 0.0005 && organVoiceCount > 0 {
+            var keySum: Double = 0
+            tremoloPhase += twoPi * 4.2 / sampleRate
+            if tremoloPhase > twoPi { tremoloPhase -= twoPi }
+            let trem = (config.keyboardTone == .electricPiano) ? (1.0 - 0.10 * (0.5 + 0.5 * sin(tremoloPhase))) : 1.0
+
             for idx in 0..<organVoiceCount {
                 let inc = twoPi * organFreqs[idx] / sampleRate
                 var p = organPhases[idx] + inc
                 if p > twoPi { p -= twoPi }
                 organPhases[idx] = p
-                organSum += sin(p) * 0.48 + sin(p * 2.0) * 0.28 + sin(p * 3.0) * 0.14 + sin(p * 4.0) * 0.10
+                switch config.keyboardTone {
+                case .organ:
+                    // Hammond B3 warm drawbars
+                    keySum += sin(p) * 0.48 + sin(p * 2.0) * 0.28 + sin(p * 3.0) * 0.14 + sin(p * 4.0) * 0.10
+                case .electricPiano:
+                    // Rhodes-style warm fundamental + glassy FM tine bell
+                    let tine = sin(p * 7.0) * organBellEnv * 0.22
+                    keySum += (sin(p) * 0.68 + sin(p * 2.0) * 0.18 + sin(p * 3.0) * 0.06 + tine) * trem
+                case .piano:
+                    // Acoustic jazz piano: crisp hammer harmonics rolling off naturally
+                    let bright = organBellEnv * 0.28
+                    keySum += sin(p) * 0.52 + sin(p * 2.0) * (0.24 + bright * 0.4) + sin(p * 3.0) * (0.12 + bright * 0.35) + sin(p * 4.0) * (0.06 + bright * 0.25)
+                }
             }
-            mix += (organSum / Double(organVoiceCount)) * organEnv * Double(config.organVolume) * 0.72
+            let keySample = (keySum / Double(organVoiceCount)) * organEnv * Double(config.organVolume) * 0.72
+            addPanned(keySample, pan: -0.22, left: &mixL, right: &mixR)
             organEnv *= organDecayPerSample
+            organBellEnv *= exp(-1.0 / (0.055 * sampleRate))
         }
 
-        // Bass synthesis (punchy electric bass harmonics audible on all speakers)
+        // 2. Bass synth (dead center 0.0)
         if config.bassEnabled && bassEnv > 0.0005 {
             let inc = twoPi * bassFreq / sampleRate
             bassPhase += inc
             if bassPhase > twoPi { bassPhase -= twoPi }
-            let bassWave = sin(bassPhase) * 0.52 + sin(bassPhase * 2.0) * 0.30 + sin(bassPhase * 3.0) * 0.12 + sin(bassPhase * 4.0) * 0.06
-            mix += bassWave * bassEnv * Double(config.bassVolume) * 0.68
+            let bassWave = sin(bassPhase) * 0.56 + sin(bassPhase * 2.0) * 0.28 + sin(bassPhase * 3.0) * 0.11 + sin(bassPhase * 4.0) * 0.05
+            let bassSample = bassWave * bassEnv * Double(config.bassVolume) * 0.68
+            mixL += bassSample
+            mixR += bassSample
             bassEnv *= bassDecayPerSample
         }
 
-        // Click synthesis
+        // 3. Click synth (center)
         if config.rhythmEnabled && clickEnv > 0.0005 {
             clickPhase1 += twoPi * clickFreq1 / sampleRate
             if clickPhase1 > twoPi { clickPhase1 -= twoPi }
@@ -448,20 +942,25 @@ private final class SynthRenderState: @unchecked Sendable {
                 if clickPhase2 > twoPi { clickPhase2 -= twoPi }
                 clickSample = clickSample * 0.65 + sin(clickPhase2) * 0.35
             }
-            mix += clickSample * clickEnv * Double(config.rhythmVolume) * 0.42
+            let cOut = clickSample * clickEnv * Double(config.rhythmVolume) * 0.42
+            mixL += cOut
+            mixR += cOut
             clickEnv *= exp(-1.0 / (0.018 * sampleRate))
         }
 
-        // Drums synthesis
+        // 4. Studio Stereo Drum Kit
         if config.rhythmEnabled && config.rhythmMode == .drums {
-            var drumSum: Double = 0
+            let drumGain = Double(config.rhythmVolume) * 0.56
+
             if kickEnv > 0.0005 {
-                let kickFreq = 46.0 + 105.0 * kickPitchEnv
+                let kickFreq = 45.0 + 102.0 * kickPitchEnv
                 kickPhase += twoPi * kickFreq / sampleRate
                 if kickPhase > twoPi { kickPhase -= twoPi }
-                drumSum += sin(kickPhase) * kickEnv * 0.85
+                let kOut = sin(kickPhase) * kickEnv * 0.86 * drumGain
+                mixL += kOut
+                mixR += kOut
                 kickEnv *= exp(-1.0 / (0.095 * sampleRate))
-                kickPitchEnv *= exp(-1.0 / (0.025 * sampleRate))
+                kickPitchEnv *= exp(-1.0 / (0.024 * sampleRate))
             }
 
             let white = nextWhiteNoise()
@@ -469,33 +968,79 @@ private final class SynthRenderState: @unchecked Sendable {
             prevNoise = white
 
             if snareEnv > 0.0005 {
-                snarePhase += twoPi * 195.0 / sampleRate
+                snarePhase += twoPi * 192.0 / sampleRate
                 if snarePhase > twoPi { snarePhase -= twoPi }
-                let body = sin(snarePhase) * 0.35
-                let rattle = highPassed * 0.55
-                drumSum += (body + rattle) * snareEnv * 0.65
-                snareEnv *= exp(-1.0 / (0.065 * sampleRate))
+                let body = sin(snarePhase) * 0.36
+                let rattle = highPassed * 0.54
+                let sOut = (body + rattle) * snareEnv * 0.64 * drumGain
+                addPanned(sOut, pan: -0.08, left: &mixL, right: &mixR)
+                snareEnv *= exp(-1.0 / (0.062 * sampleRate))
+            }
+
+            if rimEnv > 0.0005 {
+                rimPhase += twoPi * 1680.0 / sampleRate
+                if rimPhase > twoPi { rimPhase -= twoPi }
+                let rimOut = (sin(rimPhase) * 0.72 + highPassed * 0.28) * rimEnv * 0.48 * drumGain
+                addPanned(rimOut, pan: -0.14, left: &mixL, right: &mixR)
+                rimEnv *= exp(-1.0 / (0.014 * sampleRate))
             }
 
             if hatEnv > 0.0005 {
-                drumSum += highPassed * hatEnv * 0.28
-                hatEnv *= exp(-1.0 / (0.018 * sampleRate))
+                let hOut = highPassed * hatEnv * 0.26 * drumGain
+                addPanned(hOut, pan: 0.25, left: &mixL, right: &mixR)
+                hatEnv *= exp(-1.0 / (0.019 * sampleRate))
             }
 
-            mix += drumSum * Double(config.rhythmVolume) * 0.55
+            if rideEnv > 0.0005 {
+                ridePhase1 += twoPi * 528.0 / sampleRate
+                ridePhase2 += twoPi * 837.0 / sampleRate
+                if ridePhase1 > twoPi { ridePhase1 -= twoPi }
+                if ridePhase2 > twoPi { ridePhase2 -= twoPi }
+                let ping = (sin(ridePhase1) * 0.35 + sin(ridePhase2) * 0.25 + highPassed * 0.40)
+                let rOut = ping * rideEnv * 0.32 * drumGain
+                addPanned(rOut, pan: 0.26, left: &mixL, right: &mixR)
+                rideEnv *= exp(-1.0 / (0.145 * sampleRate))
+            }
+
+            if tomEnv > 0.0005 {
+                let tFreq = tomFreq * (1.0 + 0.38 * tomPitchEnv)
+                tomPhase += twoPi * tFreq / sampleRate
+                if tomPhase > twoPi { tomPhase -= twoPi }
+                let tOut = sin(tomPhase) * tomEnv * 0.68 * drumGain
+                addPanned(tOut, pan: tomPan, left: &mixL, right: &mixR)
+                tomEnv *= exp(-1.0 / (0.115 * sampleRate))
+                tomPitchEnv *= exp(-1.0 / (0.030 * sampleRate))
+            }
+
+            if crashEnv > 0.0005 {
+                crashPhase1 += twoPi * 412.0 / sampleRate
+                crashPhase2 += twoPi * 661.0 / sampleRate
+                if crashPhase1 > twoPi { crashPhase1 -= twoPi }
+                if crashPhase2 > twoPi { crashPhase2 -= twoPi }
+                let shimmer = (highPassed * 0.68 + sin(crashPhase1) * 0.18 + sin(crashPhase2) * 0.14)
+                let crOut = shimmer * crashEnv * 0.34 * drumGain
+                addPanned(crOut, pan: 0.18, left: &mixL, right: &mixR)
+                crashEnv *= exp(-1.0 / (0.420 * sampleRate))
+            }
         }
 
-        // Soft saturation limiter
-        return Float(tanh(mix * 0.9))
+        // Soft saturation limiter (stereo)
+        return (Float(tanh(mixL * 0.88)), Float(tanh(mixR * 0.88)))
     }
 }
 
 // MARK: - BackingAudioEngine
 
 public final class BackingAudioEngine: @unchecked Sendable {
+    private static let dlsSoundBankURL = URL(fileURLWithPath: "/System/Library/Components/CoreAudio.component/Contents/Resources/gs_instruments.dls")
+
     private let engine = AVAudioEngine()
     private let stateLock: OSAllocatedUnfairLock<SynthRenderState>
     private var sourceNode: AVAudioSourceNode?
+    private var keyboardSampler: AVAudioUnitSampler?
+    private var reverbNode: AVAudioUnitReverb?
+    private var dlsLoaded: Bool = false
+    private var loadedKeyboardProgram: UInt8 = 255
     private var isEngineConfigured = false
 
     public init(initialConfig: BackingAudioConfig = BackingAudioConfig()) {
@@ -519,6 +1064,9 @@ public final class BackingAudioEngine: @unchecked Sendable {
                 state.currentBarIndex = 0
             }
         }
+        if dlsLoaded {
+            loadDLSProgramIfNeeded(config.keyboardTone.gmProgramNumber)
+        }
     }
 
     public func jumpToBar(_ barIndex: Int) {
@@ -533,9 +1081,13 @@ public final class BackingAudioEngine: @unchecked Sendable {
     public func start(fromBar barIndex: Int = 0) throws {
         configureEngineIfNeeded()
 
-        stateLock.withLock { state in
+        let tone = stateLock.withLock { state -> KeyboardTone in
             state.resetTransport(startingBar: barIndex)
             state.isPlaying = true
+            return state.config.keyboardTone
+        }
+        if dlsLoaded {
+            loadDLSProgramIfNeeded(tone.gmProgramNumber)
         }
 
         if !engine.isRunning {
@@ -548,8 +1100,33 @@ public final class BackingAudioEngine: @unchecked Sendable {
             state.isPlaying = false
             state.resetTransport(startingBar: 0)
         }
+        stopAllSamplerNotes()
         if engine.isRunning {
             engine.pause()
+        }
+    }
+
+    private func stopAllSamplerNotes() {
+        guard let sampler = keyboardSampler, dlsLoaded else { return }
+        for note in UInt8(36)...UInt8(96) {
+            sampler.stopNote(note, onChannel: 0)
+        }
+    }
+
+    private func loadDLSProgramIfNeeded(_ program: UInt8) {
+        guard let sampler = keyboardSampler, loadedKeyboardProgram != program else { return }
+        guard FileManager.default.fileExists(atPath: Self.dlsSoundBankURL.path) else { return }
+        do {
+            try sampler.loadSoundBankInstrument(
+                at: Self.dlsSoundBankURL,
+                program: program,
+                bankMSB: UInt8(kAUSampler_DefaultMelodicBankMSB),
+                bankLSB: UInt8(kAUSampler_DefaultBankLSB)
+            )
+            loadedKeyboardProgram = program
+        } catch {
+            dlsLoaded = false
+            stateLock.withLock { $0.useFallbackKeyboardSynth = true }
         }
     }
 
@@ -565,28 +1142,77 @@ public final class BackingAudioEngine: @unchecked Sendable {
             return
         }
 
-        stateLock.withLock { state in
-            state.sampleRate = sampleRate
-        }
+        // Studio room reverb bus (.smallRoom, subtle 16% wet mix)
+        let reverb = AVAudioUnitReverb()
+        reverb.loadFactoryPreset(.smallRoom)
+        reverb.wetDryMix = 16.0
+        self.reverbNode = reverb
+        engine.attach(reverb)
 
+        // Stereo source node (drums, bass, click, and fallback keyboard synth)
         let lock = self.stateLock
         let node = AVAudioSourceNode(format: renderFormat) { _, _, frameCount, audioBufferList -> OSStatus in
             lock.withLockUnchecked { state in
                 let ablPointer = UnsafeMutableAudioBufferListPointer(audioBufferList)
+                let isStereoSeparate = ablPointer.count >= 2
+                let leftPtr = ablPointer[0].mData?.assumingMemoryBound(to: Float.self)
+                let rightPtr = isStereoSeparate ? ablPointer[1].mData?.assumingMemoryBound(to: Float.self) : nil
                 for frame in 0..<Int(frameCount) {
-                    let sample = state.renderNextSample()
-                    for buffer in ablPointer {
-                        let ptr = buffer.mData?.assumingMemoryBound(to: Float.self)
-                        ptr?[frame] = sample
-                    }
+                    let (l, r) = state.renderNextStereoSample()
+                    leftPtr?[frame] = l
+                    rightPtr?[frame] = r
                 }
             }
             return noErr
         }
-
         self.sourceNode = node
         engine.attach(node)
-        engine.connect(node, to: mainMixer, format: renderFormat)
+
+        // Attempt to load macOS Apple DLS SoundBank into AVAudioUnitSampler for rich Organ / Rhodes / Piano
+        let sampler = AVAudioUnitSampler()
+        sampler.pan = -0.22
+        engine.attach(sampler)
+        self.keyboardSampler = sampler
+
+        let initialTone = stateLock.withLock { state -> KeyboardTone in
+            state.sampleRate = sampleRate
+            return state.config.keyboardTone
+        }
+
+        if FileManager.default.fileExists(atPath: Self.dlsSoundBankURL.path) {
+            do {
+                try sampler.loadSoundBankInstrument(
+                    at: Self.dlsSoundBankURL,
+                    program: initialTone.gmProgramNumber,
+                    bankMSB: UInt8(kAUSampler_DefaultMelodicBankMSB),
+                    bankLSB: UInt8(kAUSampler_DefaultBankLSB)
+                )
+                dlsLoaded = true
+                loadedKeyboardProgram = initialTone.gmProgramNumber
+            } catch {
+                dlsLoaded = false
+            }
+        }
+
+        stateLock.withLock { [weak self] state in
+            state.useFallbackKeyboardSynth = !(self?.dlsLoaded ?? false)
+            if self?.dlsLoaded == true {
+                state.onKeyboardTrigger = { [weak self] notes, velocity, holdSeconds in
+                    guard let self, let sampler = self.keyboardSampler, self.dlsLoaded else { return }
+                    for midi in notes {
+                        let n = UInt8(min(max(midi, 0), 127))
+                        sampler.startNote(n, withVelocity: velocity, onChannel: 0)
+                        DispatchQueue.main.asyncAfter(deadline: .now() + holdSeconds) { [weak sampler] in
+                            sampler?.stopNote(n, onChannel: 0)
+                        }
+                    }
+                }
+            }
+        }
+
+        engine.connect(node, to: reverb, format: renderFormat)
+        engine.connect(sampler, to: reverb, format: renderFormat)
+        engine.connect(reverb, to: mainMixer, format: renderFormat)
         engine.connect(mainMixer, to: outputNode, format: nil)
         engine.prepare()
     }

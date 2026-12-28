@@ -804,4 +804,83 @@ struct MusicTheoryTests {
         #expect(vibrato.pureFretText == "10")
         #expect(vibrato.hasVibrato)
     }
+
+    @Test("All 7 BackingStyle presets generate valid 16-step groove patterns")
+    func backingStyleAllSevenPatterns() {
+        #expect(BackingStyle.allCases.count == 7)
+        for style in BackingStyle.allCases {
+            let steps = (0..<16).map { style.stepEvent(stepIndex: $0, barSequenceIndex: 0, drumFillEnabled: false) }
+            let hasDrums = steps.contains { $0.kick > 0 || $0.snare > 0 || $0.hiHat > 0 || $0.ride > 0 || $0.rimClick > 0 }
+            let hasBass = steps.contains { $0.bassRole != .none }
+            let hasKeys = steps.contains { $0.keyboardHit > 0 }
+            #expect(hasDrums, "\(style) must emit drum events")
+            #expect(hasBass, "\(style) must emit bass events")
+            #expect(hasKeys, "\(style) must emit keyboard comping events")
+        }
+
+        // Signature checks per genre
+        #expect(BackingStyle.jazzSwing.recommendedGrooveFeel == .shuffle)
+        #expect(BackingStyle.bluesShuffle.recommendedGrooveFeel == .shuffle)
+        #expect((0..<16).contains { BackingStyle.jazzSwing.stepEvent(stepIndex: $0, barSequenceIndex: 0, drumFillEnabled: false).ride > 0 })
+        #expect((0..<16).contains { BackingStyle.bossaNova.stepEvent(stepIndex: $0, barSequenceIndex: 0, drumFillEnabled: false).rimClick > 0 })
+        #expect((0..<16).contains {
+            let s = BackingStyle.funkNeoSoul.stepEvent(stepIndex: $0, barSequenceIndex: 0, drumFillEnabled: false).snare
+            return s > 0 && s < 0.35
+        })
+        let lofiSnare = BackingStyle.chillRnBLoFi.stepEvent(stepIndex: 4, barSequenceIndex: 0, drumFillEnabled: false)
+        #expect(lofiSnare.snare > 0)
+        #expect(lofiSnare.snareDelayMs >= 10.0 && lofiSnare.snareDelayMs <= 14.0)
+    }
+
+    @Test("4th-bar drum fill-in and next-bar beat-1 crash trigger accurately")
+    func drumFillAndCrashBarTriggers() {
+        #expect(!BackingStyle.isDrumFillBar(barSequenceIndex: 0))
+        #expect(!BackingStyle.isDrumFillBar(barSequenceIndex: 2))
+        #expect(BackingStyle.isDrumFillBar(barSequenceIndex: 3))
+        #expect(BackingStyle.isDrumFillBar(barSequenceIndex: 7))
+        #expect(BackingStyle.isDrumFillBar(barSequenceIndex: 11))
+
+        #expect(!BackingStyle.isCrashBar(barSequenceIndex: 0))
+        #expect(!BackingStyle.isCrashBar(barSequenceIndex: 3))
+        #expect(BackingStyle.isCrashBar(barSequenceIndex: 4))
+        #expect(BackingStyle.isCrashBar(barSequenceIndex: 8))
+
+        for style in BackingStyle.allCases {
+            // Beat 4 of bar 4 (index 3) should emit tom or snare fill when enabled
+            let fillSteps = (12..<16).map { style.stepEvent(stepIndex: $0, barSequenceIndex: 3, drumFillEnabled: true) }
+            #expect(fillSteps.contains { $0.tomPitchHz != nil || $0.snare > 0 }, "\(style) should emit beat-4 fill")
+
+            // Disabled fill should not emit crash on bar 5 beat 1
+            let noCrash = style.stepEvent(stepIndex: 0, barSequenceIndex: 4, drumFillEnabled: false)
+            #expect(noCrash.crash == 0)
+
+            // Enabled fill should emit crash on bar 5 beat 1
+            let withCrash = style.stepEvent(stepIndex: 0, barSequenceIndex: 4, drumFillEnabled: true)
+            #expect(withCrash.crash > 0, "\(style) should emit crash on bar 5 beat 1")
+        }
+    }
+
+    @Test("Rootless 9th chord voicings stay within MIDI 55...79 and omit the root pitch class")
+    func rootlessVoicingMidiRangeAndNoRoot() {
+        for quality in ChordQuality.allCases {
+            for root in PitchClass.allCases {
+                let notes = quality.rootlessVoicingMidiNotes(root: root, targetCentroid: 65.0)
+                #expect(notes.count == 4, "\(root) \(quality) should produce 4 rootless voices")
+                for n in notes {
+                    #expect(n >= 55 && n <= 79, "Voice \(n) out of 55...79 for \(root) \(quality)")
+                    #expect(((n % 12) + 12) % 12 != root.rawValue, "Root pitch class should be omitted in rootless voicing")
+                }
+            }
+        }
+    }
+
+    @Test("Microtiming bounds stay natural for regular grooves and laid-back (+10..14ms) for Lo-Fi snare")
+    func microtimingBoundsWithinSpec() {
+        for style in BackingStyle.allCases {
+            let regular = style.microtimingBoundsMs(isSnare: false)
+            #expect(regular.lowerBound >= -6.0 && regular.upperBound <= 6.0)
+        }
+        let lofiSnareBounds = BackingStyle.chillRnBLoFi.microtimingBoundsMs(isSnare: true)
+        #expect(lofiSnareBounds.lowerBound >= 10.0 && lofiSnareBounds.upperBound <= 14.0)
+    }
 }

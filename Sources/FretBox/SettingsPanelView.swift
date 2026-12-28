@@ -47,9 +47,45 @@ struct SettingsPanelView: View {
 
     private var leftColumn: some View {
         VStack(alignment: .leading, spacing: 10) {
-            // Organ mixer row
+            // Band Groove style selector (7 studio presets)
+            HStack(alignment: .center, spacing: 8) {
+                Text("グルーヴ")
+                    .font(.system(size: 11 * textScale, weight: .semibold))
+                    .foregroundStyle(.secondary)
+                    .frame(width: leftLabelWidth, alignment: .leading)
+
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 4) {
+                        ForEach(BackingStyle.allCases) { style in
+                            pillButton(
+                                title: style.shortName,
+                                isSelected: state.backingStyle == style
+                            ) {
+                                state.selectBackingStyle(style)
+                            }
+                            .help(style.displayName)
+                        }
+                    }
+                }
+            }
+
+            // Keyboard tone selector (Organ / Rhodes E.Piano / Jazz Piano)
             HStack(spacing: 8) {
-                Toggle("オルガン", isOn: $state.settings.organEnabled)
+                Text("鍵盤音色")
+                    .font(.system(size: 11 * textScale, weight: .medium))
+                    .foregroundStyle(.secondary)
+                    .frame(width: leftLabelWidth, alignment: .leading)
+
+                segmentedPair(
+                    options: KeyboardTone.allCases,
+                    selection: $state.keyboardTone,
+                    label: \.displayName
+                )
+            }
+
+            // Keyboard mixer row
+            HStack(spacing: 8) {
+                Toggle(state.keyboardTone.displayName, isOn: $state.settings.organEnabled)
                     .toggleStyle(.checkbox)
                     .font(.system(size: 12 * textScale, weight: .medium))
                     .frame(width: leftLabelWidth, alignment: .leading)
@@ -134,7 +170,7 @@ struct SettingsPanelView: View {
                 }
             }
 
-            // Groove feel (Even / Shuffle)
+            // Groove feel (Even / Shuffle) & Drum Fill toggle
             HStack(spacing: 8) {
                 Text("ノリ")
                     .font(.system(size: 11 * textScale, weight: .medium))
@@ -147,9 +183,10 @@ struct SettingsPanelView: View {
                     label: \.displayName
                 )
 
-                Text(state.settings.grooveFeel == .shuffle ? "ハネ（3連スウィング）" : "ストレート")
-                    .font(.system(size: 10.5 * textScale))
-                    .foregroundStyle(theme.secondaryText)
+                Toggle("4小節目フィル＆クラッシュ", isOn: $state.drumFillEnabled)
+                    .toggleStyle(.checkbox)
+                    .font(.system(size: 11 * textScale))
+                    .disabled(state.settings.rhythmMode != .drums)
             }
         }
     }

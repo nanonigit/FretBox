@@ -70,6 +70,9 @@ final class AppState {
     private static let scaleStrictKey = "com.nanonigit.FretBox.scaleStrictFilter.v2"
     private static let barCountFilterKey = "com.nanonigit.FretBox.selectedBarCountFilter"
     private static let boxSelectionModeKey = "com.nanonigit.FretBox.boxSelectionMode"
+    private static let backingStyleKey = "com.nanonigit.FretBox.backingStyle"
+    private static let keyboardToneKey = "com.nanonigit.FretBox.keyboardTone"
+    private static let drumFillKey = "com.nanonigit.FretBox.drumFillEnabled"
 
     private var isRestoringState: Bool = false
 
@@ -117,7 +120,29 @@ final class AppState {
 
     var clickPattern: ClickPattern = .allBeats {
         didSet {
+            guard !isRestoringState else { return }
             UserDefaults.standard.set(clickPattern.rawValue, forKey: Self.clickPatternKey)
+            syncAudioConfig()
+        }
+    }
+    var backingStyle: BackingStyle = .standard {
+        didSet {
+            guard !isRestoringState else { return }
+            UserDefaults.standard.set(backingStyle.rawValue, forKey: Self.backingStyleKey)
+            syncAudioConfig()
+        }
+    }
+    var keyboardTone: KeyboardTone = .organ {
+        didSet {
+            guard !isRestoringState else { return }
+            UserDefaults.standard.set(keyboardTone.rawValue, forKey: Self.keyboardToneKey)
+            syncAudioConfig()
+        }
+    }
+    var drumFillEnabled: Bool = true {
+        didSet {
+            guard !isRestoringState else { return }
+            UserDefaults.standard.set(drumFillEnabled, forKey: Self.drumFillKey)
             syncAudioConfig()
         }
     }
@@ -211,6 +236,17 @@ final class AppState {
         if let savedPatternRaw = UserDefaults.standard.string(forKey: Self.clickPatternKey),
            let savedPattern = ClickPattern(rawValue: savedPatternRaw) {
             self.clickPattern = savedPattern
+        }
+        if let savedStyleRaw = UserDefaults.standard.string(forKey: Self.backingStyleKey),
+           let savedStyle = BackingStyle(rawValue: savedStyleRaw) {
+            self.backingStyle = savedStyle
+        }
+        if let savedToneRaw = UserDefaults.standard.string(forKey: Self.keyboardToneKey),
+           let savedTone = KeyboardTone(rawValue: savedToneRaw) {
+            self.keyboardTone = savedTone
+        }
+        if let savedFill = UserDefaults.standard.object(forKey: Self.drumFillKey) as? Bool {
+            self.drumFillEnabled = savedFill
         }
         if let savedCountIn = UserDefaults.standard.object(forKey: Self.countInKey) as? Bool {
             self.countInEnabled = savedCountIn
@@ -691,10 +727,23 @@ final class AppState {
         settings.positionBoxes[settings.positionBoxes.count - 1] = last.resized(endDelta: endDelta)
     }
 
+    func selectBackingStyle(_ style: BackingStyle) {
+        backingStyle = style
+        settings.grooveFeel = style.recommendedGrooveFeel
+        keyboardTone = style.recommendedKeyboardTone
+        if style != .standard && settings.rhythmMode == .click {
+            settings.rhythmMode = .drums
+        }
+        showToast("グルーヴ: \(style.displayName)")
+    }
+
     func resetToDefaults() {
         stopPlayback()
         currentBarIndex = 0
         boxSelectionMode = .allPositions
+        backingStyle = .standard
+        keyboardTone = .organ
+        drumFillEnabled = true
         settings = PersistedSettings()
         showToast("設定を初期状態に戻しました")
     }
@@ -737,7 +786,10 @@ final class AppState {
             clickSound: settings.clickSound,
             clickPattern: clickPattern,
             accentBeatOne: settings.accentBeatOne,
-            grooveFeel: settings.grooveFeel
+            grooveFeel: settings.grooveFeel,
+            backingStyle: backingStyle,
+            keyboardTone: keyboardTone,
+            drumFillEnabled: drumFillEnabled
         )
         audioEngine.updateConfig(config)
     }

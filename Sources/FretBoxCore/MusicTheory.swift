@@ -560,6 +560,48 @@ public enum ChordQuality: String, CaseIterable, Codable, Sendable, Identifiable 
         return bestNotes
     }
 
+    /// Rootless 9th/13th tension intervals (3rd, 5th/13th, 7th, 9th) for Jazz / Neo-Soul / Bossa / Lo-Fi comping.
+    public var rootlessIntervals: [Int] {
+        switch self {
+        case .maj7:  return [4, 7, 11, 14] // 3, 5, 7, 9
+        case .dom7:  return [4, 9, 10, 14] // 3, 13, b7, 9
+        case .m7:    return [3, 7, 10, 14] // b3, 5, b7, 9
+        case .m7b5:  return [3, 6, 10, 14] // b3, b5, b7, 9
+        case .dim7:  return [3, 6, 9, 14]  // b3, b5, bb7, 9
+        case .mMaj7: return [3, 7, 11, 14] // b3, 5, 7, 9
+        case .sixth: return [4, 7, 9, 14]  // 3, 5, 6, 9
+        }
+    }
+
+    /// Rootless close-voicing MIDI notes (MIDI 55...79) with smooth voice leading around `targetCentroid`.
+    public func rootlessVoicingMidiNotes(root: PitchClass, targetCentroid: Double = 66.0) -> [Int] {
+        let baseNotes = rootlessIntervals.map { 48 + root.rawValue + ($0 % 12) }
+        var bestNotes = baseNotes.map { $0 + 12 }
+        var bestDistance = Double.greatestFiniteMagnitude
+
+        for octaveShift in [-12, 0, 12] {
+            for inv in 0..<baseNotes.count {
+                var voiced: [Int] = []
+                for i in 0..<baseNotes.count {
+                    var note = baseNotes[(inv + i) % baseNotes.count] + octaveShift
+                    if i > 0, let prev = voiced.last {
+                        while note <= prev { note += 12 }
+                    }
+                    voiced.append(note)
+                }
+                guard let lowest = voiced.first, let highest = voiced.last,
+                      lowest >= 55 && highest <= 79 else { continue }
+                let centroid = Double(voiced.reduce(0, +)) / Double(voiced.count)
+                let dist = abs(centroid - targetCentroid)
+                if dist < bestDistance {
+                    bestDistance = dist
+                    bestNotes = voiced
+                }
+            }
+        }
+        return bestNotes
+    }
+
     /// MIDI note for bass root (E2–D#3 range for clear audibility on laptop speakers & headphones).
     public func bassRootMidi(root: PitchClass) -> Int {
         let raw = 40 + ((root.rawValue - 4 + 12) % 12)

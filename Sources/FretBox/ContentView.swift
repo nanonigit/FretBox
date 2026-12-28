@@ -700,6 +700,38 @@ struct ContentView: View {
                             .frame(width: 152)
                         }
 
+                        // Quick Band Groove & Keyboard Tone selectors
+                        HStack(spacing: 5) {
+                            Text("グルーヴ")
+                                .font(.system(size: 11 * textScale, weight: .semibold))
+                                .foregroundStyle(theme.secondaryText)
+
+                            Picker("", selection: Binding(
+                                get: { state.backingStyle },
+                                set: { state.selectBackingStyle($0) }
+                            )) {
+                                ForEach(BackingStyle.allCases) { style in
+                                    Text(style.displayName).tag(style)
+                                }
+                            }
+                            .labelsHidden()
+                            .frame(width: 132)
+                        }
+
+                        HStack(spacing: 5) {
+                            Text("鍵盤")
+                                .font(.system(size: 11 * textScale, weight: .medium))
+                                .foregroundStyle(theme.secondaryText)
+
+                            Picker("", selection: $state.keyboardTone) {
+                                ForEach(KeyboardTone.allCases) { tone in
+                                    Text(tone.displayName).tag(tone)
+                                }
+                            }
+                            .labelsHidden()
+                            .frame(width: 94)
+                        }
+
                         if !state.settings.progression.isMultiBar {
                             HStack(spacing: 4) {
                                 Text("コード")
