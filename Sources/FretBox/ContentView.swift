@@ -59,12 +59,23 @@ struct ContentView: View {
         .toolbar {
             ToolbarItem(placement: .navigation) {
                 instrumentSwitcherPill
+                    .padding(.leading, 16)
             }
-            ToolbarItemGroup(placement: .primaryAction) {
-                favoritesToolbarButton
-                textSizeToolbarControl
-                themeToolbarButton
-                liveLedIndicator
+            ToolbarItem(placement: .primaryAction) {
+                HStack(spacing: 12) {
+                    favoritesToolbarButton
+
+                    Divider()
+                        .frame(height: 14)
+
+                    textSizeToolbarControl
+
+                    Divider()
+                        .frame(height: 14)
+
+                    themeToolbarButton
+                }
+                .padding(.leading, 12)
             }
         }
         .animation(.easeInOut(duration: 0.18), value: state.showSettings)
@@ -247,16 +258,6 @@ struct ContentView: View {
         }
         .buttonStyle(.plain)
         .help("外観テーマを切替（システム / ダーク / ライト）")
-    }
-
-    private var liveLedIndicator: some View {
-        Circle()
-            .fill(state.isPlaying
-                  ? (state.currentBeatIndex == 0 ? Color.red : Color.orange)
-                  : Color.red.opacity(0.35))
-            .frame(width: 10, height: 10)
-            .shadow(color: state.isPlaying ? .red.opacity(0.7) : .clear, radius: 4)
-            .padding(.leading, 4)
     }
 
     // MARK: - Favorites Quick Popover
