@@ -221,11 +221,21 @@ struct SettingsPanelView: View {
                     .foregroundStyle(.secondary)
                     .frame(width: rightLabelWidth, alignment: .leading)
 
+                let isScaleOnly = state.settings.displayMode == .scaleOnly
                 let options = SuperimpositionOption.availableOptions(
                     for: state.settings.progression,
                     activeBar: state.activeBar
                 )
-                Picker("", selection: $state.settings.superimposition) {
+                Picker("", selection: Binding(
+                    get: { state.settings.superimposition },
+                    set: { newValue in
+                        state.settings.superimposition = newValue
+                        if state.settings.displayMode == .scaleOnly {
+                            state.settings.displayMode = .both
+                            state.showToast("黄色い丸を表示するため「両方表示」に切替えました")
+                        }
+                    }
+                )) {
                     ForEach(options) { opt in
                         Text(opt.label(over: state.activeBar, preferFlat: state.settings.key.prefersFlats))
                             .tag(opt)
@@ -235,10 +245,27 @@ struct SettingsPanelView: View {
 
                 segmentedPair(
                     options: VoicingSize.allCases,
-                    selection: $state.settings.voicing,
+                    selection: Binding(
+                        get: { state.settings.voicing },
+                        set: { newValue in
+                            state.settings.voicing = newValue
+                            if state.settings.displayMode == .scaleOnly {
+                                state.settings.displayMode = .both
+                                state.showToast("黄色い丸を表示するため「両方表示」に切替えました")
+                            }
+                        }
+                    ),
                     label: \.displayName
                 )
+
+                if isScaleOnly {
+                    Text("※操作で両方表示")
+                        .font(.system(size: 10 * textScale))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
             }
+            .opacity(state.settings.displayMode == .scaleOnly ? 0.72 : 1.0)
 
             // Label mode (Note name vs Degree)
             HStack(spacing: 6) {
