@@ -14,8 +14,6 @@ struct ContentView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            pedalHeader
-
             ScrollView {
                 VStack(alignment: .leading, spacing: 10) {
                     if let audioError = state.audioErrorMessage {
@@ -54,8 +52,19 @@ struct ContentView: View {
                     .padding(.horizontal, 14)
                     .padding(.vertical, 8)
                     .background(Capsule().fill(Color.black.opacity(0.84)))
-                    .padding(.top, 46)
+                    .padding(.top, 12)
                     .transition(.move(edge: .top).combined(with: .opacity))
+            }
+        }
+        .toolbar {
+            ToolbarItem(placement: .navigation) {
+                instrumentSwitcherPill
+            }
+            ToolbarItemGroup(placement: .primaryAction) {
+                favoritesToolbarButton
+                textSizeToolbarControl
+                themeToolbarButton
+                liveLedIndicator
             }
         }
         .animation(.easeInOut(duration: 0.18), value: state.showSettings)
@@ -113,177 +122,141 @@ struct ContentView: View {
         }
     }
 
-    // MARK: - Pedal Header
+    // MARK: - Unified Single-Row Toolbar Controls
 
-    private var pedalHeader: some View {
-        HStack(spacing: 10) {
-            HStack(spacing: 5) {
-                ForEach(0..<3, id: \.self) { _ in
-                    Circle()
-                        .fill(Color(red: 0.18, green: 0.20, blue: 0.24))
-                        .overlay(
-                            Rectangle()
-                                .fill(Color.white.opacity(0.8))
-                                .frame(width: 2, height: 6)
-                                .offset(y: -3)
-                                .rotationEffect(.degrees(-25))
-                        )
-                        .frame(width: 14, height: 14)
-                }
-            }
-
-            Text("多機能ギター練習ツール")
-                .font(.system(size: 13, weight: .bold))
-                .foregroundStyle(theme.primaryText)
-
-            Text("FretBox")
-                .font(.system(size: 13, weight: .black, design: .rounded))
-                .foregroundStyle(theme.primaryText)
-                .padding(.horizontal, 8)
-                .padding(.vertical, 2)
-                .background(
-                    RoundedRectangle(cornerRadius: 5)
-                        .fill(theme.controlBackground)
-                        .overlay(RoundedRectangle(cornerRadius: 5).stroke(theme.primaryText.opacity(0.6), lineWidth: 1.5))
-                )
-
-            // Quick Guitar / Bass switcher pill in header
-            HStack(spacing: 2) {
-                ForEach(Instrument.allCases) { instrument in
-                    let active = state.settings.instrument == instrument
-                    Button {
-                        state.switchInstrument(instrument)
-                    } label: {
-                        Text(instrument.shortName)
-                            .font(.system(size: 11, weight: active ? .bold : .medium))
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 3)
-                            .background(
-                                RoundedRectangle(cornerRadius: 4)
-                                    .fill(active ? theme.controlSelectedBackground : theme.controlBackground)
-                                    .overlay(
-                                        RoundedRectangle(cornerRadius: 4)
-                                            .stroke(active ? theme.accentBlue : theme.controlBorder, lineWidth: 1)
-                                    )
-                            )
-                            .foregroundStyle(active ? Color.white : theme.primaryText)
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-
-            Spacer()
-
-            // Quick Favorites Popover Button (★)
-            Button {
-                showFavoritesPopover.toggle()
-            } label: {
-                let favCount = state.settings.favoritePhraseIDs.count
-                HStack(spacing: 4) {
-                    Image(systemName: favCount > 0 ? "star.fill" : "star")
-                        .font(.system(size: 11))
-                        .foregroundStyle(favCount > 0 ? Color(red: 0.98, green: 0.78, blue: 0.16) : theme.secondaryText)
-                    if favCount > 0 {
-                        Text("\(favCount)")
-                            .font(.system(size: 11, weight: .bold, design: .monospaced))
-                            .foregroundStyle(theme.primaryText)
-                    }
-                }
-                .padding(.horizontal, 8)
-                .padding(.vertical, 4)
-                .background(
-                    RoundedRectangle(cornerRadius: 5)
-                        .fill(theme.controlBackground)
-                        .overlay(RoundedRectangle(cornerRadius: 5).stroke(theme.controlBorder, lineWidth: 1))
-                )
-            }
-            .buttonStyle(.plain)
-            .help("★ お気に入りフレーズをすぐ呼び出す")
-            .popover(isPresented: $showFavoritesPopover, arrowEdge: .bottom) {
-                favoritesPopoverContent
-                    .preferredColorScheme(state.settings.themeMode.colorScheme)
-            }
-
-            // Text Size Control (A- / size / A+)
-            HStack(spacing: 2) {
+    private var instrumentSwitcherPill: some View {
+        HStack(spacing: 2) {
+            ForEach(Instrument.allCases) { instrument in
+                let active = state.settings.instrument == instrument
                 Button {
-                    state.decreaseTextSize()
+                    state.switchInstrument(instrument)
                 } label: {
-                    Text("A-")
-                        .font(.system(size: 10.5, weight: .semibold))
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 3.5)
+                    Text(instrument.shortName)
+                        .font(.system(size: 11, weight: active ? .bold : .medium))
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
                         .background(
                             RoundedRectangle(cornerRadius: 4)
-                                .fill(theme.controlBackground)
-                                .overlay(RoundedRectangle(cornerRadius: 4).stroke(theme.controlBorder, lineWidth: 1))
+                                .fill(active ? theme.controlSelectedBackground : theme.controlBackground)
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 4)
+                                        .stroke(active ? theme.accentBlue : theme.controlBorder, lineWidth: 1)
+                                )
                         )
-                        .foregroundStyle(state.settings.textSize == .small ? theme.secondaryText : theme.primaryText)
+                        .foregroundStyle(active ? Color.white : theme.primaryText)
                 }
                 .buttonStyle(.plain)
-                .disabled(state.settings.textSize == .small)
-                .help("文字を小さく（⌘-）")
-
-                Text(state.settings.textSize.displayName)
-                    .font(.system(size: 10.5, weight: .medium))
-                    .foregroundStyle(theme.secondaryText)
-                    .frame(minWidth: 26)
-
-                Button {
-                    state.increaseTextSize()
-                } label: {
-                    Text("A+")
-                        .font(.system(size: 10.5, weight: .semibold))
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 3.5)
-                        .background(
-                            RoundedRectangle(cornerRadius: 4)
-                                .fill(theme.controlBackground)
-                                .overlay(RoundedRectangle(cornerRadius: 4).stroke(theme.controlBorder, lineWidth: 1))
-                        )
-                        .foregroundStyle(state.settings.textSize == .extraLarge ? theme.secondaryText : theme.primaryText)
-                }
-                .buttonStyle(.plain)
-                .disabled(state.settings.textSize == .extraLarge)
-                .help("文字を大きく（⌘+）")
             }
+        }
+    }
 
-            // Theme Switcher (System / Light / Dark)
-            Button {
-                state.settings.themeMode = state.settings.themeMode.next
-            } label: {
-                HStack(spacing: 4) {
-                    Image(systemName: state.settings.themeMode.iconName)
-                        .font(.system(size: 11))
-                    Text(state.settings.themeMode.displayName)
-                        .font(.system(size: 11, weight: .medium))
+    private var favoritesToolbarButton: some View {
+        Button {
+            showFavoritesPopover.toggle()
+        } label: {
+            let favCount = state.settings.favoritePhraseIDs.count
+            HStack(spacing: 4) {
+                Image(systemName: favCount > 0 ? "star.fill" : "star")
+                    .font(.system(size: 11))
+                    .foregroundStyle(favCount > 0 ? Color(red: 0.98, green: 0.78, blue: 0.16) : theme.secondaryText)
+                if favCount > 0 {
+                    Text("\(favCount)")
+                        .font(.system(size: 11, weight: .bold, design: .monospaced))
+                        .foregroundStyle(theme.primaryText)
                 }
-                .foregroundStyle(theme.primaryText)
-                .padding(.horizontal, 8)
-                .padding(.vertical, 4)
-                .background(
-                    RoundedRectangle(cornerRadius: 5)
-                        .fill(theme.controlBackground)
-                        .overlay(RoundedRectangle(cornerRadius: 5).stroke(theme.controlBorder, lineWidth: 1))
-                )
+            }
+            .padding(.horizontal, 8)
+            .padding(.vertical, 4)
+            .background(
+                RoundedRectangle(cornerRadius: 5)
+                    .fill(theme.controlBackground)
+                    .overlay(RoundedRectangle(cornerRadius: 5).stroke(theme.controlBorder, lineWidth: 1))
+            )
+        }
+        .buttonStyle(.plain)
+        .help("★ お気に入りフレーズをすぐ呼び出す")
+        .popover(isPresented: $showFavoritesPopover, arrowEdge: .bottom) {
+            favoritesPopoverContent
+                .preferredColorScheme(state.settings.themeMode.colorScheme)
+        }
+    }
+
+    private var textSizeToolbarControl: some View {
+        HStack(spacing: 2) {
+            Button {
+                state.decreaseTextSize()
+            } label: {
+                Text("A-")
+                    .font(.system(size: 10.5, weight: .semibold))
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 3.5)
+                    .background(
+                        RoundedRectangle(cornerRadius: 4)
+                            .fill(theme.controlBackground)
+                            .overlay(RoundedRectangle(cornerRadius: 4).stroke(theme.controlBorder, lineWidth: 1))
+                    )
+                    .foregroundStyle(state.settings.textSize == .small ? theme.secondaryText : theme.primaryText)
             }
             .buttonStyle(.plain)
-            .help("外観テーマを切替（システム / ダーク / ライト）")
+            .disabled(state.settings.textSize == .small)
+            .help("文字を小さく（⌘-）")
 
-            // Live LED indicator
-            Circle()
-                .fill(state.isPlaying
-                      ? (state.currentBeatIndex == 0 ? Color.red : Color.orange)
-                      : Color.red.opacity(0.35))
-                .frame(width: 10, height: 10)
-                .shadow(color: state.isPlaying ? .red.opacity(0.7) : .clear, radius: 4)
+            Text(state.settings.textSize.displayName)
+                .font(.system(size: 10.5, weight: .medium))
+                .foregroundStyle(theme.secondaryText)
+                .frame(minWidth: 26)
+
+            Button {
+                state.increaseTextSize()
+            } label: {
+                Text("A+")
+                    .font(.system(size: 10.5, weight: .semibold))
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 3.5)
+                    .background(
+                        RoundedRectangle(cornerRadius: 4)
+                            .fill(theme.controlBackground)
+                            .overlay(RoundedRectangle(cornerRadius: 4).stroke(theme.controlBorder, lineWidth: 1))
+                    )
+                    .foregroundStyle(state.settings.textSize == .extraLarge ? theme.secondaryText : theme.primaryText)
+            }
+            .buttonStyle(.plain)
+            .disabled(state.settings.textSize == .extraLarge)
+            .help("文字を大きく（⌘+）")
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 9)
-        .background(theme.headerBackground)
-        .overlay(alignment: .bottom) {
-            Rectangle().fill(theme.cardBorder).frame(height: 1)
+    }
+
+    private var themeToolbarButton: some View {
+        Button {
+            state.settings.themeMode = state.settings.themeMode.next
+        } label: {
+            HStack(spacing: 4) {
+                Image(systemName: state.settings.themeMode.iconName)
+                    .font(.system(size: 11))
+                Text(state.settings.themeMode.displayName)
+                    .font(.system(size: 11, weight: .medium))
+            }
+            .foregroundStyle(theme.primaryText)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 4)
+            .background(
+                RoundedRectangle(cornerRadius: 5)
+                    .fill(theme.controlBackground)
+                    .overlay(RoundedRectangle(cornerRadius: 5).stroke(theme.controlBorder, lineWidth: 1))
+            )
         }
+        .buttonStyle(.plain)
+        .help("外観テーマを切替（システム / ダーク / ライト）")
+    }
+
+    private var liveLedIndicator: some View {
+        Circle()
+            .fill(state.isPlaying
+                  ? (state.currentBeatIndex == 0 ? Color.red : Color.orange)
+                  : Color.red.opacity(0.35))
+            .frame(width: 10, height: 10)
+            .shadow(color: state.isPlaying ? .red.opacity(0.7) : .clear, radius: 4)
+            .padding(.leading, 4)
     }
 
     // MARK: - Favorites Quick Popover
