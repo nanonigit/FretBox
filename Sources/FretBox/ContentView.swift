@@ -586,16 +586,6 @@ struct ContentView: View {
                 }
             }
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 9)
-        .background(
-            RoundedRectangle(cornerRadius: 8)
-                .fill(theme.cardBackground)
-                .overlay(
-                    RoundedRectangle(cornerRadius: 8)
-                        .stroke(theme.cardBorder, lineWidth: 1)
-                )
-        )
     }
 
     private var keyAndTempoControls: some View {
@@ -1105,8 +1095,20 @@ struct ContentView: View {
         case .fretboard:
             VStack(alignment: .leading, spacing: 8) {
                 sessionScaleCard
+                Divider()
+                    .opacity(0.65)
                 FretboardView(state: state)
             }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 10)
+            .background(
+                RoundedRectangle(cornerRadius: 8)
+                    .fill(theme.cardBackground)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 8)
+                            .stroke(theme.cardBorder, lineWidth: 1)
+                    )
+            )
         case .backing:
             chordProgressionSection
         case .phraseTab:

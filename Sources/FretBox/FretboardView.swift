@@ -158,19 +158,14 @@ struct FretboardView: View {
                         }
                     }
                 }
-                .padding(.vertical, 8)
+                .padding(.vertical, 6)
                 .padding(.trailing, 8)
                 .frame(width: geo.size.width, height: geo.size.height, alignment: .center)
-                .background(
-                    RoundedRectangle(cornerRadius: 8)
-                        .fill(theme.cardBackground)
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 8)
-                                .stroke(theme.cardBorder, lineWidth: 1.5)
-                        )
-                )
             }
             .frame(height: cardHeight)
+
+            Divider()
+                .opacity(0.65)
 
             HStack(spacing: 8) {
                 Text("囲みの ● を動かして幅を調整、指板をドラッグして新しい囲みを作れます（最大6個）。")
