@@ -47,7 +47,7 @@ struct ContentView: View {
         .overlay(alignment: .top) {
             if let message = state.toastMessage {
                 Text(message)
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(.system(size: 12 * textScale, weight: .semibold))
                     .foregroundStyle(.white)
                     .padding(.horizontal, 14)
                     .padding(.vertical, 8)
@@ -269,10 +269,10 @@ struct ContentView: View {
             HStack {
                 HStack(spacing: 5) {
                     Image(systemName: "star.fill")
-                        .font(.system(size: 12))
+                        .font(.system(size: 12 * textScale))
                         .foregroundStyle(Color(red: 0.98, green: 0.78, blue: 0.16))
                     Text("お気に入りフレーズ（\(favRecords.count)）")
-                        .font(.system(size: 13, weight: .bold))
+                        .font(.system(size: 13 * textScale, weight: .bold))
                         .foregroundStyle(theme.primaryText)
                 }
                 Spacer()
@@ -281,7 +281,7 @@ struct ContentView: View {
                     state.openBrowserOnFavorites = true
                     state.showPhraseBrowser = true
                 }
-                .font(.system(size: 11, weight: .semibold))
+                .font(.system(size: 11 * textScale, weight: .semibold))
                 .buttonStyle(.plain)
                 .foregroundStyle(theme.accentBlue)
             }
@@ -293,10 +293,10 @@ struct ContentView: View {
             if favRecords.isEmpty {
                 VStack(spacing: 6) {
                     Text("お気に入りがまだありません")
-                        .font(.system(size: 12.5, weight: .semibold))
+                        .font(.system(size: 12.5 * textScale, weight: .semibold))
                         .foregroundStyle(theme.primaryText)
                     Text("フレーズ横の ☆ を押すと、ここから1クリックで呼び出せます。")
-                        .font(.system(size: 11))
+                        .font(.system(size: 11 * textScale))
                         .foregroundStyle(theme.secondaryText)
                         .multilineTextAlignment(.center)
                 }
@@ -320,24 +320,24 @@ struct ContentView: View {
                                     VStack(alignment: .leading, spacing: 2) {
                                         HStack(spacing: 5) {
                                             Text(record.instrument.shortName)
-                                                .font(.system(size: 9.5, weight: .bold))
+                                                .font(.system(size: 9.5 * textScale, weight: .bold))
                                                 .padding(.horizontal, 5)
                                                 .padding(.vertical, 1)
                                                 .background(Capsule().fill(record.instrument == .guitar ? Color.orange.opacity(0.22) : Color.teal.opacity(0.24)))
                                                 .foregroundStyle(record.instrument == .guitar ? Color.orange : Color.teal)
                                             Text(record.artistStyle)
-                                                .font(.system(size: 10.5, weight: .bold))
+                                                .font(.system(size: 10.5 * textScale, weight: .bold))
                                                 .foregroundStyle(theme.accentBlue)
                                                 .lineLimit(1)
                                         }
                                         Text(record.title)
-                                            .font(.system(size: 12, weight: .semibold))
+                                            .font(.system(size: 12 * textScale, weight: .semibold))
                                             .foregroundStyle(theme.primaryText)
                                             .lineLimit(1)
                                         Text(record.overlayScale != nil
                                              ? "\(record.primaryScale.shortName) × \(record.overlayScale!.shortName)"
                                              : record.primaryScale.shortName)
-                                            .font(.system(size: 10))
+                                            .font(.system(size: 10 * textScale))
                                             .foregroundStyle(theme.secondaryText)
                                     }
                                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -349,7 +349,7 @@ struct ContentView: View {
                                     state.previewLick(item: tipItem)
                                 } label: {
                                     Image(systemName: "play.fill")
-                                        .font(.system(size: 10))
+                                        .font(.system(size: 10 * textScale))
                                         .foregroundStyle(.white)
                                         .frame(width: 24, height: 24)
                                         .background(Circle().fill(theme.accentBlue))
@@ -361,7 +361,7 @@ struct ContentView: View {
                                     state.toggleFavorite(phraseID: record.id)
                                 } label: {
                                     Image(systemName: "xmark")
-                                        .font(.system(size: 10, weight: .semibold))
+                                        .font(.system(size: 10 * textScale, weight: .semibold))
                                         .foregroundStyle(theme.secondaryText)
                                         .frame(width: 20, height: 20)
                                 }
@@ -421,7 +421,7 @@ struct ContentView: View {
                         .fill(theme.rootFillActive)
                         .frame(width: 9.5, height: 9.5)
                     Text("R")
-                        .font(.system(size: 11, weight: .bold))
+                        .font(.system(size: 11 * textScale, weight: .bold))
                         .foregroundStyle(theme.primaryText)
                 }
 
@@ -430,7 +430,7 @@ struct ContentView: View {
                         .stroke(theme.scaleStrokeActive, lineWidth: 1.5)
                         .frame(width: 9.5, height: 9.5)
                     Text(state.legendDescription)
-                        .font(.system(size: 11.5, weight: .semibold))
+                        .font(.system(size: 11.5 * textScale, weight: .semibold))
                         .foregroundStyle(theme.primaryText)
                         .lineLimit(1)
                 }
@@ -442,7 +442,7 @@ struct ContentView: View {
                             .overlay(Circle().stroke(Color.black.opacity(0.65), lineWidth: 1))
                             .frame(width: 9.5, height: 9.5)
                         Text(state.settings.superimposition.label(over: state.activeBar, preferFlat: state.settings.key.prefersFlats))
-                            .font(.system(size: 10.5, weight: .medium))
+                            .font(.system(size: 10.5 * textScale, weight: .medium))
                             .foregroundStyle(theme.secondaryText)
                             .lineLimit(1)
                     }
@@ -466,7 +466,7 @@ struct ContentView: View {
                             )
                             .frame(width: 9, height: 9)
                         Text("＋重ね")
-                            .font(.system(size: 10.5, weight: .bold))
+                            .font(.system(size: 10.5 * textScale, weight: .bold))
                     }
                     .padding(.horizontal, 7)
                     .padding(.vertical, 3)
@@ -501,7 +501,7 @@ struct ContentView: View {
                                 }
                             } label: {
                                 Text("\(rec.scale.shortName) \(rec.addedDegrees)")
-                                    .font(.system(size: 10, weight: isChosen ? .bold : .medium))
+                                    .font(.system(size: 10 * textScale, weight: isChosen ? .bold : .medium))
                                     .padding(.horizontal, 6.5)
                                     .padding(.vertical, 3)
                                     .background(
@@ -546,9 +546,9 @@ struct ContentView: View {
                         } label: {
                             HStack(spacing: 3) {
                                 Text(customOverlaySelected ? state.settings.overlayScale.shortName : "その他")
-                                    .font(.system(size: 10, weight: customOverlaySelected ? .bold : .medium))
+                                    .font(.system(size: 10 * textScale, weight: customOverlaySelected ? .bold : .medium))
                                 Image(systemName: "chevron.down")
-                                    .font(.system(size: 8, weight: .semibold))
+                                    .font(.system(size: 8 * textScale, weight: .semibold))
                             }
                             .padding(.horizontal, 6.5)
                             .padding(.vertical, 3)
@@ -577,7 +577,7 @@ struct ContentView: View {
                 if state.settings.overlayEnabled {
                     let guide = state.settings.selectedScale.overlayGuide(for: state.settings.overlayScale)
                     Text("→ \(guide.character)")
-                        .font(.system(size: 10.5, weight: .medium))
+                        .font(.system(size: 10.5 * textScale, weight: .medium))
                         .foregroundStyle(theme.isDark ? Color(red: 0.48, green: 0.86, blue: 0.96) : Color(red: 0.05, green: 0.48, blue: 0.64))
                         .lineLimit(1)
                         .truncationMode(.tail)
@@ -602,7 +602,7 @@ struct ContentView: View {
             // Key Picker
             HStack(spacing: 4) {
                 Text("キー")
-                    .font(.system(size: 12, weight: .medium))
+                    .font(.system(size: 12 * textScale, weight: .medium))
                     .foregroundStyle(.secondary)
                 Picker("", selection: $state.settings.key) {
                     ForEach(PitchClass.allCases) { pc in
@@ -616,12 +616,12 @@ struct ContentView: View {
             // Tempo Control
             HStack(spacing: 4) {
                 Text("テンポ")
-                    .font(.system(size: 12, weight: .medium))
+                    .font(.system(size: 12 * textScale, weight: .medium))
                     .foregroundStyle(.secondary)
 
                 TextField("BPM", value: $state.settings.bpm, format: .number)
                     .textFieldStyle(.roundedBorder)
-                    .font(.system(size: 13, weight: .bold, design: .monospaced))
+                    .font(.system(size: 13 * textScale, weight: .bold, design: .monospaced))
                     .multilineTextAlignment(.center)
                     .frame(width: 52)
 
@@ -652,9 +652,9 @@ struct ContentView: View {
             } label: {
                 HStack(spacing: 3) {
                     Text(isOtherActive ? state.settings.selectedScale.shortName : "他のスケール")
-                        .font(.system(size: 11.5, weight: isOtherActive ? .bold : .medium))
+                        .font(.system(size: 11.5 * textScale, weight: isOtherActive ? .bold : .medium))
                     Image(systemName: "chevron.down")
-                        .font(.system(size: 8.5, weight: .semibold))
+                        .font(.system(size: 8.5 * textScale, weight: .semibold))
                 }
                 .padding(.horizontal, 9)
                 .padding(.vertical, 5)
@@ -691,7 +691,7 @@ struct ContentView: View {
                     HStack(spacing: 10) {
                         HStack(spacing: 5) {
                             Text("進行")
-                                .font(.system(size: 11.5, weight: .semibold))
+                                .font(.system(size: 11.5 * textScale, weight: .semibold))
                                 .foregroundStyle(theme.secondaryText)
 
                             Picker("", selection: Binding(
@@ -712,7 +712,7 @@ struct ContentView: View {
                         if !state.settings.progression.isMultiBar {
                             HStack(spacing: 4) {
                                 Text("コード")
-                                    .font(.system(size: 11, weight: .medium))
+                                    .font(.system(size: 11 * textScale, weight: .medium))
                                     .foregroundStyle(theme.secondaryText)
 
                                 ForEach(ChordQuality.allCases) { quality in
@@ -721,7 +721,7 @@ struct ContentView: View {
                                         state.settings.oneChordQuality = quality
                                     } label: {
                                         Text(quality.symbol)
-                                            .font(.system(size: 11, weight: active ? .bold : .medium, design: .monospaced))
+                                            .font(.system(size: 11 * textScale, weight: active ? .bold : .medium, design: .monospaced))
                                             .padding(.horizontal, 7)
                                             .padding(.vertical, 3.5)
                                             .background(
@@ -740,7 +740,7 @@ struct ContentView: View {
                         } else {
                             HStack(spacing: 4) {
                                 Text("スケール追従")
-                                    .font(.system(size: 11, weight: .medium))
+                                    .font(.system(size: 11 * textScale, weight: .medium))
                                     .foregroundStyle(theme.secondaryText)
 
                                 ForEach([(false, "キーのまま"), (true, "コードに合わせる")], id: \.0) { follow, title in
@@ -749,7 +749,7 @@ struct ContentView: View {
                                         state.settings.followChordScale = follow
                                     } label: {
                                         Text(title)
-                                            .font(.system(size: 11, weight: active ? .bold : .medium))
+                                            .font(.system(size: 11 * textScale, weight: active ? .bold : .medium))
                                             .padding(.horizontal, 7)
                                             .padding(.vertical, 3.5)
                                             .background(
@@ -768,7 +768,7 @@ struct ContentView: View {
 
                             HStack(spacing: 5) {
                                 Text(state.dominantBarLabel)
-                                    .font(.system(size: 11, weight: .medium))
+                                    .font(.system(size: 11 * textScale, weight: .medium))
                                     .foregroundStyle(theme.secondaryText)
 
                                 Picker("", selection: $state.settings.v7Override) {
@@ -794,7 +794,7 @@ struct ContentView: View {
                                 state.settings.chordBarDisplayStyle = style
                             } label: {
                                 Text(style.shortName)
-                                    .font(.system(size: 10.5, weight: selected ? .bold : .medium))
+                                    .font(.system(size: 10.5 * textScale, weight: selected ? .bold : .medium))
                                     .padding(.horizontal, 7)
                                     .padding(.vertical, 2.5)
                                     .background(
@@ -813,7 +813,7 @@ struct ContentView: View {
                 }
 
                 Text("コード: \(activeChordBadgeText)")
-                    .font(.system(size: 11.5, weight: .bold))
+                    .font(.system(size: 11.5 * textScale, weight: .bold))
                     .foregroundStyle(theme.primaryText)
                     .padding(.horizontal, 8)
                     .padding(.vertical, 2.5)
@@ -852,7 +852,7 @@ struct ContentView: View {
                 } label: {
                     HStack {
                         Text("\(idx + 1)")
-                            .font(.system(size: 10, weight: .medium, design: .monospaced))
+                            .font(.system(size: 10 * textScale, weight: .medium, design: .monospaced))
                             .foregroundStyle(isActive ? .white.opacity(0.75) : theme.secondaryText)
                         Spacer()
                         chordBarTitle(bar: bar, isActive: isActive)
@@ -887,7 +887,7 @@ struct ContentView: View {
                         .fill(theme.rootFillActive)
                         .frame(width: 11, height: 11)
                     Text("ルート")
-                        .font(.system(size: 12, weight: .semibold))
+                        .font(.system(size: 12 * textScale, weight: .semibold))
                         .foregroundStyle(theme.primaryText)
                 }
 
@@ -896,7 +896,7 @@ struct ContentView: View {
                         .stroke(theme.scaleStrokeActive, lineWidth: 1.5)
                         .frame(width: 11, height: 11)
                     Text(state.legendDescription)
-                        .font(.system(size: 12, weight: .semibold))
+                        .font(.system(size: 12 * textScale, weight: .semibold))
                         .foregroundStyle(theme.primaryText)
                         .lineLimit(1)
                 }
@@ -908,7 +908,7 @@ struct ContentView: View {
                             .overlay(Circle().stroke(Color.black.opacity(0.7), lineWidth: 1))
                             .frame(width: 11, height: 11)
                         Text(state.settings.superimposition.label(over: state.activeBar, preferFlat: state.settings.key.prefersFlats))
-                            .font(.system(size: 11, weight: .medium))
+                            .font(.system(size: 11 * textScale, weight: .medium))
                             .foregroundStyle(theme.secondaryText)
                             .lineLimit(1)
                     }
@@ -918,7 +918,7 @@ struct ContentView: View {
                 HStack(spacing: 6) {
                     Toggle("スケールを重ねる", isOn: $state.settings.overlayEnabled)
                         .toggleStyle(.checkbox)
-                        .font(.system(size: 11.5, weight: .semibold))
+                        .font(.system(size: 11.5 * textScale, weight: .semibold))
 
                     Picker("", selection: $state.settings.overlayScale) {
                         Section("★ おすすめの重ね") {
@@ -947,7 +947,7 @@ struct ContentView: View {
                                 state.settings.chordBarDisplayStyle = style
                             } label: {
                                 Text(style.shortName)
-                                    .font(.system(size: 10.5, weight: selected ? .bold : .medium))
+                                    .font(.system(size: 10.5 * textScale, weight: selected ? .bold : .medium))
                                     .padding(.horizontal, 7)
                                     .padding(.vertical, 2.5)
                                     .background(
@@ -966,7 +966,7 @@ struct ContentView: View {
                 }
 
                 Text("コード: \(activeChordBadgeText)")
-                    .font(.system(size: 12, weight: .bold))
+                    .font(.system(size: 12 * textScale, weight: .bold))
                     .foregroundStyle(theme.primaryText)
                     .padding(.horizontal, 8)
                     .padding(.vertical, 2)
@@ -976,7 +976,7 @@ struct ContentView: View {
             // 1-click recommended overlay chips + sound guide (compact row right above fretboard)
             HStack(spacing: 6) {
                 Text("★おすすめ重ね:")
-                    .font(.system(size: 10, weight: .bold))
+                    .font(.system(size: 10 * textScale, weight: .bold))
                     .foregroundStyle(Color.orange)
 
                 ScrollView(.horizontal, showsIndicators: false) {
@@ -992,7 +992,7 @@ struct ContentView: View {
                                 }
                             } label: {
                                 Text("\(rec.scale.shortName) (\(rec.addedDegrees))")
-                                    .font(.system(size: 10, weight: isChosen ? .bold : .medium))
+                                    .font(.system(size: 10 * textScale, weight: isChosen ? .bold : .medium))
                                     .padding(.horizontal, 6)
                                     .padding(.vertical, 2)
                                     .background(
@@ -1018,7 +1018,7 @@ struct ContentView: View {
                 if state.settings.overlayEnabled {
                     let guide = state.settings.selectedScale.overlayGuide(for: state.settings.overlayScale)
                     Text("｜ \(guide.addedDegrees) 追加 → \(guide.character)")
-                        .font(.system(size: 10.5, weight: .medium))
+                        .font(.system(size: 10.5 * textScale, weight: .medium))
                         .foregroundStyle(theme.isDark ? Color(red: 0.48, green: 0.86, blue: 0.96) : Color(red: 0.05, green: 0.48, blue: 0.64))
                         .lineLimit(1)
                         .truncationMode(.tail)
@@ -1070,7 +1070,7 @@ struct ContentView: View {
         HStack(alignment: .center, spacing: 6) {
             // Drag Handle (⋮⋮)
             Text("⋮⋮")
-                .font(.system(size: 14, weight: .bold))
+                .font(.system(size: 14 * textScale, weight: .bold))
                 .foregroundStyle(draggingSection == section ? theme.accentBlue : theme.secondaryText.opacity(0.72))
                 .frame(width: 18, height: 34)
                 .background(
@@ -1129,10 +1129,10 @@ struct ContentView: View {
         return HStack(alignment: .center, spacing: 10) {
             HStack(spacing: 4) {
                 Image(systemName: "lightbulb.fill")
-                    .font(.system(size: 12))
+                    .font(.system(size: 12 * textScale))
                     .foregroundStyle(Color(red: 0.96, green: 0.76, blue: 0.16))
                 Text(tip.category)
-                    .font(.system(size: 10.5 * min(textScale, 1.2), weight: .bold))
+                    .font(.system(size: 10.5 * textScale, weight: .bold))
                     .padding(.horizontal, 6)
                     .padding(.vertical, 2)
                     .background(
@@ -1159,7 +1159,7 @@ struct ContentView: View {
                     practiceTipIndex = (safeIdx - 1 + count) % count
                 } label: {
                     Text("◁")
-                        .font(.system(size: 10.5, weight: .bold))
+                        .font(.system(size: 10.5 * textScale, weight: .bold))
                         .frame(width: 22, height: 20)
                         .background(
                             RoundedRectangle(cornerRadius: 4)
@@ -1171,7 +1171,7 @@ struct ContentView: View {
                 .buttonStyle(.plain)
 
                 Text("\(safeIdx + 1)/\(count)")
-                    .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
+                    .font(.system(size: 10.5 * textScale, weight: .semibold, design: .monospaced))
                     .foregroundStyle(theme.secondaryText)
                     .frame(minWidth: 32)
 
@@ -1179,7 +1179,7 @@ struct ContentView: View {
                     practiceTipIndex = (safeIdx + 1) % count
                 } label: {
                     Text("▷")
-                        .font(.system(size: 10.5, weight: .bold))
+                        .font(.system(size: 10.5 * textScale, weight: .bold))
                         .frame(width: 22, height: 20)
                         .background(
                             RoundedRectangle(cornerRadius: 4)
@@ -1210,7 +1210,7 @@ struct ContentView: View {
                 HStack(spacing: 6) {
                     Image(systemName: state.isPlaying ? "stop.fill" : "play.fill")
                     Text(state.isPlaying ? "バッキング停止" : "バッキング再生")
-                        .font(.system(size: 14, weight: .bold))
+                        .font(.system(size: 14 * textScale, weight: .bold))
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 10)
@@ -1228,7 +1228,7 @@ struct ContentView: View {
                 state.showSettings.toggle()
             } label: {
                 Text(state.showSettings ? "設定を閉じる" : "設定を開く")
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(.system(size: 13 * textScale, weight: .semibold))
                     .frame(minWidth: 110, maxWidth: 180)
                     .padding(.horizontal, 12)
                     .padding(.vertical, 10)
@@ -1244,7 +1244,7 @@ struct ContentView: View {
                 state.showHelp = true
             } label: {
                 Text("使い方・キー操作")
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(.system(size: 13 * textScale, weight: .semibold))
                     .frame(minWidth: 110, maxWidth: 150)
                     .padding(.horizontal, 12)
                     .padding(.vertical, 10)
@@ -1265,7 +1265,7 @@ struct ContentView: View {
     private func quickButton(title: String, isSelected: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(title)
-                .font(.system(size: 12, weight: isSelected ? .bold : .medium))
+                .font(.system(size: 12 * textScale, weight: isSelected ? .bold : .medium))
                 .padding(.horizontal, 10)
                 .padding(.vertical, 6)
                 .background(

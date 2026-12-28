@@ -174,7 +174,7 @@ struct FretboardView: View {
 
             HStack(spacing: 8) {
                 Text("囲みの ● を動かして幅を調整、指板をドラッグして新しい囲みを作れます（最大6個）。")
-                    .font(.system(size: 11 * min(textScale, 1.15)))
+                    .font(.system(size: 11 * textScale))
                     .foregroundStyle(theme.secondaryText)
                     .lineLimit(1)
                     .truncationMode(.tail)
@@ -189,7 +189,7 @@ struct FretboardView: View {
                             state.settings.labelMode = mode
                         } label: {
                             Text(mode.displayName)
-                                .font(.system(size: 10.5, weight: selected ? .bold : .medium))
+                                .font(.system(size: 10.5 * textScale, weight: selected ? .bold : .medium))
                                 .padding(.horizontal, 7)
                                 .padding(.vertical, 3)
                                 .background(
@@ -214,9 +214,9 @@ struct FretboardView: View {
                 } label: {
                     HStack(spacing: 3.5) {
                         Image(systemName: hideOn ? "eye.slash.fill" : "eye")
-                            .font(.system(size: 10, weight: .semibold))
+                            .font(.system(size: 10 * textScale, weight: .semibold))
                         Text(hideOn ? "暗記: Rのみ" : "暗記モード")
-                            .font(.system(size: 10.5, weight: .semibold))
+                            .font(.system(size: 10.5 * textScale, weight: .semibold))
                     }
                     .foregroundStyle(hideOn ? Color.white : theme.secondaryText)
                     .padding(.horizontal, 8)
@@ -417,7 +417,7 @@ struct FretboardView: View {
                 state.toggleSelectedBox(id: box.id)
             } label: {
                 Text(numberLabel)
-                    .font(.system(size: 11, weight: .heavy))
+                    .font(.system(size: 11 * textScale, weight: .heavy))
                     .foregroundStyle(.white)
                     .padding(.horizontal, 4.5)
                     .frame(height: 18)
@@ -439,7 +439,7 @@ struct FretboardView: View {
                 state.removePositionBox(id: box.id)
             } label: {
                 Image(systemName: "xmark")
-                    .font(.system(size: 9, weight: .bold))
+                    .font(.system(size: 9 * textScale, weight: .bold))
                     .foregroundStyle(.white)
                     .frame(width: 17, height: 17)
                     .background(strokeColor, in: RoundedRectangle(cornerRadius: 3))

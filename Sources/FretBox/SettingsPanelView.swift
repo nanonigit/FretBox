@@ -6,9 +6,9 @@ struct SettingsPanelView: View {
     @Environment(\.colorScheme) private var colorScheme
 
     private var theme: AppTheme { AppTheme(colorScheme: colorScheme) }
-    private var controlTextScale: CGFloat { min(state.settings.textSize.scale, 1.2) }
-    private let leftLabelWidth: CGFloat = 84
-    private let rightLabelWidth: CGFloat = 84
+    private var textScale: CGFloat { state.settings.textSize.scale }
+    private var leftLabelWidth: CGFloat { ceil(84 * textScale) }
+    private var rightLabelWidth: CGFloat { ceil(84 * textScale) }
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
@@ -51,7 +51,7 @@ struct SettingsPanelView: View {
             HStack(spacing: 8) {
                 Toggle("オルガン", isOn: $state.settings.organEnabled)
                     .toggleStyle(.checkbox)
-                    .font(.system(size: 12, weight: .medium))
+                    .font(.system(size: 12 * textScale, weight: .medium))
                     .frame(width: leftLabelWidth, alignment: .leading)
 
                 segmentedPair(
@@ -67,7 +67,7 @@ struct SettingsPanelView: View {
             HStack(spacing: 8) {
                 Toggle("ベース", isOn: $state.settings.bassEnabled)
                     .toggleStyle(.checkbox)
-                    .font(.system(size: 12, weight: .medium))
+                    .font(.system(size: 12 * textScale, weight: .medium))
                     .frame(width: leftLabelWidth, alignment: .leading)
 
                 segmentedPair(
@@ -83,7 +83,7 @@ struct SettingsPanelView: View {
             HStack(spacing: 8) {
                 Toggle("リズム", isOn: $state.settings.rhythmEnabled)
                     .toggleStyle(.checkbox)
-                    .font(.system(size: 12, weight: .medium))
+                    .font(.system(size: 12 * textScale, weight: .medium))
                     .frame(width: leftLabelWidth, alignment: .leading)
 
                 segmentedPair(
@@ -98,7 +98,7 @@ struct SettingsPanelView: View {
             // Click sound & accent
             HStack(spacing: 8) {
                 Text("クリックの音")
-                    .font(.system(size: 11, weight: .medium))
+                    .font(.system(size: 11 * textScale, weight: .medium))
                     .foregroundStyle(.secondary)
                     .frame(width: leftLabelWidth, alignment: .leading)
 
@@ -111,14 +111,14 @@ struct SettingsPanelView: View {
 
                 Toggle("1拍目にアクセント", isOn: $state.settings.accentBeatOne)
                     .toggleStyle(.checkbox)
-                    .font(.system(size: 11))
+                    .font(.system(size: 11 * textScale))
                     .disabled(state.settings.rhythmMode != .click)
             }
 
             // Click / Rhythm training pattern (All beats / 2&4 backbeat / Gap 3-on 1-off)
             HStack(spacing: 8) {
                 Text("拍パターン")
-                    .font(.system(size: 11, weight: .medium))
+                    .font(.system(size: 11 * textScale, weight: .medium))
                     .foregroundStyle(.secondary)
                     .frame(width: leftLabelWidth, alignment: .leading)
 
@@ -137,7 +137,7 @@ struct SettingsPanelView: View {
             // Groove feel (Even / Shuffle)
             HStack(spacing: 8) {
                 Text("ノリ")
-                    .font(.system(size: 11, weight: .medium))
+                    .font(.system(size: 11 * textScale, weight: .medium))
                     .foregroundStyle(.secondary)
                     .frame(width: leftLabelWidth, alignment: .leading)
 
@@ -148,7 +148,7 @@ struct SettingsPanelView: View {
                 )
 
                 Text(state.settings.grooveFeel == .shuffle ? "ハネ（3連スウィング）" : "ストレート")
-                    .font(.system(size: 10.5))
+                    .font(.system(size: 10.5 * textScale))
                     .foregroundStyle(theme.secondaryText)
             }
         }
@@ -161,7 +161,7 @@ struct SettingsPanelView: View {
             // Display mode
             HStack(spacing: 6) {
                 Text("指板の表示")
-                    .font(.system(size: 11, weight: .medium))
+                    .font(.system(size: 11 * textScale, weight: .medium))
                     .foregroundStyle(.secondary)
                     .frame(width: rightLabelWidth, alignment: .leading)
 
@@ -180,7 +180,7 @@ struct SettingsPanelView: View {
             // Yellow circle (Superimposition) + Voicing
             HStack(spacing: 8) {
                 Text("黄色い丸")
-                    .font(.system(size: 11, weight: .medium))
+                    .font(.system(size: 11 * textScale, weight: .medium))
                     .foregroundStyle(.secondary)
                     .frame(width: rightLabelWidth, alignment: .leading)
 
@@ -206,7 +206,7 @@ struct SettingsPanelView: View {
             // Label mode (Note name vs Degree)
             HStack(spacing: 6) {
                 Text("丸の文字")
-                    .font(.system(size: 11, weight: .medium))
+                    .font(.system(size: 11 * textScale, weight: .medium))
                     .foregroundStyle(.secondary)
                     .frame(width: rightLabelWidth, alignment: .leading)
 
@@ -225,7 +225,7 @@ struct SettingsPanelView: View {
             // Fret range
             HStack(spacing: 6) {
                 Text("指板の範囲")
-                    .font(.system(size: 11, weight: .medium))
+                    .font(.system(size: 11 * textScale, weight: .medium))
                     .foregroundStyle(.secondary)
                     .frame(width: rightLabelWidth, alignment: .leading)
 
@@ -249,7 +249,7 @@ struct SettingsPanelView: View {
     private func pillButton(title: String, isSelected: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(title)
-                .font(.system(size: 11 * controlTextScale, weight: isSelected ? .bold : .medium))
+                .font(.system(size: 11 * textScale, weight: isSelected ? .bold : .medium))
                 .lineLimit(1)
                 .padding(.horizontal, 8)
                 .padding(.vertical, 4)
@@ -279,7 +279,7 @@ struct SettingsPanelView: View {
                     selection.wrappedValue = item
                 } label: {
                     Text(item[keyPath: label])
-                        .font(.system(size: 10.5 * controlTextScale, weight: active ? .bold : .medium))
+                        .font(.system(size: 10.5 * textScale, weight: active ? .bold : .medium))
                         .lineLimit(1)
                         .padding(.horizontal, 7)
                         .padding(.vertical, 3)

@@ -94,7 +94,7 @@ struct PhraseSectionView: View {
     }
 
     private var barCountFilterGroup: some View {
-        let s = min(textScale, 1.15)
+        let s = textScale
         let options: [(Int?, String)] = [(nil, "全"), (1, "1"), (2, "2"), (4, "4"), (6, "6+")]
         return HStack(spacing: 4) {
             Text("小節")
@@ -126,7 +126,7 @@ struct PhraseSectionView: View {
     }
 
     private var scaleStrictButton: some View {
-        let s = min(textScale, 1.15)
+        let s = textScale
         let on = state.scaleStrictFilter
         let fillColor: Color = on ? Color(red: 0.16, green: 0.62, blue: 0.42) : theme.controlBackground
         let strokeColor: Color = on ? Color(red: 0.22, green: 0.78, blue: 0.54) : theme.controlBorder
@@ -151,7 +151,7 @@ struct PhraseSectionView: View {
     }
 
     private var positionBoxFilterGroup: some View {
-        let s = min(textScale, 1.15)
+        let s = textScale
         let allPosActive = state.boxSelectionMode == .allPositions
         let allBoxesActive = state.boxSelectionMode == .allBoxes
         let boxes = state.orderedPositionBoxes
@@ -228,7 +228,7 @@ struct PhraseSectionView: View {
                 showLickTab.toggle()
             } label: {
                 Text(showLickTab ? "TAB表示中" : "TABを開く")
-                    .font(.system(size: 10.5, weight: .semibold))
+                    .font(.system(size: 10.5 * textScale, weight: .semibold))
                     .foregroundStyle(showLickTab ? theme.primaryText : theme.secondaryText)
                     .padding(.horizontal, 8)
                     .padding(.vertical, 3.5)
@@ -246,9 +246,9 @@ struct PhraseSectionView: View {
             } label: {
                 HStack(spacing: 3) {
                     Image(systemName: "book.closed")
-                        .font(.system(size: 10, weight: .semibold))
+                        .font(.system(size: 10 * textScale, weight: .semibold))
                     Text("辞典(\(PhraseDatabase.shared.allPhrases.count))")
-                        .font(.system(size: 10.5, weight: .bold))
+                        .font(.system(size: 10.5 * textScale, weight: .bold))
                 }
                 .foregroundStyle(theme.isDark ? Color(red: 0.72, green: 0.87, blue: 1.0) : theme.accentBlue)
                 .padding(.horizontal, 9)
@@ -272,7 +272,7 @@ struct PhraseSectionView: View {
         safeTipIndex: Int,
         currentItem: ScaleTipItem?
     ) -> some View {
-        let s = min(textScale, 1.2)
+        let s = textScale
         let adviceHeight = ceil(20 * s)
 
         return HStack(alignment: .center, spacing: 8) {
@@ -322,7 +322,7 @@ struct PhraseSectionView: View {
                 } label: {
                     let fav = state.isFavorite(phraseID: item.id)
                     Image(systemName: fav ? "star.fill" : "star")
-                        .font(.system(size: 13))
+                        .font(.system(size: 13 * textScale))
                         .foregroundStyle(fav ? Color(red: 0.98, green: 0.78, blue: 0.16) : theme.secondaryText)
                 }
                 .buttonStyle(.plain)
@@ -342,7 +342,7 @@ struct PhraseSectionView: View {
 
                 if let genre = item.genre {
                     Text(genre.displayName)
-                        .font(.system(size: 10.5 * min(textScale, 1.15), weight: .semibold))
+                        .font(.system(size: 10.5 * textScale, weight: .semibold))
                         .padding(.horizontal, 7)
                         .padding(.vertical, 2)
                         .background(
@@ -368,7 +368,7 @@ struct PhraseSectionView: View {
                         .help(primaryTip)
                 } else {
                     Text("現在のコードトーンはすべてスケール内です")
-                        .font(.system(size: 11 * min(textScale, 1.15), weight: .medium))
+                        .font(.system(size: 11 * textScale, weight: .medium))
                         .foregroundStyle(theme.secondaryText.opacity(0.55))
                         .lineLimit(1)
                 }

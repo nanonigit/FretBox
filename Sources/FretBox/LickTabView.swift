@@ -32,7 +32,7 @@ struct LickTabView: View {
         let minBarWidths: [CGFloat] = (0..<totalBars).map { b in
             let barSteps = resolved.filter { Int(floor(($0.beatPosition + 0.001) / 4.0)) == b }
             let hasBend = barSteps.contains { $0.notes.contains { $0.bendKind != nil } }
-            let s = min(textScale, 1.2)
+            let s = textScale
             let effectiveSlots = max(barSteps.count, 6)
             let slotPx: CGFloat = (hasBend ? 25.0 : 22.0) * s
             return CGFloat(effectiveSlots) * slotPx + 42.0
@@ -57,7 +57,7 @@ struct LickTabView: View {
             // Header Row 1: Single-line Title + Right-aligned Action Controls
             HStack(spacing: 6) {
                 Text("TAB: \(item.lickTitle)")
-                    .font(.system(size: 12.5 * min(textScale, 1.22), weight: .bold))
+                    .font(.system(size: 12.5 * textScale, weight: .bold))
                     .foregroundStyle(theme.primaryText)
                     .lineLimit(1)
                     .truncationMode(.tail)
@@ -74,7 +74,7 @@ struct LickTabView: View {
                             .fill(Color(red: 0.90, green: 0.26, blue: 0.26))
                             .frame(width: 6, height: 6)
                         Text("色分け")
-                            .font(.system(size: 10.5 * min(textScale, 1.15), weight: .semibold))
+                            .font(.system(size: 10.5 * textScale, weight: .semibold))
                     }
                     .padding(.horizontal, 7)
                     .padding(.vertical, 3.5)
@@ -102,7 +102,7 @@ struct LickTabView: View {
                     state.tabShowDegrees.toggle()
                 } label: {
                     Text("度数")
-                        .font(.system(size: 10.5 * min(textScale, 1.15), weight: .semibold))
+                        .font(.system(size: 10.5 * textScale, weight: .semibold))
                         .padding(.horizontal, 7)
                         .padding(.vertical, 3.5)
                         .background(
@@ -125,9 +125,9 @@ struct LickTabView: View {
                 } label: {
                     HStack(spacing: 3) {
                         Image(systemName: "repeat")
-                            .font(.system(size: 9.5, weight: .bold))
+                            .font(.system(size: 9.5 * textScale, weight: .bold))
                         Text("ループ")
-                            .font(.system(size: 10.5 * min(textScale, 1.15), weight: .semibold))
+                            .font(.system(size: 10.5 * textScale, weight: .semibold))
                     }
                     .padding(.horizontal, 7)
                     .padding(.vertical, 3.5)
@@ -158,7 +158,7 @@ struct LickTabView: View {
                         return "自動+5BPM"
                     }()
                     Text(liveLabel)
-                        .font(.system(size: 10 * min(textScale, 1.15), weight: .semibold, design: .monospaced))
+                        .font(.system(size: 10 * textScale, weight: .semibold, design: .monospaced))
                         .padding(.horizontal, 6.5)
                         .padding(.vertical, 3.5)
                         .background(
@@ -183,7 +183,7 @@ struct LickTabView: View {
                     state.countInEnabled.toggle()
                 } label: {
                     Text("カウント")
-                        .font(.system(size: 10 * min(textScale, 1.15), weight: .semibold))
+                        .font(.system(size: 10 * textScale, weight: .semibold))
                         .padding(.horizontal, 6.5)
                         .padding(.vertical, 3.5)
                         .background(
@@ -210,9 +210,9 @@ struct LickTabView: View {
                 } label: {
                     HStack(spacing: 4) {
                         Image(systemName: state.isPreviewingLick ? "stop.fill" : "play.fill")
-                            .font(.system(size: 10))
+                            .font(.system(size: 10 * textScale))
                         Text(state.isPreviewingLick ? "停止" : "試聴")
-                            .font(.system(size: 11 * min(textScale, 1.2), weight: .bold))
+                            .font(.system(size: 11 * textScale, weight: .bold))
                     }
                     .padding(.horizontal, 10)
                     .padding(.vertical, 4)
@@ -231,7 +231,7 @@ struct LickTabView: View {
             // Header Row 2: Meta Badges + Compact Color Legend + Technique Guide (?) Popover
             HStack(spacing: 7) {
                 Text("\(totalBars)小節")
-                    .font(.system(size: 10 * min(textScale, 1.15), weight: .bold))
+                    .font(.system(size: 10 * textScale, weight: .bold))
                     .padding(.horizontal, 6)
                     .padding(.vertical, 1.5)
                     .background(
@@ -242,7 +242,7 @@ struct LickTabView: View {
 
                 if let boxBadge = state.activeBoxConstraintBadgeText {
                     Text(boxBadge)
-                        .font(.system(size: 10 * min(textScale, 1.15), weight: .bold, design: .monospaced))
+                        .font(.system(size: 10 * textScale, weight: .bold, design: .monospaced))
                         .padding(.horizontal, 6)
                         .padding(.vertical, 1.5)
                         .background(
@@ -257,7 +257,7 @@ struct LickTabView: View {
                         state.followPhraseProgression.toggle()
                     } label: {
                         Text(state.followPhraseProgression ? "進行連動ON" : "この進行で鳴らす")
-                            .font(.system(size: 10 * min(textScale, 1.15), weight: .bold))
+                            .font(.system(size: 10 * textScale, weight: .bold))
                             .padding(.horizontal, 7)
                             .padding(.vertical, 1.5)
                             .background(
@@ -279,7 +279,7 @@ struct LickTabView: View {
                 }
 
                 Text(grooveLabel(item.defaultGrooveRhythm))
-                    .font(.system(size: 10 * min(textScale, 1.15), weight: .semibold))
+                    .font(.system(size: 10 * textScale, weight: .semibold))
                     .padding(.horizontal, 6)
                     .padding(.vertical, 1.5)
                     .background(
@@ -291,7 +291,7 @@ struct LickTabView: View {
 
                 if state.settings.grooveFeel == .shuffle && item.defaultGrooveRhythm == .eighth {
                     Text("ハネ再生")
-                        .font(.system(size: 9.5 * min(textScale, 1.15), weight: .bold))
+                        .font(.system(size: 9.5 * textScale, weight: .bold))
                         .padding(.horizontal, 6)
                         .padding(.vertical, 1.5)
                         .background(Capsule().fill(Color.orange.opacity(0.20)))
@@ -311,7 +311,7 @@ struct LickTabView: View {
                                 .stroke(theme.secondaryText.opacity(0.65), style: StrokeStyle(lineWidth: 1.0, dash: [2, 1.5]))
                                 .frame(width: 6.5, height: 6.5)
                             Text("経過音")
-                                .font(.system(size: 9.5 * min(textScale, 1.15), weight: .medium))
+                                .font(.system(size: 9.5 * textScale, weight: .medium))
                                 .foregroundStyle(theme.secondaryText)
                         }
                     }
@@ -324,7 +324,7 @@ struct LickTabView: View {
                     showTechniqueLegend.toggle()
                 } label: {
                     Image(systemName: "questionmark.circle")
-                        .font(.system(size: 12.5, weight: .semibold))
+                        .font(.system(size: 12.5 * textScale, weight: .semibold))
                         .foregroundStyle(theme.secondaryText)
                 }
                 .buttonStyle(.plain)
@@ -332,7 +332,7 @@ struct LickTabView: View {
                 .popover(isPresented: $showTechniqueLegend, arrowEdge: .bottom) {
                     VStack(alignment: .leading, spacing: 6) {
                         Text(state.settings.instrument == .guitar ? "ギターTAB 奏法記号" : "ベースTAB 奏法記号")
-                            .font(.system(size: 12, weight: .bold))
+                            .font(.system(size: 12 * textScale, weight: .bold))
                         Divider()
                         if state.settings.instrument == .guitar {
                             Text("b / ½b / ¼ ： チョーキング（全音 / 半音 / クォーター）")
@@ -350,7 +350,7 @@ struct LickTabView: View {
                             Text("~ ： ビブラート")
                         }
                     }
-                    .font(.system(size: 11))
+                    .font(.system(size: 11 * textScale))
                     .padding(12)
                     .frame(minWidth: 260, alignment: .leading)
                 }
@@ -458,7 +458,7 @@ struct LickTabView: View {
         let repeatStartExtra: CGFloat = (showRepeats && isFirstRow) ? 10.0 : 0.0
         let repeatEndExtra: CGFloat = (showRepeats && isLastRow) ? 10.0 : 0.0
 
-        let stringSpacing: CGFloat = (showDegrees ? 21.5 : 15.5) * min(textScale, 1.18)
+        let stringSpacing: CGFloat = (showDegrees ? 21.5 : 15.5) * textScale
         let chordRowHeight: CGFloat = hasChordHeader ? 15.0 : 0.0
         let beatRowY: CGFloat = chordRowHeight + 8.0
         let upperLaneY: CGFloat = beatRowY + 13.5
@@ -787,7 +787,7 @@ struct LickTabView: View {
                 ForEach(0..<barsInRow, id: \.self) { b in
                     let measureNum = startBar + b + 1
                     Text("\(measureNum)")
-                        .font(.system(size: 8.5 * min(textScale, 1.12), weight: .semibold, design: .monospaced))
+                        .font(.system(size: 8.5 * textScale, weight: .semibold, design: .monospaced))
                         .foregroundStyle(theme.secondaryText.opacity(0.55))
                         .position(x: barStartXs[b] + 6, y: topPad - 8)
                 }
@@ -809,7 +809,7 @@ struct LickTabView: View {
                                 }
                             }()
                             Text(label)
-                                .font(.system(size: 10.5 * min(textScale, 1.18), weight: .bold))
+                                .font(.system(size: 10.5 * textScale, weight: .bold))
                                 .foregroundStyle(theme.isDark ? Color(red: 0.99, green: 0.84, blue: 0.36) : Color(red: 0.72, green: 0.44, blue: 0.04))
                                 .position(x: barStartXs[b] + (b == 0 ? (timeSigExtra + repeatStartExtra) : 0.0) + 24, y: 7)
                         }
@@ -822,7 +822,7 @@ struct LickTabView: View {
                     Text("A")
                     Text("B")
                 }
-                .font(.system(size: 9.5 * min(textScale, 1.12), weight: .black, design: .rounded))
+                .font(.system(size: 9.5 * textScale, weight: .black, design: .rounded))
                 .foregroundStyle(theme.secondaryText.opacity(0.62))
                 .frame(width: clefColumnWidth, height: staffHeight)
                 .position(x: clefColumnWidth * 0.5, y: topPad + staffHeight * 0.5)
@@ -833,7 +833,7 @@ struct LickTabView: View {
                         Text("4")
                         Text("4")
                     }
-                    .font(.system(size: 13 * min(textScale, 1.12), weight: .heavy, design: .serif))
+                    .font(.system(size: 13 * textScale, weight: .heavy, design: .serif))
                     .foregroundStyle(theme.primaryText.opacity(0.72))
                     .position(x: leftHeaderWidth + timeSigExtra * 0.52, y: topPad + staffHeight * 0.5)
                 }
@@ -841,7 +841,7 @@ struct LickTabView: View {
                 // String name labels on left (e B G D A E / G D A E)
                 ForEach(0..<stringCount, id: \.self) { sIdx in
                     Text(stringNames[sIdx])
-                        .font(.system(size: 10.5 * min(textScale, 1.18), weight: .bold, design: .monospaced))
+                        .font(.system(size: 10.5 * textScale, weight: .bold, design: .monospaced))
                         .foregroundStyle(theme.secondaryText.opacity(0.85))
                         .frame(width: stringLabelWidth, alignment: .trailing)
                         .position(x: clefColumnWidth + stringLabelWidth * 0.5, y: topPad + CGFloat(sIdx) * stringSpacing)
@@ -866,7 +866,7 @@ struct LickTabView: View {
 
                     if let beatLabel = beatLabelText(for: step.beatPosition, rhythm: step.rhythm) {
                         Text(beatLabel)
-                            .font(.system(size: 9 * min(textScale, 1.15), weight: (isActiveStep || beatLabel.first?.isNumber == true) ? .bold : .medium, design: .monospaced))
+                            .font(.system(size: 9 * textScale, weight: (isActiveStep || beatLabel.first?.isNumber == true) ? .bold : .medium, design: .monospaced))
                             .foregroundStyle(isActiveStep ? Color.orange : (beatLabel.first?.isNumber == true ? theme.accentBlue : theme.secondaryText.opacity(0.68)))
                             .position(x: x, y: beatRowY)
                     }
@@ -874,7 +874,7 @@ struct LickTabView: View {
                     // Upper lane slap / tapping badge (T / P / T↓ / T↑)
                     if let upperTech = step.notes.compactMap(\.upperTechnique).first {
                         Text(upperTech.badgeText)
-                            .font(.system(size: 8.5 * min(textScale, 1.12), weight: .heavy, design: .monospaced))
+                            .font(.system(size: 8.5 * textScale, weight: .heavy, design: .monospaced))
                             .foregroundStyle(upperTech == .pop
                                              ? (theme.isDark ? Color(red: 0.98, green: 0.72, blue: 0.34) : Color(red: 0.76, green: 0.42, blue: 0.04))
                                              : (theme.isDark ? Color(red: 0.48, green: 0.86, blue: 0.98) : Color(red: 0.06, green: 0.48, blue: 0.68)))
@@ -892,7 +892,7 @@ struct LickTabView: View {
                         RestGlyphView(
                             rhythm: step.rhythm,
                             color: isActiveStep ? Color.orange : theme.secondaryText,
-                            scale: min(textScale, 1.2)
+                            scale: textScale
                         )
                         .padding(.horizontal, 3)
                         .background(theme.cardBackground)
@@ -911,7 +911,7 @@ struct LickTabView: View {
                                     return x + 16.0
                                 }()
                                 Text(slurText)
-                                    .font(.system(size: 7.5 * min(textScale, 1.1), weight: .heavy, design: .rounded))
+                                    .font(.system(size: 7.5 * textScale, weight: .heavy, design: .rounded))
                                     .foregroundStyle(theme.secondaryText)
                                     .position(x: (x + nextX) * 0.5, y: y - 13.5)
                             }
@@ -919,7 +919,7 @@ struct LickTabView: View {
                             // Bend amount label ("full" / "½" / "¼") at bend arrow tip
                             if let bend = note.bendKind {
                                 Text(bend.label)
-                                    .font(.system(size: 7.5 * min(textScale, 1.1), weight: .bold, design: .rounded))
+                                    .font(.system(size: 7.5 * textScale, weight: .bold, design: .rounded))
                                     .foregroundStyle(theme.isDark ? Color(red: 0.98, green: 0.74, blue: 0.26) : Color(red: 0.78, green: 0.44, blue: 0.04))
                                     .position(x: x + 13.5, y: y - 15.5)
                             }
@@ -936,7 +936,7 @@ struct LickTabView: View {
                 // Triplet "3" badges below triplet beam groups
                 ForEach(tripletGroupCenters(resolved: rowSteps, xForStep: stepX), id: \.self) { centerX in
                     Text("3")
-                        .font(.system(size: 9 * min(textScale, 1.15), weight: .bold, design: .monospaced))
+                        .font(.system(size: 9 * textScale, weight: .bold, design: .monospaced))
                         .foregroundStyle(theme.accentBlue.opacity(0.88))
                         .position(x: centerX, y: topPad + staffHeight + 31.0)
                 }
@@ -1027,7 +1027,7 @@ struct LickTabView: View {
         VStack(spacing: 0) {
             Text(note.pureFretText)
                 .font(.system(
-                    size: 11.5 * min(textScale, 1.22),
+                    size: 11.5 * textScale,
                     weight: (info.role == .ghost || info.role == .outOfScale) ? .medium : (info.role == .root ? .heavy : .bold),
                     design: .monospaced
                 ))
@@ -1054,7 +1054,7 @@ struct LickTabView: View {
 
             if showDegrees {
                 Text(info.degree)
-                    .font(.system(size: 8.5 * min(textScale, 1.15), weight: info.role == .root ? .heavy : .bold, design: .monospaced))
+                    .font(.system(size: 8.5 * textScale, weight: info.role == .root ? .heavy : .bold, design: .monospaced))
                     .foregroundStyle(
                         (info.role == .ghost || info.role == .outOfScale) ? theme.secondaryText.opacity(0.6) :
                         (highlight && info.role == .root ? rootRed :
@@ -1074,7 +1074,7 @@ struct LickTabView: View {
                 .fill(color)
                 .frame(width: 7, height: 7)
             Text(label)
-                .font(.system(size: 9.5 * min(textScale, 1.15), weight: .semibold))
+                .font(.system(size: 9.5 * textScale, weight: .semibold))
                 .foregroundStyle(theme.secondaryText)
         }
     }
