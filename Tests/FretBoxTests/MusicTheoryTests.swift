@@ -772,4 +772,36 @@ struct MusicTheoryTests {
                     "Strict cross-scale item \(item.id) contains out-of-scale note")
         }
     }
+
+    @Test("ResolvedLickNote separates pure fret text from structured vector techniques")
+    func resolvedLickNoteTechniqueSeparation() {
+        let thumbDown = ResolvedLickNote(stringIndex: 3, fret: 9, suffix: "Td", midiNote: 37)
+        #expect(thumbDown.pureFretText == "9")
+        #expect(thumbDown.upperTechnique == .thumbDown)
+        #expect(thumbDown.upperTechnique?.badgeText == "T↓")
+
+        let thumbUp = ResolvedLickNote(stringIndex: 3, fret: 9, suffix: "Tu", midiNote: 37)
+        #expect(thumbUp.pureFretText == "9")
+        #expect(thumbUp.upperTechnique == .thumbUp)
+        #expect(thumbUp.upperTechnique?.badgeText == "T↑")
+
+        let ghostPop = ResolvedLickNote(stringIndex: 0, fret: 7, suffix: "xP", midiNote: 50)
+        #expect(ghostPop.pureFretText == "x")
+        #expect(ghostPop.isGhost)
+        #expect(ghostPop.upperTechnique == .pop)
+
+        let hammer = ResolvedLickNote(stringIndex: 2, fret: 7, suffix: "h", midiNote: 62)
+        #expect(hammer.pureFretText == "7")
+        #expect(hammer.articulation == .hammerOn)
+        #expect(hammer.articulation?.slurLabel == "H")
+
+        let halfBend = ResolvedLickNote(stringIndex: 1, fret: 12, suffix: "½b", midiNote: 71)
+        #expect(halfBend.pureFretText == "12")
+        #expect(halfBend.bendKind == .half)
+        #expect(halfBend.bendKind?.label == "½")
+
+        let vibrato = ResolvedLickNote(stringIndex: 0, fret: 10, suffix: "~", midiNote: 74)
+        #expect(vibrato.pureFretText == "10")
+        #expect(vibrato.hasVibrato)
+    }
 }

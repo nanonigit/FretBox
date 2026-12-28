@@ -27,21 +27,33 @@ struct LickTabView: View {
         let phraseChordBars = item.resolvedChordBars(for: state.activeContext.root)
         let totalBars = max(1, max(lastNoteStartBar, phraseChordBars?.count ?? 0))
 
-        // Count steps per bar so dense 16th-note bars get proportional extra width & clean wrapping
-        let stepsPerBar: [Int] = (0..<totalBars).map { b in
-            resolved.filter { Int(floor(($0.beatPosition + 0.001) / 4.0)) == b }.count
+        // Compute balanced collision-free minimum width per bar now that strings show pure 1–2 digit fret numbers
+        let minBarWidths: [CGFloat] = (0..<totalBars).map { b in
+            let barSteps = resolved.filter { Int(floor(($0.beatPosition + 0.001) / 4.0)) == b }
+            let slotCount: Int = barSteps.reduce(4) { acc, st in
+                switch st.rhythm {
+                case .sixteenth: return max(acc, 16)
+                case .triplet: return max(acc, 12)
+                case .eighth: return max(acc, 8)
+                case .quarter, .half: return max(acc, 4)
+                }
+            }
+            let hasBend = barSteps.contains { $0.notes.contains { $0.bendKind != nil } }
+            let s = min(textScale, 1.2)
+            let slotPx: CGFloat = (hasBend ? 24.5 : 21.0) * s
+            return CGFloat(slotCount) * slotPx + 38.0
         }
-        let maxStepsInAnyBar = stepsPerBar.max() ?? 4
+        let maxBarMinWidth = minBarWidths.max() ?? 190.0
 
         let clefColumnWidth: CGFloat = 14.0
         let stringLabelWidth: CGFloat = 18.0
         let leftHeaderWidth: CGFloat = clefColumnWidth + stringLabelWidth + 6.0
         let usableWidth = max(containerWidth - leftHeaderWidth - 28.0, 260.0)
 
-        // Wrap to 2 bars/row automatically when narrow OR when dense 16th-note bars need breathing room
+        // Wrap to 2 bars/row automatically when 4 bars would overflow usableWidth
         let barsPerRow: Int = {
             if totalBars <= 2 { return totalBars }
-            if maxStepsInAnyBar >= 12 && usableWidth < 1120 { return 2 }
+            if maxBarMinWidth * 4.0 > usableWidth + 48.0 { return 2 }
             if totalBars >= 5 { return usableWidth >= 820 ? 4 : 2 }
             return usableWidth >= 820 ? totalBars : 2
         }()
@@ -363,7 +375,7 @@ struct LickTabView: View {
                     let rowBarWidths = computeBarWidths(
                         startBar: startBar,
                         barsInRow: barsInRow,
-                        stepsPerBar: stepsPerBar,
+                        minBarWidths: minBarWidths,
                         usableWidth: usableWidth
                     )
                     tabRowView(
@@ -376,6 +388,7 @@ struct LickTabView: View {
                         leftHeaderWidth: leftHeaderWidth,
                         stringNames: stringNames,
                         phraseChordBars: phraseChordBars,
+                        isFirstRow: rowIdx == 0,
                         isLastRow: rowIdx == rowCount - 1
                     )
                 }
@@ -402,27 +415,28 @@ struct LickTabView: View {
         )
     }
 
-    /// Allocates proportional widths to each bar in a row based on note density, guaranteeing collision-free 16th notes.
+    /// Allocates proportional widths to each bar in a row based on true subdivision slots and token width, guaranteeing collision-free 16th notes & wide slap tokens ("9Td", "12Tu").
     private func computeBarWidths(
         startBar: Int,
         barsInRow: Int,
-        stepsPerBar: [Int],
+        minBarWidths: [CGFloat],
         usableWidth: CGFloat
     ) -> [CGFloat] {
-        let counts: [Int] = (0..<barsInRow).map { offset in
+        let mins: [CGFloat] = (0..<barsInRow).map { offset in
             let idx = startBar + offset
-            return idx < stepsPerBar.count ? stepsPerBar[idx] : 4
+            return idx < minBarWidths.count ? minBarWidths[idx] : 200.0
         }
         if barsInRow == 1 {
-            let minForDensity = CGFloat(max(counts[0], 4)) * 28.0 + 40.0
-            let w = max(min(max(usableWidth * 0.56, 300.0), 480.0), minForDensity)
+            let w = max(min(max(usableWidth * 0.56, 300.0), 480.0), mins[0])
             return [w]
         }
-        let weights = counts.map { CGFloat(max($0, 4)) }
-        let totalWeight = max(weights.reduce(0, +), 1.0)
-        let minPerBar = counts.map { CGFloat(max($0, 4)) * 24.0 + 36.0 }
-        let proportional = weights.map { usableWidth * ($0 / totalWeight) }
-        return zip(proportional, minPerBar).map { max($0, $1) }
+        let totalMin = max(mins.reduce(0, +), 1.0)
+        if totalMin >= usableWidth {
+            return mins
+        }
+        // Distribute any leftover horizontal space proportionally to each bar's required minimum width
+        let scale = usableWidth / totalMin
+        return mins.map { $0 * scale }
     }
 
     @ViewBuilder
@@ -436,13 +450,25 @@ struct LickTabView: View {
         leftHeaderWidth: CGFloat,
         stringNames: [String],
         phraseChordBars: [ChordBar]?,
+        isFirstRow: Bool,
         isLastRow: Bool
     ) -> some View {
         let stringCount = stringNames.count
         let showDegrees = state.tabShowDegrees
         let hasChordHeader = (phraseChordBars != nil)
-        let stringSpacing: CGFloat = (showDegrees ? 21.5 : 15.0) * min(textScale, 1.18)
-        let topPad: CGFloat = hasChordHeader ? 34.0 : 19.0
+        let hasUpperLane = rowSteps.contains { step in
+            step.notes.contains { $0.upperTechnique != nil || $0.hasVibrato }
+        }
+        let showRepeats = state.loopLickPreview
+        let timeSigExtra: CGFloat = isFirstRow ? 18.0 : 0.0
+        let repeatStartExtra: CGFloat = (showRepeats && isFirstRow) ? 10.0 : 0.0
+        let repeatEndExtra: CGFloat = (showRepeats && isLastRow) ? 10.0 : 0.0
+
+        let stringSpacing: CGFloat = (showDegrees ? 21.5 : 15.5) * min(textScale, 1.18)
+        let chordRowHeight: CGFloat = hasChordHeader ? 15.0 : 0.0
+        let beatRowY: CGFloat = chordRowHeight + 8.0
+        let upperLaneY: CGFloat = beatRowY + 13.5
+        let topPad: CGFloat = (hasUpperLane ? (upperLaneY + 13.0) : (beatRowY + 14.0))
         let staffHeight = CGFloat(stringCount - 1) * stringSpacing
         let stemAreaHeight: CGFloat = showDegrees ? 40.0 : 34.0
         let totalCanvasHeight = topPad + staffHeight + stemAreaHeight + 4.0
@@ -451,20 +477,22 @@ struct LickTabView: View {
         let barStartXs: [CGFloat] = {
             var starts: [CGFloat] = []
             var acc: CGFloat = leftHeaderWidth
-            for w in barWidths {
+            for (idx, w) in barWidths.enumerated() {
                 starts.append(acc)
-                acc += w
+                let extra = (idx == 0 ? (timeSigExtra + repeatStartExtra) : 0.0)
+                    + (idx == barWidths.count - 1 ? repeatEndExtra : 0.0)
+                acc += w + extra
             }
             return starts
         }()
-        let staffWidth = barWidths.reduce(0, +)
+        let staffWidth = barWidths.reduce(0, +) + timeSigExtra + repeatStartExtra + repeatEndExtra
         let padLeft: CGFloat = 18.0
         let padRight: CGFloat = 16.0
 
         let stepX: (ResolvedLickStep) -> CGFloat = { step in
             let barIndex = Int(floor((step.beatPosition + 0.001) / 4.0))
             let barOffset = max(0, min(barIndex - startBar, barsInRow - 1))
-            let bStart = barStartXs[barOffset]
+            let bStart = barStartXs[barOffset] + (barOffset == 0 ? (timeSigExtra + repeatStartExtra) : 0.0)
             let bWidth = barWidths[barOffset]
             let innerW = max(bWidth - padLeft - padRight, 56.0)
             let beatInBar = max(0.0, min(step.beatPosition - Double(barIndex * 4), 3.99))
@@ -486,16 +514,147 @@ struct LickTabView: View {
                         ctx.stroke(p, with: .color(theme.fretWireColor.opacity(0.68)), lineWidth: 0.9)
                     }
 
-                    // 2. Variable-width measure barlines (start, internal, and end)
+                    // 2. Variable-width measure barlines + TuxGuitar repeat barlines (|: ... :|) when loop is ON
                     for b in 0...barsInRow {
                         let x = (b < barsInRow) ? barStartXs[b] : staffRight
                         var barPath = Path()
                         barPath.move(to: CGPoint(x: x, y: topPad))
                         barPath.addLine(to: CGPoint(x: x, y: topPad + staffHeight))
                         let isEnd = (b == barsInRow)
-                        let width: CGFloat = isEnd ? (isLastRow ? 2.2 : 1.4) : (b == 0 ? 1.5 : 1.1)
-                        let opacity: Double = (b == 0 || isEnd) ? 0.58 : 0.40
+                        let width: CGFloat = isEnd ? (isLastRow ? 2.2 : 1.4) : (b == 0 ? 1.6 : 1.1)
+                        let opacity: Double = (b == 0 || isEnd) ? 0.62 : 0.40
                         ctx.stroke(barPath, with: .color(theme.primaryText.opacity(opacity)), lineWidth: width)
+                    }
+
+                    if showRepeats {
+                        let repColor = theme.accentBlue.opacity(0.88)
+                        let dotY1 = topPad + staffHeight * 0.34
+                        let dotY2 = topPad + staffHeight * 0.66
+                        if isFirstRow {
+                            let rx = staffLeft + timeSigExtra
+                            var thick = Path()
+                            thick.move(to: CGPoint(x: rx + 1.5, y: topPad))
+                            thick.addLine(to: CGPoint(x: rx + 1.5, y: topPad + staffHeight))
+                            ctx.stroke(thick, with: .color(repColor), lineWidth: 2.8)
+                            var thin = Path()
+                            thin.move(to: CGPoint(x: rx + 5.5, y: topPad))
+                            thin.addLine(to: CGPoint(x: rx + 5.5, y: topPad + staffHeight))
+                            ctx.stroke(thin, with: .color(repColor), lineWidth: 1.0)
+                            ctx.fill(Path(ellipseIn: CGRect(x: rx + 8.5, y: dotY1 - 2.0, width: 4.0, height: 4.0)), with: .color(repColor))
+                            ctx.fill(Path(ellipseIn: CGRect(x: rx + 8.5, y: dotY2 - 2.0, width: 4.0, height: 4.0)), with: .color(repColor))
+                        }
+                        if isLastRow {
+                            let rx = staffRight
+                            var thick = Path()
+                            thick.move(to: CGPoint(x: rx - 1.5, y: topPad))
+                            thick.addLine(to: CGPoint(x: rx - 1.5, y: topPad + staffHeight))
+                            ctx.stroke(thick, with: .color(repColor), lineWidth: 2.8)
+                            var thin = Path()
+                            thin.move(to: CGPoint(x: rx - 5.5, y: topPad))
+                            thin.addLine(to: CGPoint(x: rx - 5.5, y: topPad + staffHeight))
+                            ctx.stroke(thin, with: .color(repColor), lineWidth: 1.0)
+                            ctx.fill(Path(ellipseIn: CGRect(x: rx - 12.5, y: dotY1 - 2.0, width: 4.0, height: 4.0)), with: .color(repColor))
+                            ctx.fill(Path(ellipseIn: CGRect(x: rx - 12.5, y: dotY2 - 2.0, width: 4.0, height: 4.0)), with: .color(repColor))
+                        }
+                    }
+
+                    // 2.5. TuxGuitar-style vector articulations: H/P slurs, directional slides, bend arrows, and vibrato waves
+                    let articColor = theme.primaryText.opacity(0.76)
+                    let bendColor = theme.isDark ? Color(red: 0.98, green: 0.74, blue: 0.26) : Color(red: 0.78, green: 0.44, blue: 0.04)
+
+                    for sIdx in 0..<rowSteps.count {
+                        let step = rowSteps[sIdx]
+                        guard !step.isRest else { continue }
+                        let x1 = stepX(step)
+
+                        // Vibrato wavy line (~) in upper lane
+                        if step.notes.contains(where: { $0.hasVibrato }) {
+                            var wave = Path()
+                            let waveW: CGFloat = 15.0
+                            let startWX = x1 - waveW * 0.5
+                            let waveY = upperLaneY
+                            wave.move(to: CGPoint(x: startWX, y: waveY))
+                            let segs = 5
+                            for k in 1...segs {
+                                let px = startWX + waveW * CGFloat(k) / CGFloat(segs)
+                                let py = waveY + (k % 2 == 1 ? -2.2 : 2.2)
+                                wave.addLine(to: CGPoint(x: px, y: py))
+                            }
+                            ctx.stroke(wave, with: .color(articColor), style: StrokeStyle(lineWidth: 1.3, lineCap: .round, lineJoin: .round))
+                        }
+
+                        for note in step.notes {
+                            let y1 = topPad + CGFloat(note.stringIndex) * stringSpacing
+
+                            // Hammer-on / Pull-off slur arc (⌒)
+                            if let art = note.articulation, (art == .hammerOn || art == .pullOff) {
+                                // Find next non-rest step on the same string in this row
+                                var targetX: CGFloat? = nil
+                                for nextIdx in (sIdx + 1)..<rowSteps.count {
+                                    let nextStep = rowSteps[nextIdx]
+                                    if nextStep.isRest { break }
+                                    if nextStep.notes.contains(where: { $0.stringIndex == note.stringIndex }) {
+                                        targetX = stepX(nextStep)
+                                    }
+                                    break
+                                }
+                                let x2 = targetX ?? (x1 + 16.0)
+                                let arcY = y1 - 6.5
+                                let ctrlY = arcY - min(max((x2 - x1) * 0.22, 5.5), 10.0)
+                                var slur = Path()
+                                slur.move(to: CGPoint(x: x1 + 3.0, y: arcY))
+                                slur.addQuadCurve(
+                                    to: CGPoint(x: x2 - 3.0, y: arcY),
+                                    control: CGPoint(x: (x1 + x2) * 0.5, y: ctrlY)
+                                )
+                                ctx.stroke(slur, with: .color(articColor), style: StrokeStyle(lineWidth: 1.2, lineCap: .round))
+                            }
+
+                            // Directional Slide line (／ up or ＼ down)
+                            if note.articulation == .slide {
+                                var nextSameString: (x: CGFloat, fret: Int)? = nil
+                                for nextIdx in (sIdx + 1)..<rowSteps.count {
+                                    let nextStep = rowSteps[nextIdx]
+                                    if nextStep.isRest { break }
+                                    if let match = nextStep.notes.first(where: { $0.stringIndex == note.stringIndex }) {
+                                        nextSameString = (stepX(nextStep), match.fret)
+                                    }
+                                    break
+                                }
+                                var slidePath = Path()
+                                if let target = nextSameString {
+                                    let ascending = target.fret >= note.fret
+                                    let dy: CGFloat = ascending ? 3.2 : -3.2
+                                    slidePath.move(to: CGPoint(x: x1 + 7.5, y: y1 + dy))
+                                    slidePath.addLine(to: CGPoint(x: target.x - 7.5, y: y1 - dy))
+                                } else {
+                                    // Clean ascending slide-in lead line right before fret
+                                    slidePath.move(to: CGPoint(x: x1 - 12.5, y: y1 + 3.8))
+                                    slidePath.addLine(to: CGPoint(x: x1 - 6.0, y: y1 - 3.2))
+                                }
+                                ctx.stroke(slidePath, with: .color(articColor), style: StrokeStyle(lineWidth: 1.35, lineCap: .round))
+                            }
+
+                            // Bend curved upward arrow (↑)
+                            if note.bendKind != nil {
+                                let bx = x1 + 7.0
+                                let tipX = bx + 6.0
+                                let tipY = y1 - 11.0
+                                var bend = Path()
+                                bend.move(to: CGPoint(x: bx, y: y1 + 1.0))
+                                bend.addQuadCurve(
+                                    to: CGPoint(x: tipX, y: tipY),
+                                    control: CGPoint(x: bx + 6.0, y: y1 + 0.5)
+                                )
+                                ctx.stroke(bend, with: .color(bendColor), style: StrokeStyle(lineWidth: 1.3, lineCap: .round))
+                                // Arrowhead
+                                var head = Path()
+                                head.move(to: CGPoint(x: tipX - 2.6, y: tipY + 3.2))
+                                head.addLine(to: CGPoint(x: tipX, y: tipY))
+                                head.addLine(to: CGPoint(x: tipX + 2.6, y: tipY + 3.2))
+                                ctx.stroke(head, with: .color(bendColor), style: StrokeStyle(lineWidth: 1.25, lineCap: .round, lineJoin: .round))
+                            }
+                        }
                     }
 
                     // 3. Sleek stems & rhythm beams below staff (skip rests)
@@ -537,13 +696,34 @@ struct LickTabView: View {
 
                         let barOfI = Int(floor((rowSteps[i].beatPosition + 0.001) / 4.0))
                         let beatOfI = Int(floor(rowSteps[i].beatPosition + 0.001))
+
+                        // Standard music engraving for shuffle middle-rest triplets ([note, rest, note] in 1 beat):
+                        // connect 1st and 3rd triplet stems with a continuous beam across the middle rest.
+                        if r == .triplet,
+                           i + 2 < rowSteps.count,
+                           rowSteps[i + 1].isRest,
+                           rowSteps[i + 1].rhythm == .triplet,
+                           !rowSteps[i + 2].isRest,
+                           rowSteps[i + 2].rhythm == .triplet,
+                           Int(floor((rowSteps[i + 2].beatPosition + 0.001) / 4.0)) == barOfI,
+                           Int(floor(rowSteps[i + 2].beatPosition + 0.001)) == beatOfI {
+                            let startX = stepX(rowSteps[i])
+                            let endX = stepX(rowSteps[i + 2])
+                            var beam1 = Path()
+                            beam1.move(to: CGPoint(x: startX - 0.5, y: stemBottomY))
+                            beam1.addLine(to: CGPoint(x: endX + 0.5, y: stemBottomY))
+                            ctx.stroke(beam1, with: .color(stemColor), lineWidth: 2.2)
+                            i += 3
+                            continue
+                        }
+
                         var j = i + 1
                         while j < rowSteps.count
                                 && !rowSteps[j].isRest
                                 && (j - i) < groupMaxSize
                                 && rowSteps[j].rhythm == r
                                 && Int(floor((rowSteps[j].beatPosition + 0.001) / 4.0)) == barOfI
-                                && (r == .eighth ? (Int(floor(rowSteps[j].beatPosition + 0.001)) == beatOfI) : true) {
+                                && Int(floor(rowSteps[j].beatPosition + 0.001)) == beatOfI {
                             j += 1
                         }
 
@@ -574,6 +754,15 @@ struct LickTabView: View {
                 }
                 .frame(width: leftHeaderWidth + staffWidth + 6, height: totalCanvasHeight)
 
+                // Subtle measure numbers (1, 2, 3, 4...) at top-left of each bar
+                ForEach(0..<barsInRow, id: \.self) { b in
+                    let measureNum = startBar + b + 1
+                    Text("\(measureNum)")
+                        .font(.system(size: 8.5 * min(textScale, 1.12), weight: .semibold, design: .monospaced))
+                        .foregroundStyle(theme.secondaryText.opacity(0.55))
+                        .position(x: barStartXs[b] + 6, y: topPad - 8)
+                }
+
                 // Optional bar-by-bar chord labels above staff (for chordProgression phrases)
                 if let chordBars = phraseChordBars {
                     ForEach(0..<barsInRow, id: \.self) { b in
@@ -593,7 +782,7 @@ struct LickTabView: View {
                             Text(label)
                                 .font(.system(size: 10.5 * min(textScale, 1.18), weight: .bold))
                                 .foregroundStyle(theme.isDark ? Color(red: 0.99, green: 0.84, blue: 0.36) : Color(red: 0.72, green: 0.44, blue: 0.04))
-                                .position(x: barStartXs[b] + 24, y: 7)
+                                .position(x: barStartXs[b] + (b == 0 ? (timeSigExtra + repeatStartExtra) : 0.0) + 24, y: 7)
                         }
                     }
                 }
@@ -609,6 +798,17 @@ struct LickTabView: View {
                 .frame(width: clefColumnWidth, height: staffHeight)
                 .position(x: clefColumnWidth * 0.5, y: topPad + staffHeight * 0.5)
 
+                // Stacked 4/4 time signature on Row 1 right after TAB clef
+                if isFirstRow {
+                    VStack(spacing: -2) {
+                        Text("4")
+                        Text("4")
+                    }
+                    .font(.system(size: 13 * min(textScale, 1.12), weight: .heavy, design: .serif))
+                    .foregroundStyle(theme.primaryText.opacity(0.72))
+                    .position(x: leftHeaderWidth + timeSigExtra * 0.52, y: topPad + staffHeight * 0.5)
+                }
+
                 // String name labels on left (e B G D A E / G D A E)
                 ForEach(0..<stringCount, id: \.self) { sIdx in
                     Text(stringNames[sIdx])
@@ -618,8 +818,8 @@ struct LickTabView: View {
                         .position(x: clefColumnWidth + stringLabelWidth * 0.5, y: topPad + CGFloat(sIdx) * stringSpacing)
                 }
 
-                // Beat markers on top + Active step vertical playhead + Fret number pills on strings
-                ForEach(rowSteps) { step in
+                // Beat markers + Upper technique lane (T/P/T↓/T↑) + H/P & Bend labels + Fret numbers on strings
+                ForEach(Array(rowSteps.enumerated()), id: \.element.id) { sIdx, step in
                     let x = stepX(step)
                     let isActiveStep = state.isPreviewingLick && state.activeLickStepIndex == step.id
 
@@ -639,7 +839,23 @@ struct LickTabView: View {
                         Text(beatLabel)
                             .font(.system(size: 9 * min(textScale, 1.15), weight: (isActiveStep || beatLabel.first?.isNumber == true) ? .bold : .medium, design: .monospaced))
                             .foregroundStyle(isActiveStep ? Color.orange : (beatLabel.first?.isNumber == true ? theme.accentBlue : theme.secondaryText.opacity(0.68)))
-                            .position(x: x, y: hasChordHeader ? 22 : 7)
+                            .position(x: x, y: beatRowY)
+                    }
+
+                    // Upper lane slap / tapping badge (T / P / T↓ / T↑)
+                    if let upperTech = step.notes.compactMap(\.upperTechnique).first {
+                        Text(upperTech.badgeText)
+                            .font(.system(size: 8.5 * min(textScale, 1.12), weight: .heavy, design: .monospaced))
+                            .foregroundStyle(upperTech == .pop
+                                             ? (theme.isDark ? Color(red: 0.98, green: 0.72, blue: 0.34) : Color(red: 0.76, green: 0.42, blue: 0.04))
+                                             : (theme.isDark ? Color(red: 0.48, green: 0.86, blue: 0.98) : Color(red: 0.06, green: 0.48, blue: 0.68)))
+                            .padding(.horizontal, 2.5)
+                            .padding(.vertical, 0.5)
+                            .background(
+                                RoundedRectangle(cornerRadius: 3)
+                                    .fill(theme.controlBackground.opacity(0.85))
+                            )
+                            .position(x: x, y: upperLaneY)
                     }
 
                     if step.isRest {
@@ -655,6 +871,30 @@ struct LickTabView: View {
                     } else {
                         ForEach(Array(step.notes.enumerated()), id: \.offset) { _, note in
                             let y = topPad + CGFloat(note.stringIndex) * stringSpacing
+
+                            // Small "H" / "P" label at slur apex
+                            if let art = note.articulation, let slurText = art.slurLabel {
+                                let nextX: CGFloat = {
+                                    if sIdx + 1 < rowSteps.count, !rowSteps[sIdx + 1].isRest,
+                                       rowSteps[sIdx + 1].notes.contains(where: { $0.stringIndex == note.stringIndex }) {
+                                        return stepX(rowSteps[sIdx + 1])
+                                    }
+                                    return x + 16.0
+                                }()
+                                Text(slurText)
+                                    .font(.system(size: 7.5 * min(textScale, 1.1), weight: .heavy, design: .rounded))
+                                    .foregroundStyle(theme.secondaryText)
+                                    .position(x: (x + nextX) * 0.5, y: y - 13.5)
+                            }
+
+                            // Bend amount label ("full" / "½" / "¼") at bend arrow tip
+                            if let bend = note.bendKind {
+                                Text(bend.label)
+                                    .font(.system(size: 7.5 * min(textScale, 1.1), weight: .bold, design: .rounded))
+                                    .foregroundStyle(theme.isDark ? Color(red: 0.98, green: 0.74, blue: 0.26) : Color(red: 0.78, green: 0.44, blue: 0.04))
+                                    .position(x: x + 13.5, y: y - 15.5)
+                            }
+
                             tabNoteBadge(note: note, showDegrees: showDegrees, isPlayingNow: isActiveStep)
                                 .scaleEffect(isActiveStep ? 1.14 : 1.0)
                                 .shadow(color: isActiveStep ? Color.orange.opacity(0.80) : .clear, radius: isActiveStep ? 5 : 0)
@@ -756,7 +996,7 @@ struct LickTabView: View {
         }()
 
         VStack(spacing: 0) {
-            Text(note.displayToken)
+            Text(note.pureFretText)
                 .font(.system(
                     size: 11.5 * min(textScale, 1.22),
                     weight: (info.role == .ghost || info.role == .outOfScale) ? .medium : (info.role == .root ? .heavy : .bold),

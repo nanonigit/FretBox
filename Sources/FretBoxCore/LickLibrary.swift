@@ -41,6 +41,50 @@ public enum LickRhythm: Equatable, Sendable {
     }
 }
 
+public enum LickUpperTechnique: String, Equatable, Sendable {
+    case thumbDown
+    case thumbUp
+    case thumb
+    case pop
+
+    public var badgeText: String {
+        switch self {
+        case .thumbDown: return "T↓"
+        case .thumbUp: return "T↑"
+        case .thumb: return "T"
+        case .pop: return "P"
+        }
+    }
+}
+
+public enum LickArticulation: String, Equatable, Sendable {
+    case hammerOn
+    case pullOff
+    case slide
+
+    public var slurLabel: String? {
+        switch self {
+        case .hammerOn: return "H"
+        case .pullOff: return "P"
+        case .slide: return nil
+        }
+    }
+}
+
+public enum LickBendKind: String, Equatable, Sendable {
+    case quarter
+    case half
+    case full
+
+    public var label: String {
+        switch self {
+        case .quarter: return "¼"
+        case .half: return "½"
+        case .full: return "full"
+        }
+    }
+}
+
 public struct ResolvedLickNote: Equatable, Sendable {
     public let stringIndex: Int // 0 = highest string
     public let fret: Int
@@ -49,6 +93,42 @@ public struct ResolvedLickNote: Equatable, Sendable {
 
     public var isGhost: Bool { suffix.contains("x") }
 
+    /// Pure fret token displayed directly on the TAB string line (only fret number or "x", never technique text).
+    public var pureFretText: String {
+        isGhost ? "x" : "\(fret)"
+    }
+
+    /// Upper-lane percussive / tapping technique rendered cleanly above the staff (T / P / T↓ / T↑).
+    public var upperTechnique: LickUpperTechnique? {
+        if suffix.contains("Td") { return .thumbDown }
+        if suffix.contains("Tu") { return .thumbUp }
+        if suffix.contains("T") { return .thumb }
+        if suffix.contains("P") { return .pop }
+        return nil
+    }
+
+    /// Connecting articulation drawn as a vector slur (H/P) or diagonal slide line (/).
+    public var articulation: LickArticulation? {
+        if suffix.contains("h") { return .hammerOn }
+        if suffix.contains("p") { return .pullOff }
+        if suffix.contains("/") { return .slide }
+        return nil
+    }
+
+    /// Bend arrow kind drawn beside the fret number.
+    public var bendKind: LickBendKind? {
+        if suffix.contains("½b") { return .half }
+        if suffix.contains("¼") { return .quarter }
+        if suffix.contains("b") { return .full }
+        return nil
+    }
+
+    /// Whether to draw a wavy vibrato symbol above the staff.
+    public var hasVibrato: Bool {
+        suffix.contains("~")
+    }
+
+    /// Legacy combined token kept for compatibility and accessibility labels.
     public var displayToken: String {
         if isGhost {
             if suffix.contains("Td") { return "xTd" }
