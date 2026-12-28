@@ -1038,6 +1038,7 @@ public final class BackingAudioEngine: @unchecked Sendable {
     private let stateLock: OSAllocatedUnfairLock<SynthRenderState>
     private var sourceNode: AVAudioSourceNode?
     private var keyboardSampler: AVAudioUnitSampler?
+    private var subMixerNode: AVAudioMixerNode?
     private var reverbNode: AVAudioUnitReverb?
     private var dlsLoaded: Bool = false
     private var loadedKeyboardProgram: UInt8 = 255
@@ -1106,6 +1107,18 @@ public final class BackingAudioEngine: @unchecked Sendable {
         }
     }
 
+    /// Diagnostic check ensuring both the synth source node and keyboard sampler remain connected to the audio graph.
+    public var isAudioGraphConnected: Bool {
+        configureEngineIfNeeded()
+        guard let node = sourceNode, let sampler = keyboardSampler, let subMixer = subMixerNode else {
+            return false
+        }
+        let nodeConnected = !engine.outputConnectionPoints(for: node, outputBus: 0).isEmpty
+        let samplerConnected = !engine.outputConnectionPoints(for: sampler, outputBus: 0).isEmpty
+        let subMixerConnected = !engine.outputConnectionPoints(for: subMixer, outputBus: 0).isEmpty
+        return nodeConnected && samplerConnected && subMixerConnected
+    }
+
     private func stopAllSamplerNotes() {
         guard let sampler = keyboardSampler, dlsLoaded else { return }
         for note in UInt8(36)...UInt8(96) {
@@ -1141,6 +1154,12 @@ public final class BackingAudioEngine: @unchecked Sendable {
         guard let renderFormat = AVAudioFormat(standardFormatWithSampleRate: sampleRate, channels: 2) else {
             return
         }
+
+        // Sub-mixer to combine stereo sourceNode (drums/bass/click) + DLS keyboardSampler before reverb
+        // (AVAudioUnitReverb only has a single input bus, so connecting two sources directly would disconnect the first!)
+        let subMixer = AVAudioMixerNode()
+        self.subMixerNode = subMixer
+        engine.attach(subMixer)
 
         // Studio room reverb bus (.smallRoom, subtle 16% wet mix)
         let reverb = AVAudioUnitReverb()
@@ -1198,20 +1217,23 @@ public final class BackingAudioEngine: @unchecked Sendable {
             state.useFallbackKeyboardSynth = !(self?.dlsLoaded ?? false)
             if self?.dlsLoaded == true {
                 state.onKeyboardTrigger = { [weak self] notes, velocity, holdSeconds in
-                    guard let self, let sampler = self.keyboardSampler, self.dlsLoaded else { return }
-                    for midi in notes {
-                        let n = UInt8(min(max(midi, 0), 127))
-                        sampler.startNote(n, withVelocity: velocity, onChannel: 0)
-                        DispatchQueue.main.asyncAfter(deadline: .now() + holdSeconds) { [weak sampler] in
-                            sampler?.stopNote(n, onChannel: 0)
+                    DispatchQueue.main.async { [weak self] in
+                        guard let self, let sampler = self.keyboardSampler, self.dlsLoaded else { return }
+                        for midi in notes {
+                            let n = UInt8(min(max(midi, 0), 127))
+                            sampler.startNote(n, withVelocity: velocity, onChannel: 0)
+                            DispatchQueue.main.asyncAfter(deadline: .now() + holdSeconds) { [weak sampler] in
+                                sampler?.stopNote(n, onChannel: 0)
+                            }
                         }
                     }
                 }
             }
         }
 
-        engine.connect(node, to: reverb, format: renderFormat)
-        engine.connect(sampler, to: reverb, format: renderFormat)
+        engine.connect(node, to: subMixer, format: renderFormat)
+        engine.connect(sampler, to: subMixer, format: renderFormat)
+        engine.connect(subMixer, to: reverb, format: renderFormat)
         engine.connect(reverb, to: mainMixer, format: renderFormat)
         engine.connect(mainMixer, to: outputNode, format: nil)
         engine.prepare()

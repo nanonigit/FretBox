@@ -883,4 +883,10 @@ struct MusicTheoryTests {
         let lofiSnareBounds = BackingStyle.chillRnBLoFi.microtimingBoundsMs(isSnare: true)
         #expect(lofiSnareBounds.lowerBound >= 10.0 && lofiSnareBounds.upperBound <= 14.0)
     }
+
+    @Test("BackingAudioEngine keeps both sourceNode and keyboardSampler connected through subMixer")
+    func backingAudioGraphConnectionsIntact() {
+        let audio = BackingAudioEngine()
+        #expect(audio.isAudioGraphConnected)
+    }
 }
