@@ -53,7 +53,7 @@ struct LickTabView: View {
         }()
         let rowCount = Int(ceil(Double(totalBars) / Double(barsPerRow)))
 
-        VStack(alignment: .leading, spacing: 7) {
+        VStack(alignment: .leading, spacing: 4) {
             // Header Row 1: Single-line Title + Right-aligned Action Controls
             HStack(spacing: 6) {
                 Text("TAB: \(item.lickTitle)")

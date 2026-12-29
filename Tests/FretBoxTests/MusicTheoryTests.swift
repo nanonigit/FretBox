@@ -889,4 +889,50 @@ struct MusicTheoryTests {
         let audio = BackingAudioEngine()
         #expect(audio.isAudioGraphConnected)
     }
+
+    @Test("FretRangeOption adapts cleanly across 1280/Inspector/1440/1470/1920 widths")
+    func fretRangeResponsiveWidths() {
+        #expect(FretRangeOption.f22.resolvedMaxFret(availableWidth: 900) == 22)
+        #expect(FretRangeOption.f12.resolvedMaxFret(availableWidth: 1920) == 12)
+        #expect(FretRangeOption.f15.resolvedMaxFret(availableWidth: 1920) == 15)
+        #expect(FretRangeOption.f19.resolvedMaxFret(availableWidth: 1920) == 19)
+
+        let wInspector = FretRangeOption.auto.resolvedMaxFret(availableWidth: 920)
+        let wStandard = FretRangeOption.auto.resolvedMaxFret(availableWidth: 1220)
+        let wLarge = FretRangeOption.auto.resolvedMaxFret(availableWidth: 1860)
+        #expect(wInspector >= 15 && wInspector <= 22)
+        #expect(wStandard >= wInspector)
+        #expect(wLarge == 22)
+    }
+
+    @Test("Guitar (6-string) and Bass (4-string) map all 0...22 frets accurately")
+    func allStringsAllFretsPitchMapping() {
+        for instrument in Instrument.allCases {
+            let openMidi = instrument.openStringMidiNotes
+            #expect(openMidi.count == instrument.stringCount)
+            for s in 0..<instrument.stringCount {
+                for fret in 0...22 {
+                    let expected = PitchClass(rawValue: ((openMidi[s] + fret) % 12 + 12) % 12)!
+                    let actual = instrument.pitchClass(stringIndex: s, fret: fret)
+                    #expect(actual == expected, "\(instrument) string \(s) fret \(fret) mismatch")
+                }
+            }
+        }
+    }
+
+    @Test("All ProgressionTypes produce valid current and next chord pairs across all 12 keys")
+    func progressionCurrentAndNextChordWrap() {
+        for prog in ProgressionType.allCases {
+            for key in PitchClass.allCases {
+                let bars = prog.bars(key: key, oneChordQuality: .m7)
+                #expect(!bars.isEmpty)
+                for i in 0..<bars.count {
+                    let nextIdx = (i + 1) % bars.count
+                    let currSym = bars[i].symbol(preferFlat: key.prefersFlats)
+                    let nextSym = bars[nextIdx].symbol(preferFlat: key.prefersFlats)
+                    #expect(!currSym.isEmpty && !nextSym.isEmpty)
+                }
+            }
+        }
+    }
 }

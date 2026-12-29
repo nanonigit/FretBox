@@ -1,5 +1,6 @@
 import FretBoxCore
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// Practice sub-tab inside Region 5 (keeps single-screen layout without vertical scrolling).
 private enum PracticeAreaTab: String, CaseIterable, Identifiable {
@@ -31,6 +32,7 @@ struct ContentView: View {
     @Environment(\.colorScheme) private var colorScheme
     @State private var showFavoritesPopover: Bool = false
     @State private var practiceTab: PracticeAreaTab = .phraseTab
+    @State private var draggingSection: WorkspaceSection? = nil
     @AppStorage("com.nanonigit.FretBox.practiceTipIndex") private var practiceTipIndex: Int = 0
 
     private var theme: AppTheme { AppTheme(colorScheme: colorScheme) }
@@ -168,28 +170,84 @@ struct ContentView: View {
     // MARK: - Main 4-Region Vertical Stack (Zero Outer Vertical Scroll)
 
     private var mainPracticeColumn: some View {
-        VStack(alignment: .leading, spacing: DS.Spacing.sm) {
-            if let audioError = state.audioErrorMessage {
-                Text(audioError)
-                    .font(DS.Typography.caption(textScale, weight: .semibold))
-                    .foregroundStyle(DS.Palette.dangerCoral)
+        Group {
+            if state.useCustomSectionOrder {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: DS.Spacing.sm) {
+                        if let audioError = state.audioErrorMessage {
+                            Text(audioError)
+                                .font(DS.Typography.caption(textScale, weight: .semibold))
+                                .foregroundStyle(DS.Palette.dangerCoral)
+                        }
+                        SessionBarView(state: state)
+                        ForEach(state.settings.sectionOrder.filter { $0 != .settings }) { section in
+                            customReorderableRow(for: section)
+                        }
+                    }
+                    .padding(.horizontal, DS.Spacing.lg)
+                    .padding(.vertical, DS.Spacing.sm)
+                }
+            } else {
+                VStack(alignment: .leading, spacing: DS.Spacing.xs) {
+                    if let audioError = state.audioErrorMessage {
+                        Text(audioError)
+                            .font(DS.Typography.caption(textScale, weight: .semibold))
+                            .foregroundStyle(DS.Palette.dangerCoral)
+                    }
+
+                    // Region 2: Session Bar
+                    SessionBarView(state: state)
+
+                    // Region 3: Priority-1 Large Chord + Interactive Timeline
+                    ProgressionTimelineView(state: state)
+
+                    // Region 4: Pinned Fretboard Centerpiece (Never scrolls out of view)
+                    fretboardCenterpieceCard
+
+                    // Region 5: Practice Area (Absorbs remaining vertical space; 1-bar TAB fits without scroll)
+                    practiceAreaCard
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
+                .padding(.horizontal, DS.Spacing.lg)
+                .padding(.vertical, 6)
             }
-
-            // Region 2: Session Bar
-            SessionBarView(state: state)
-
-            // Region 3: Visual Chord Progression Timeline
-            ProgressionTimelineView(state: state)
-
-            // Region 4: Pinned Fretboard Centerpiece (Never scrolls out of view)
-            fretboardCenterpieceCard
-
-            // Region 5: Practice Area (Absorbs remaining vertical space; internal scroll only for multi-row TABs)
-            practiceAreaCard
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .padding(.horizontal, DS.Spacing.lg)
-        .padding(.vertical, DS.Spacing.sm)
+    }
+
+    @ViewBuilder
+    private func customReorderableRow(for section: WorkspaceSection) -> some View {
+        HStack(alignment: .center, spacing: 6) {
+            Text("⋮⋮")
+                .font(.system(size: 13 * textScale, weight: .bold))
+                .foregroundStyle(draggingSection == section ? theme.accentMint : theme.secondaryText.opacity(0.75))
+                .frame(width: 18, height: 32)
+                .contentShape(Rectangle())
+                .help("ドラッグしてセクションを上下に並べ替え")
+                .onDrag {
+                    draggingSection = section
+                    return NSItemProvider(object: section.rawValue as NSString)
+                }
+
+            Group {
+                switch section {
+                case .fretboard: fretboardCenterpieceCard
+                case .backing: ProgressionTimelineView(state: state)
+                case .phraseTab: PhraseSectionView(state: state)
+                case .practiceTip: practiceTipCardContent
+                case .settings: EmptyView()
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .opacity(draggingSection == section ? 0.6 : 1.0)
+        .onDrop(
+            of: [UTType.text],
+            delegate: WaveASectionDropDelegate(
+                target: section,
+                sections: $state.settings.sectionOrder,
+                draggingSection: $draggingSection
+            )
+        )
     }
 
     // MARK: - Region 4: Pinned Fretboard Card
@@ -604,5 +662,31 @@ struct ContentView: View {
         }
         .padding(DS.Spacing.md)
         .frame(width: 340)
+    }
+}
+
+private struct WaveASectionDropDelegate: DropDelegate {
+    let target: WorkspaceSection
+    @Binding var sections: [WorkspaceSection]
+    @Binding var draggingSection: WorkspaceSection?
+
+    func dropEntered(info: DropInfo) {
+        guard let dragged = draggingSection, dragged != target,
+              let fromIndex = sections.firstIndex(of: dragged),
+              let toIndex = sections.firstIndex(of: target) else {
+            return
+        }
+        withAnimation(.easeInOut(duration: DS.Duration.fast)) {
+            sections.move(fromOffsets: IndexSet(integer: fromIndex), toOffset: toIndex > fromIndex ? toIndex + 1 : toIndex)
+        }
+    }
+
+    func dropUpdated(info: DropInfo) -> DropProposal? {
+        DropProposal(operation: .move)
+    }
+
+    func performDrop(info: DropInfo) -> Bool {
+        draggingSection = nil
+        return true
     }
 }

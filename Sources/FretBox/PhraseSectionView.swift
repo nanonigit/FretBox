@@ -6,6 +6,7 @@ struct PhraseSectionView: View {
     @Environment(\.colorScheme) private var colorScheme
 
     @AppStorage("com.nanonigit.FretBox.showLickTab") private var showLickTab: Bool = true
+    @State private var showFilterPopover: Bool = false
 
     private var theme: AppTheme { AppTheme(colorScheme: colorScheme) }
     private var textScale: CGFloat { state.settings.textSize.scale }
@@ -16,19 +17,13 @@ struct PhraseSectionView: View {
         let safeTipIndex = ((state.phraseTipIndex % tipCount) + tipCount) % tipCount
         let currentItem = advice.items.isEmpty ? nil : advice.items[safeTipIndex]
 
-        VStack(alignment: .leading, spacing: 8) {
-            filterToolbarRow
-
-            Divider().opacity(0.45)
-
+        VStack(alignment: .leading, spacing: 5) {
             phraseHeaderRow(
                 advice: advice,
                 tipCount: tipCount,
                 safeTipIndex: safeTipIndex,
                 currentItem: currentItem
             )
-
-            phraseDescriptionRow(currentItem: currentItem)
 
             if let item = currentItem, showLickTab {
                 LickTabView(
@@ -37,18 +32,12 @@ struct PhraseSectionView: View {
                     theme: theme,
                     textScale: textScale
                 )
+            } else {
+                phraseDescriptionRow(currentItem: currentItem)
             }
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 10)
-        .background(
-            RoundedRectangle(cornerRadius: 8)
-                .fill(theme.cardBackground.opacity(0.55))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 8)
-                        .stroke(theme.cardBorder, lineWidth: 1)
-                )
-        )
+        .padding(.horizontal, 8)
+        .padding(.vertical, 4)
         .onChange(of: state.activeContext.scale) { _, _ in
             if state.pendingPhraseIDToFocus == nil { state.phraseTipIndex = 0 }
         }
@@ -356,6 +345,45 @@ struct PhraseSectionView: View {
             }
 
             Spacer(minLength: 6)
+
+            // Priority 3: Phrase Filters folded into a compact Popover + Dictionary button
+            Button {
+                showFilterPopover.toggle()
+            } label: {
+                HStack(spacing: 4) {
+                    Image(systemName: "line.3.horizontal.decrease.circle")
+                        .font(.system(size: 10.5 * s, weight: .semibold))
+                    Text("絞り込み")
+                        .font(.system(size: 10.5 * s, weight: .semibold))
+                }
+                .padding(.horizontal, 7)
+                .padding(.vertical, 3)
+                .background(
+                    RoundedRectangle(cornerRadius: 5)
+                        .fill(theme.controlBackground)
+                        .overlay(RoundedRectangle(cornerRadius: 5).stroke(theme.controlBorder, lineWidth: 1))
+                )
+                .foregroundStyle(theme.primaryText)
+            }
+            .buttonStyle(.plain)
+            .help("小節数・スケール内厳密フィルタ・ポジション絞り込み")
+            .popover(isPresented: $showFilterPopover, arrowEdge: .bottom) {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("フレーズ絞り込み条件")
+                        .font(DS.Typography.label(textScale, weight: .bold))
+                        .foregroundStyle(theme.primaryText)
+                    barCountFilterGroup
+                    scaleStrictButton
+                    if !state.orderedPositionBoxes.isEmpty {
+                        positionBoxFilterGroup
+                    }
+                }
+                .padding(12)
+                .frame(minWidth: 320)
+                .preferredColorScheme(state.settings.themeMode.colorScheme)
+            }
+
+            utilityButtonsGroup
 
             // Fixed-height chord-tone advice (zero vertical jump during backing playback)
             Group {

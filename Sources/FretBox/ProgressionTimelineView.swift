@@ -1,9 +1,11 @@
 import FretBoxCore
 import SwiftUI
 
-/// Region 3: Visual Chord Progression Timeline showing current chord (Mint), next chord preview (Gold), bar numbers, and click-to-jump.
+/// Region 3 (Wave A09 + Wave C foundation):
+/// Large, 1-meter-legible Current Chord (28–36pt) + Next Chord (20–26pt) + Bar/Beat indicator + Interactive Timeline Strip.
 struct ProgressionTimelineView: View {
     @Bindable var state: AppState
+    var emphasizeChords: Bool = false
     @Environment(\.colorScheme) private var colorScheme
 
     private var theme: AppTheme { AppTheme(colorScheme: colorScheme) }
@@ -21,171 +23,40 @@ struct ProgressionTimelineView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: DS.Spacing.xs) {
-            // Top compact controls strip
-            HStack(spacing: DS.Spacing.sm) {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: DS.Spacing.sm) {
-                        HStack(spacing: DS.Spacing.xs) {
-                            Text("進行")
-                                .font(DS.Typography.caption(textScale, weight: .semibold))
-                                .foregroundStyle(theme.secondaryText)
+        HStack(alignment: .center, spacing: DS.Spacing.md) {
+            // Left Priority-1 Hero Display: Large Current Chord + Next Chord + Bar & Beat
+            heroChordDisplay
 
-                            Picker("", selection: Binding(
-                                get: { state.settings.progression },
-                                set: { newProg in
-                                    state.settings.progression = newProg
-                                    state.currentBarIndex = 0
-                                }
-                            )) {
-                                ForEach(ProgressionType.allCases) { prog in
-                                    Text(prog.displayName).tag(prog)
-                                }
-                            }
-                            .labelsHidden()
-                            .frame(width: 148)
-                        }
+            Divider()
+                .frame(height: emphasizeChords ? 52 : 44)
+                .overlay(theme.cardBorder)
 
-                        if !state.settings.progression.isMultiBar {
-                            HStack(spacing: 3) {
-                                ForEach(ChordQuality.allCases) { quality in
-                                    let active = state.settings.oneChordQuality == quality
-                                    Button {
-                                        state.settings.oneChordQuality = quality
-                                    } label: {
-                                        Text(quality.symbol)
-                                            .font(DS.Typography.mono(textScale, size: 10.5, weight: active ? .bold : .medium))
-                                            .padding(.horizontal, 7)
-                                            .frame(height: 22)
-                                            .background(
-                                                RoundedRectangle(cornerRadius: DS.Radius.xs)
-                                                    .fill(active ? theme.controlSelectedBackground : theme.controlBackground)
-                                                    .overlay(
-                                                        RoundedRectangle(cornerRadius: DS.Radius.xs)
-                                                            .stroke(active ? theme.accentMint : theme.controlBorder, lineWidth: DS.Border.hairline)
-                                                    )
-                                            )
-                                            .foregroundStyle(active ? theme.controlSelectedForeground : theme.primaryText)
-                                    }
-                                    .buttonStyle(.plain)
-                                }
-                            }
-                        } else {
-                            HStack(spacing: 3) {
-                                ForEach([(false, "キー固定"), (true, "コード追従")], id: \.0) { follow, title in
-                                    let active = state.settings.followChordScale == follow
-                                    Button {
-                                        state.settings.followChordScale = follow
-                                    } label: {
-                                        Text(title)
-                                            .font(DS.Typography.caption(textScale, weight: active ? .bold : .medium))
-                                            .padding(.horizontal, 7)
-                                            .frame(height: 22)
-                                            .background(
-                                                RoundedRectangle(cornerRadius: DS.Radius.xs)
-                                                    .fill(active ? theme.controlSelectedBackground : theme.controlBackground)
-                                                    .overlay(
-                                                        RoundedRectangle(cornerRadius: DS.Radius.xs)
-                                                            .stroke(active ? theme.accentMint : theme.controlBorder, lineWidth: DS.Border.hairline)
-                                                    )
-                                            )
-                                            .foregroundStyle(active ? theme.controlSelectedForeground : theme.primaryText)
-                                    }
-                                    .buttonStyle(.plain)
-                                }
-                            }
+            // Right Interactive Controls & Bar Timeline
+            VStack(alignment: .leading, spacing: 5) {
+                progressionControlsRow
 
-                            HStack(spacing: 4) {
-                                Text(state.dominantBarLabel)
-                                    .font(DS.Typography.caption(textScale))
-                                    .foregroundStyle(theme.secondaryText)
-
-                                Picker("", selection: $state.settings.v7Override) {
-                                    let defaultLabel = "\(state.settings.key.displayName(preferFlat: state.settings.key.prefersFlats)) \(state.settings.selectedScale.shortName)"
-                                    ForEach(V7ScaleOverride.allCases) { option in
-                                        Text(option.displayName(defaultLabel: defaultLabel)).tag(option)
-                                    }
+                if state.bars.count > 1 {
+                    ScrollViewReader { proxy in
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 5) {
+                                ForEach(Array(state.bars.enumerated()), id: \.offset) { idx, bar in
+                                    timelineCell(idx: idx, bar: bar)
+                                        .id(idx)
                                 }
-                                .labelsHidden()
-                                .frame(minWidth: 120, maxWidth: 170)
                             }
                         }
-                    }
-                }
-
-                Spacer(minLength: 4)
-
-                // Chord / Degree / Both display toggle
-                if state.settings.progression.isMultiBar {
-                    HStack(spacing: 2) {
-                        ForEach(ChordBarDisplayStyle.allCases) { style in
-                            let selected = state.settings.chordBarDisplayStyle == style
-                            Button {
-                                state.settings.chordBarDisplayStyle = style
-                            } label: {
-                                Text(style.shortName)
-                                    .font(DS.Typography.caption(textScale, weight: selected ? .bold : .medium))
-                                    .padding(.horizontal, 6)
-                                    .frame(height: 21)
-                                    .background(
-                                        RoundedRectangle(cornerRadius: 4)
-                                            .fill(selected ? theme.controlSelectedBackground : theme.controlBackground)
-                                            .overlay(
-                                                RoundedRectangle(cornerRadius: 4)
-                                                    .stroke(selected ? theme.accentMint : theme.controlBorder, lineWidth: DS.Border.hairline)
-                                            )
-                                    )
-                                    .foregroundStyle(selected ? theme.controlSelectedForeground : theme.primaryText)
+                        .onChange(of: state.currentBarIndex) { _, newIdx in
+                            withAnimation(.easeInOut(duration: DS.Duration.fast)) {
+                                proxy.scrollTo(newIdx, anchor: .center)
                             }
-                            .buttonStyle(.plain)
-                        }
-                    }
-                }
-
-                // Always-visible Current -> Next Chord status pill
-                HStack(spacing: 5) {
-                    Text(barLabel(state.activeBar))
-                        .font(DS.Typography.mono(textScale, size: 11.5, weight: .bold))
-                        .foregroundStyle(theme.accentMint)
-                    if state.bars.count > 1 {
-                        Image(systemName: "arrow.right")
-                            .font(.system(size: 9 * textScale, weight: .bold))
-                            .foregroundStyle(theme.secondaryText)
-                        Text("次 \(barLabel(nextBar))")
-                            .font(DS.Typography.mono(textScale, size: 11, weight: .bold))
-                            .foregroundStyle(theme.targetGold)
-                    }
-                }
-                .padding(.horizontal, DS.Spacing.sm)
-                .frame(height: 22)
-                .background(
-                    Capsule()
-                        .fill(theme.elevatedBackground)
-                        .overlay(Capsule().stroke(theme.controlBorder, lineWidth: DS.Border.hairline))
-                )
-            }
-
-            // Visual Timeline Bar Row (shown for multi-bar progressions; 1-chord already shown in the Mint status pill above)
-            if state.bars.count > 1 {
-                ScrollViewReader { proxy in
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: DS.Spacing.xs) {
-                            ForEach(Array(state.bars.enumerated()), id: \.offset) { idx, bar in
-                                timelineCell(idx: idx, bar: bar)
-                                    .id(idx)
-                            }
-                        }
-                    }
-                    .onChange(of: state.currentBarIndex) { _, newIdx in
-                        withAnimation(.easeInOut(duration: DS.Duration.fast)) {
-                            proxy.scrollTo(newIdx, anchor: .center)
                         }
                     }
                 }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(.horizontal, DS.Spacing.md)
-        .padding(.vertical, DS.Spacing.sm)
+        .padding(.vertical, 6)
         .background(
             RoundedRectangle(cornerRadius: DS.Radius.md)
                 .fill(theme.cardBackground)
@@ -196,36 +67,195 @@ struct ProgressionTimelineView: View {
         )
     }
 
+    // MARK: - Priority 1 Large Chord Hero (A09: 28–36pt Current / 20–26pt Next)
+
+    private var heroChordDisplay: some View {
+        let currentSize: CGFloat = emphasizeChords ? 34 : 30
+        let nextSize: CGFloat = emphasizeChords ? 24 : 21
+
+        return HStack(alignment: .center, spacing: DS.Spacing.md) {
+            // Current Chord
+            VStack(alignment: .leading, spacing: 1) {
+                HStack(spacing: 5) {
+                    Text(String(format: "BAR %02d/%02d", state.currentBarIndex + 1, max(state.bars.count, 1)))
+                        .font(.system(size: 9.5 * textScale, weight: .bold, design: .monospaced))
+                        .foregroundStyle(theme.accentMint)
+
+                    // Mini live beat dots right beside bar number
+                    HStack(spacing: 3) {
+                        ForEach(0..<4, id: \.self) { beat in
+                            let lit = state.isPlaying && state.currentBeatIndex == beat
+                            Circle()
+                                .fill(lit ? (beat == 0 ? theme.targetGold : theme.accentMint) : theme.controlBorder)
+                                .frame(width: 5, height: 5)
+                        }
+                    }
+                }
+
+                Text(barLabel(state.activeBar))
+                    .font(.system(size: currentSize * min(textScale, 1.15), weight: .heavy, design: .rounded))
+                    .foregroundStyle(theme.accentMint)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+            }
+            .frame(minWidth: 96, alignment: .leading)
+
+            // Next Chord Preview (always shown for multi-bar)
+            if state.bars.count > 1 {
+                Image(systemName: "arrow.right")
+                    .font(.system(size: 13 * textScale, weight: .bold))
+                    .foregroundStyle(theme.secondaryText)
+
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("NEXT")
+                        .font(.system(size: 9 * textScale, weight: .bold, design: .monospaced))
+                        .foregroundStyle(theme.targetGold.opacity(0.9))
+
+                    Text(barLabel(nextBar))
+                        .font(.system(size: nextSize * min(textScale, 1.15), weight: .bold, design: .rounded))
+                        .foregroundStyle(theme.targetGold)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.75)
+                }
+                .frame(minWidth: 68, alignment: .leading)
+            }
+        }
+    }
+
+    // MARK: - Controls Row
+
+    private var progressionControlsRow: some View {
+        HStack(spacing: DS.Spacing.sm) {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: DS.Spacing.sm) {
+                    HStack(spacing: 4) {
+                        Text("進行")
+                            .font(DS.Typography.caption(textScale, weight: .semibold))
+                            .foregroundStyle(theme.secondaryText)
+
+                        Picker("", selection: Binding(
+                            get: { state.settings.progression },
+                            set: { newProg in
+                                state.settings.progression = newProg
+                                state.currentBarIndex = 0
+                            }
+                        )) {
+                            ForEach(ProgressionType.allCases) { prog in
+                                Text(prog.displayName).tag(prog)
+                            }
+                        }
+                        .labelsHidden()
+                        .frame(width: 142)
+                    }
+
+                    if !state.settings.progression.isMultiBar {
+                        HStack(spacing: 3) {
+                            ForEach(ChordQuality.allCases) { quality in
+                                let active = state.settings.oneChordQuality == quality
+                                Button {
+                                    state.settings.oneChordQuality = quality
+                                } label: {
+                                    Text(quality.symbol)
+                                        .font(DS.Typography.mono(textScale, size: 10.5, weight: active ? .bold : .medium))
+                                        .padding(.horizontal, 7)
+                                        .frame(height: 22)
+                                        .background(
+                                            RoundedRectangle(cornerRadius: DS.Radius.xs)
+                                                .fill(active ? theme.controlSelectedBackground : theme.controlBackground)
+                                                .overlay(
+                                                    RoundedRectangle(cornerRadius: DS.Radius.xs)
+                                                        .stroke(active ? theme.accentMint : theme.controlBorder, lineWidth: DS.Border.hairline)
+                                                )
+                                        )
+                                        .foregroundStyle(active ? theme.controlSelectedForeground : theme.primaryText)
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                    } else {
+                        HStack(spacing: 3) {
+                            ForEach([(false, "キー固定"), (true, "コード追従")], id: \.0) { follow, title in
+                                let active = state.settings.followChordScale == follow
+                                Button {
+                                    state.settings.followChordScale = follow
+                                } label: {
+                                    Text(title)
+                                        .font(DS.Typography.caption(textScale, weight: active ? .bold : .medium))
+                                        .padding(.horizontal, 7)
+                                        .frame(height: 21)
+                                        .background(
+                                            RoundedRectangle(cornerRadius: DS.Radius.xs)
+                                                .fill(active ? theme.controlSelectedBackground : theme.controlBackground)
+                                                .overlay(
+                                                    RoundedRectangle(cornerRadius: DS.Radius.xs)
+                                                        .stroke(active ? theme.accentMint : theme.controlBorder, lineWidth: DS.Border.hairline)
+                                                )
+                                        )
+                                        .foregroundStyle(active ? theme.controlSelectedForeground : theme.primaryText)
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+
+                        Picker("", selection: $state.settings.v7Override) {
+                            let defaultLabel = "V7: \(state.settings.key.displayName(preferFlat: state.settings.key.prefersFlats)) \(state.settings.selectedScale.shortName)"
+                            ForEach(V7ScaleOverride.allCases) { option in
+                                Text(option.displayName(defaultLabel: defaultLabel)).tag(option)
+                            }
+                        }
+                        .labelsHidden()
+                        .frame(minWidth: 118, maxWidth: 160)
+                    }
+                }
+            }
+
+            if state.settings.progression.isMultiBar {
+                HStack(spacing: 2) {
+                    ForEach(ChordBarDisplayStyle.allCases) { style in
+                        let selected = state.settings.chordBarDisplayStyle == style
+                        Button {
+                            state.settings.chordBarDisplayStyle = style
+                        } label: {
+                            Text(style.shortName)
+                                .font(.system(size: 9.5 * textScale, weight: selected ? .bold : .medium))
+                                .padding(.horizontal, 6)
+                                .frame(height: 20)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 4)
+                                        .fill(selected ? theme.controlSelectedBackground : theme.controlBackground)
+                                        .overlay(
+                                            RoundedRectangle(cornerRadius: 4)
+                                                .stroke(selected ? theme.accentMint : theme.controlBorder, lineWidth: DS.Border.hairline)
+                                        )
+                                )
+                                .foregroundStyle(selected ? theme.controlSelectedForeground : theme.primaryText)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+        }
+    }
+
+    // MARK: - Compact Timeline Cell
+
     private func timelineCell(idx: Int, bar: ChordBar) -> some View {
         let isCurrent = idx == state.currentBarIndex
         let isNext = state.bars.count > 1 && idx == nextBarIndex
-        let minCellWidth: CGFloat = state.bars.count <= 4 ? 140 : 86
+        let minCellWidth: CGFloat = state.bars.count <= 4 ? 104 : 68
 
         return Button {
             state.selectBar(idx)
         } label: {
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 4) {
-                    Text(String(format: "%02d", idx + 1))
-                        .font(DS.Typography.mono(textScale, size: 9.5, weight: .semibold))
-                        .foregroundStyle(
-                            isCurrent ? theme.controlSelectedForeground.opacity(0.78)
-                            : (isNext ? theme.targetGold : theme.secondaryText)
-                        )
-                    Spacer(minLength: 2)
-                    if isCurrent {
-                        Text(state.isPlaying ? "演奏中" : "現在")
-                            .font(.system(size: 9 * textScale, weight: .bold))
-                            .foregroundStyle(theme.controlSelectedForeground.opacity(0.85))
-                    } else if isNext {
-                        Text("次")
-                            .font(.system(size: 9 * textScale, weight: .bold))
-                            .foregroundStyle(theme.targetGold)
-                    }
-                }
-
+            HStack(spacing: 4) {
+                Text(String(format: "%02d", idx + 1))
+                    .font(.system(size: 9 * textScale, weight: .semibold, design: .monospaced))
+                    .foregroundStyle(
+                        isCurrent ? theme.controlSelectedForeground.opacity(0.75)
+                        : (isNext ? theme.targetGold : theme.secondaryText)
+                    )
                 Text(barLabel(bar))
-                    .font(.system(size: 14 * textScale, weight: .bold, design: .rounded))
+                    .font(.system(size: 11.5 * textScale, weight: .bold, design: .rounded))
                     .foregroundStyle(
                         isCurrent ? theme.controlSelectedForeground
                         : (isNext ? theme.targetGold : theme.primaryText)
@@ -233,14 +263,13 @@ struct ProgressionTimelineView: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
             }
-            .padding(.horizontal, DS.Spacing.sm)
-            .padding(.vertical, 5)
-            .frame(minWidth: minCellWidth, alignment: .leading)
+            .padding(.horizontal, 7)
+            .frame(minWidth: minCellWidth, minHeight: 22)
             .background(
-                RoundedRectangle(cornerRadius: DS.Radius.sm)
+                RoundedRectangle(cornerRadius: 5)
                     .fill(isCurrent ? theme.controlSelectedBackground : theme.elevatedBackground)
                     .overlay(
-                        RoundedRectangle(cornerRadius: DS.Radius.sm)
+                        RoundedRectangle(cornerRadius: 5)
                             .stroke(
                                 isCurrent ? theme.accentMint
                                 : (isNext ? theme.targetGold : theme.controlBorder),

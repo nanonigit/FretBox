@@ -73,6 +73,7 @@ final class AppState {
     private static let backingStyleKey = "com.nanonigit.FretBox.backingStyle"
     private static let keyboardToneKey = "com.nanonigit.FretBox.keyboardTone"
     private static let drumFillKey = "com.nanonigit.FretBox.drumFillEnabled"
+    private static let customSectionOrderKey = "com.nanonigit.FretBox.useCustomSectionOrder"
 
     private var isRestoringState: Bool = false
 
@@ -144,6 +145,12 @@ final class AppState {
             guard !isRestoringState else { return }
             UserDefaults.standard.set(drumFillEnabled, forKey: Self.drumFillKey)
             syncAudioConfig()
+        }
+    }
+    var useCustomSectionOrder: Bool = false {
+        didSet {
+            guard !isRestoringState else { return }
+            UserDefaults.standard.set(useCustomSectionOrder, forKey: Self.customSectionOrderKey)
         }
     }
     var phraseTipIndex: Int = 0 {
@@ -248,6 +255,12 @@ final class AppState {
         if let savedFill = UserDefaults.standard.object(forKey: Self.drumFillKey) as? Bool {
             self.drumFillEnabled = savedFill
         }
+        if let savedCustomLayout = UserDefaults.standard.object(forKey: Self.customSectionOrderKey) as? Bool {
+            self.useCustomSectionOrder = savedCustomLayout
+        } else if self.settings.sectionOrder != WorkspaceSection.allCases {
+            // Preserve legacy custom section order automatically on upgrade
+            self.useCustomSectionOrder = true
+        }
         if let savedCountIn = UserDefaults.standard.object(forKey: Self.countInKey) as? Bool {
             self.countInEnabled = savedCountIn
         }
@@ -273,6 +286,15 @@ final class AppState {
         }
         if ProcessInfo.processInfo.arguments.contains("--open-inspector") {
             self.showSettings = true
+        }
+        if ProcessInfo.processInfo.arguments.contains("--verify-light") {
+            self.settings.themeMode = .light
+        }
+        if ProcessInfo.processInfo.arguments.contains("--verify-bass") {
+            self.settings.instrument = .bass
+        }
+        if ProcessInfo.processInfo.arguments.contains("--verify-blues") {
+            self.settings.progression = .bluesMinor
         }
         isRestoringState = false
 
@@ -740,6 +762,11 @@ final class AppState {
         showToast("グルーヴ: \(style.displayName)")
     }
 
+    func resetSectionOrder() {
+        settings.sectionOrder = WorkspaceSection.allCases
+        showToast("セクション配置を初期順に戻しました")
+    }
+
     func resetToDefaults() {
         stopPlayback()
         currentBarIndex = 0
@@ -747,6 +774,7 @@ final class AppState {
         backingStyle = .standard
         keyboardTone = .organ
         drumFillEnabled = true
+        useCustomSectionOrder = false
         settings = PersistedSettings()
         showToast("設定を初期状態に戻しました")
     }

@@ -316,6 +316,17 @@ struct InspectorPanelView: View {
                             pillRow(TextSizeOption.allCases, selection: $state.settings.textSize, label: \.displayName)
                         }
 
+                        Toggle("カスタム配置（⋮⋮ドラッグ並べ替え）", isOn: $state.useCustomSectionOrder)
+                            .toggleStyle(.checkbox)
+                            .font(DS.Typography.caption(textScale))
+
+                        if state.useCustomSectionOrder {
+                            Button("セクション配置を初期順に戻す") {
+                                state.resetSectionOrder()
+                            }
+                            .font(DS.Typography.caption(textScale, weight: .semibold))
+                        }
+
                         HStack {
                             Spacer()
                             Button("設定を初期状態に戻す") {

@@ -1,11 +1,12 @@
 import FretBoxCore
 import SwiftUI
 
-/// Region 2: Compact Session Bar (Key · Scale · Overlay · Backing Groove · Keyboard Tone).
+/// Region 2: Priority-2 Session Bar (Key · Scale · Overlay · Compact Sound Popover for Priority-3 Groove/Tone).
 struct SessionBarView: View {
     @Bindable var state: AppState
     @Environment(\.colorScheme) private var colorScheme
     @State private var showOverlayPopover: Bool = false
+    @State private var showSoundPopover: Bool = false
 
     private var theme: AppTheme { AppTheme(colorScheme: colorScheme) }
     private var textScale: CGFloat { state.settings.textSize.scale }
@@ -15,152 +16,154 @@ struct SessionBarView: View {
     ]
 
     var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: DS.Spacing.md) {
-                // Key Picker
-                HStack(spacing: DS.Spacing.xs) {
-                    Text("キー")
-                        .font(DS.Typography.caption(textScale, weight: .semibold))
-                        .foregroundStyle(theme.secondaryText)
+        HStack(spacing: DS.Spacing.md) {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: DS.Spacing.md) {
+                    // Key Picker (Priority 2)
+                    HStack(spacing: DS.Spacing.xs) {
+                        Text("キー")
+                            .font(DS.Typography.caption(textScale, weight: .semibold))
+                            .foregroundStyle(theme.secondaryText)
 
-                    Picker("", selection: $state.settings.key) {
-                        ForEach(PitchClass.allCases) { pc in
-                            Text(pc.displayName(preferFlat: false)).tag(pc)
+                        Picker("", selection: $state.settings.key) {
+                            ForEach(PitchClass.allCases) { pc in
+                                Text(pc.displayName(preferFlat: false)).tag(pc)
+                            }
                         }
-                    }
-                    .labelsHidden()
-                    .frame(width: 64)
-                }
-
-                Divider().frame(height: 18)
-
-                // Quick Scales + Other Scales Menu
-                HStack(spacing: DS.Spacing.xxs) {
-                    ForEach(Self.primaryScales) { scale in
-                        let selected = state.settings.displayMode != .chordTonesOnly && state.settings.selectedScale == scale
-                        Button {
-                            state.selectQuickScale(scale)
-                        } label: {
-                            Text(scale.shortName)
-                                .font(DS.Typography.caption(textScale, weight: selected ? .bold : .medium))
-                                .padding(.horizontal, DS.Spacing.sm)
-                                .frame(height: DS.ControlHeight.compact)
-                                .background(
-                                    RoundedRectangle(cornerRadius: DS.Radius.xs)
-                                        .fill(selected ? theme.controlSelectedBackground : theme.controlBackground)
-                                        .overlay(
-                                            RoundedRectangle(cornerRadius: DS.Radius.xs)
-                                                .stroke(selected ? theme.accentMint : theme.controlBorder, lineWidth: DS.Border.hairline)
-                                        )
-                                )
-                                .foregroundStyle(selected ? theme.controlSelectedForeground : theme.primaryText)
-                        }
-                        .buttonStyle(.plain)
+                        .labelsHidden()
+                        .frame(width: 62)
                     }
 
-                    Menu {
-                        ForEach(ScaleType.allCases.filter { !Self.primaryScales.contains($0) }) { scale in
+                    Divider().frame(height: 16)
+
+                    // Quick Scales + Other Scales Menu (Priority 2)
+                    HStack(spacing: DS.Spacing.xxs) {
+                        ForEach(Self.primaryScales) { scale in
+                            let selected = state.settings.displayMode != .chordTonesOnly && state.settings.selectedScale == scale
                             Button {
                                 state.selectQuickScale(scale)
                             } label: {
-                                if state.settings.selectedScale == scale {
-                                    Label(scale.displayName, systemImage: "checkmark")
-                                } else {
-                                    Text(scale.displayName)
+                                Text(scale.shortName)
+                                    .font(DS.Typography.caption(textScale, weight: selected ? .bold : .medium))
+                                    .padding(.horizontal, DS.Spacing.sm)
+                                    .frame(height: DS.ControlHeight.compact)
+                                    .background(
+                                        RoundedRectangle(cornerRadius: DS.Radius.xs)
+                                            .fill(selected ? theme.controlSelectedBackground : theme.controlBackground)
+                                            .overlay(
+                                                RoundedRectangle(cornerRadius: DS.Radius.xs)
+                                                    .stroke(selected ? theme.accentMint : theme.controlBorder, lineWidth: DS.Border.hairline)
+                                            )
+                                    )
+                                    .foregroundStyle(selected ? theme.controlSelectedForeground : theme.primaryText)
+                            }
+                            .buttonStyle(.plain)
+                        }
+
+                        Menu {
+                            ForEach(ScaleType.allCases.filter { !Self.primaryScales.contains($0) }) { scale in
+                                Button {
+                                    state.selectQuickScale(scale)
+                                } label: {
+                                    if state.settings.selectedScale == scale {
+                                        Label(scale.displayName, systemImage: "checkmark")
+                                    } else {
+                                        Text(scale.displayName)
+                                    }
                                 }
                             }
+                        } label: {
+                            let isOther = !Self.primaryScales.contains(state.settings.selectedScale) && state.settings.displayMode != .chordTonesOnly
+                            HStack(spacing: 3) {
+                                Text(isOther ? state.settings.selectedScale.shortName : "他スケール")
+                                    .font(DS.Typography.caption(textScale, weight: isOther ? .bold : .medium))
+                                Image(systemName: "chevron.down")
+                                    .font(.system(size: 8.5 * textScale, weight: .bold))
+                            }
+                            .padding(.horizontal, DS.Spacing.sm)
+                            .frame(height: DS.ControlHeight.compact)
+                            .background(
+                                RoundedRectangle(cornerRadius: DS.Radius.xs)
+                                    .fill(isOther ? theme.controlSelectedBackground : theme.controlBackground)
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: DS.Radius.xs)
+                                            .stroke(isOther ? theme.accentMint : theme.controlBorder, lineWidth: DS.Border.hairline)
+                                    )
+                            )
+                            .foregroundStyle(isOther ? theme.controlSelectedForeground : theme.primaryText)
                         }
-                    } label: {
-                        let isOther = !Self.primaryScales.contains(state.settings.selectedScale) && state.settings.displayMode != .chordTonesOnly
-                        HStack(spacing: 3) {
-                            Text(isOther ? state.settings.selectedScale.shortName : "他スケール")
-                                .font(DS.Typography.caption(textScale, weight: isOther ? .bold : .medium))
-                            Image(systemName: "chevron.down")
-                                .font(.system(size: 8.5 * textScale, weight: .bold))
+                        .menuStyle(.borderlessButton)
+                        .fixedSize()
+
+                        // Overlay (+重ね) — Priority 3 in Popover
+                        Button {
+                            showOverlayPopover.toggle()
+                        } label: {
+                            HStack(spacing: 3) {
+                                Image(systemName: state.settings.overlayEnabled ? "square.stack.3d.up.fill" : "plus.circle")
+                                    .font(.system(size: 10 * textScale, weight: .semibold))
+                                Text(state.settings.overlayEnabled ? "+\(state.settings.overlayScale.shortName)" : "重ね")
+                                    .font(DS.Typography.caption(textScale, weight: state.settings.overlayEnabled ? .bold : .medium))
+                            }
+                            .padding(.horizontal, DS.Spacing.sm)
+                            .frame(height: DS.ControlHeight.compact)
+                            .background(
+                                RoundedRectangle(cornerRadius: DS.Radius.xs)
+                                    .fill(state.settings.overlayEnabled ? DS.Palette.overlayCyan.opacity(0.22) : theme.controlBackground)
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: DS.Radius.xs)
+                                            .stroke(state.settings.overlayEnabled ? DS.Palette.overlayCyan : theme.controlBorder, lineWidth: DS.Border.hairline)
+                                    )
+                            )
+                            .foregroundStyle(state.settings.overlayEnabled ? (theme.isDark ? DS.Palette.overlayCyan : Color(hex: 0x055C73)) : theme.primaryText)
                         }
-                        .padding(.horizontal, DS.Spacing.sm)
-                        .frame(height: DS.ControlHeight.compact)
-                        .background(
-                            RoundedRectangle(cornerRadius: DS.Radius.xs)
-                                .fill(isOther ? theme.controlSelectedBackground : theme.controlBackground)
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: DS.Radius.xs)
-                                        .stroke(isOther ? theme.accentMint : theme.controlBorder, lineWidth: DS.Border.hairline)
-                                )
-                        )
-                        .foregroundStyle(isOther ? theme.controlSelectedForeground : theme.primaryText)
-                    }
-                    .menuStyle(.borderlessButton)
-                    .fixedSize()
-
-                    // Overlay (+重ね) quick popover
-                    Button {
-                        showOverlayPopover.toggle()
-                    } label: {
-                        HStack(spacing: 3) {
-                            Image(systemName: state.settings.overlayEnabled ? "square.stack.3d.up.fill" : "plus.circle")
-                                .font(.system(size: 10 * textScale, weight: .semibold))
-                            Text(state.settings.overlayEnabled ? "+\(state.settings.overlayScale.shortName)" : "重ね")
-                                .font(DS.Typography.caption(textScale, weight: state.settings.overlayEnabled ? .bold : .medium))
-                        }
-                        .padding(.horizontal, DS.Spacing.sm)
-                        .frame(height: DS.ControlHeight.compact)
-                        .background(
-                            RoundedRectangle(cornerRadius: DS.Radius.xs)
-                                .fill(state.settings.overlayEnabled ? DS.Palette.overlayCyan.opacity(0.22) : theme.controlBackground)
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: DS.Radius.xs)
-                                        .stroke(state.settings.overlayEnabled ? DS.Palette.overlayCyan : theme.controlBorder, lineWidth: DS.Border.hairline)
-                                )
-                        )
-                        .foregroundStyle(state.settings.overlayEnabled ? (theme.isDark ? DS.Palette.overlayCyan : Color(hex: 0x055C73)) : theme.primaryText)
-                    }
-                    .buttonStyle(.plain)
-                    .help("重ねスケール（Dual Scale）を選択")
-                    .popover(isPresented: $showOverlayPopover, arrowEdge: .bottom) {
-                        overlayQuickPopover
-                            .preferredColorScheme(state.settings.themeMode.colorScheme)
-                    }
-                }
-
-                Divider().frame(height: 18)
-
-                // Backing Groove quick selector
-                HStack(spacing: DS.Spacing.xs) {
-                    Text("グルーヴ")
-                        .font(DS.Typography.caption(textScale, weight: .semibold))
-                        .foregroundStyle(theme.secondaryText)
-
-                    Picker("", selection: Binding(
-                        get: { state.backingStyle },
-                        set: { state.selectBackingStyle($0) }
-                    )) {
-                        ForEach(BackingStyle.allCases) { style in
-                            Text(style.displayName).tag(style)
+                        .buttonStyle(.plain)
+                        .help("重ねスケール（Dual Scale）を選択")
+                        .popover(isPresented: $showOverlayPopover, arrowEdge: .bottom) {
+                            overlayQuickPopover
+                                .preferredColorScheme(state.settings.themeMode.colorScheme)
                         }
                     }
-                    .labelsHidden()
-                    .frame(width: 132)
-                }
-
-                // Keyboard Tone quick selector
-                HStack(spacing: DS.Spacing.xs) {
-                    Text("鍵盤")
-                        .font(DS.Typography.caption(textScale, weight: .semibold))
-                        .foregroundStyle(theme.secondaryText)
-
-                    Picker("", selection: $state.keyboardTone) {
-                        ForEach(KeyboardTone.allCases) { tone in
-                            Text(tone.displayName).tag(tone)
-                        }
-                    }
-                    .labelsHidden()
-                    .frame(width: 88)
                 }
             }
-            .padding(.horizontal, DS.Spacing.md)
-            .padding(.vertical, DS.Spacing.xs)
+
+            // Priority 3: Backing Groove & Keyboard Tone folded into one compact Sound Popover
+            Button {
+                showSoundPopover.toggle()
+            } label: {
+                HStack(spacing: 5) {
+                    Image(systemName: "waveform")
+                        .font(.system(size: 10.5 * textScale, weight: .semibold))
+                        .foregroundStyle(theme.accentMint)
+                    Text("\(state.backingStyle.shortName) / \(state.keyboardTone.displayName)")
+                        .font(DS.Typography.caption(textScale, weight: .semibold))
+                        .foregroundStyle(theme.primaryText)
+                        .lineLimit(1)
+                    Image(systemName: "chevron.down")
+                        .font(.system(size: 8.5 * textScale, weight: .bold))
+                        .foregroundStyle(theme.secondaryText)
+                }
+                .padding(.horizontal, DS.Spacing.sm)
+                .frame(height: DS.ControlHeight.compact)
+                .background(
+                    RoundedRectangle(cornerRadius: DS.Radius.xs)
+                        .fill(theme.controlBackground)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: DS.Radius.xs)
+                                .stroke(theme.controlBorder, lineWidth: DS.Border.hairline)
+                        )
+                )
+            }
+            .buttonStyle(.plain)
+            .fixedSize()
+            .help("バッキングのグルーヴ・鍵盤音色を変更")
+            .popover(isPresented: $showSoundPopover, arrowEdge: .bottom) {
+                soundQuickPopover
+                    .preferredColorScheme(state.settings.themeMode.colorScheme)
+            }
         }
+        .padding(.horizontal, DS.Spacing.md)
+        .padding(.vertical, 5)
         .background(
             RoundedRectangle(cornerRadius: DS.Radius.md)
                 .fill(theme.cardBackground)
@@ -169,6 +172,61 @@ struct SessionBarView: View {
                         .stroke(theme.cardBorder, lineWidth: DS.Border.hairline)
                 )
         )
+    }
+
+    private var soundQuickPopover: some View {
+        VStack(alignment: .leading, spacing: DS.Spacing.md) {
+            Text("バッキング・サウンド設定")
+                .font(DS.Typography.title(textScale, weight: .bold))
+                .foregroundStyle(theme.primaryText)
+
+            VStack(alignment: .leading, spacing: 4) {
+                Text("グルーヴ（7スタイル）")
+                    .font(DS.Typography.caption(textScale, weight: .semibold))
+                    .foregroundStyle(theme.secondaryText)
+                Picker("", selection: Binding(
+                    get: { state.backingStyle },
+                    set: { state.selectBackingStyle($0) }
+                )) {
+                    ForEach(BackingStyle.allCases) { style in
+                        Text(style.displayName).tag(style)
+                    }
+                }
+                .labelsHidden()
+                .frame(maxWidth: .infinity)
+            }
+
+            VStack(alignment: .leading, spacing: 4) {
+                Text("鍵盤音色")
+                    .font(DS.Typography.caption(textScale, weight: .semibold))
+                    .foregroundStyle(theme.secondaryText)
+                HStack(spacing: 4) {
+                    ForEach(KeyboardTone.allCases) { tone in
+                        let active = state.keyboardTone == tone
+                        Button {
+                            state.keyboardTone = tone
+                        } label: {
+                            Text(tone.displayName)
+                                .font(DS.Typography.caption(textScale, weight: active ? .bold : .medium))
+                                .frame(maxWidth: .infinity, minHeight: 24)
+                                .background(
+                                    RoundedRectangle(cornerRadius: DS.Radius.xs)
+                                        .fill(active ? theme.controlSelectedBackground : theme.controlBackground)
+                                )
+                                .foregroundStyle(active ? theme.controlSelectedForeground : theme.primaryText)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+
+            Toggle("4小節目ドラムフィル＆クラッシュ", isOn: $state.drumFillEnabled)
+                .toggleStyle(.checkbox)
+                .font(DS.Typography.caption(textScale))
+                .disabled(state.settings.rhythmMode != .drums)
+        }
+        .padding(DS.Spacing.md)
+        .frame(width: 280)
     }
 
     private var overlayQuickPopover: some View {
