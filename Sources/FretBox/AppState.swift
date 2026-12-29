@@ -1762,14 +1762,16 @@ final class AppState {
     }
 
     private func buildSessionRecord(
+        sessionID: UUID,
+        startedAt: Date,
         from summary: PracticeRoutineSummary,
         status: SessionCompletionStatus,
         segments: [PracticeSegment],
         now: Date
     ) -> PracticeSessionRecord {
         PracticeSessionRecord(
-            id: segmentRecorder.sessionID ?? UUID(),
-            startedAt: segmentRecorder.sessionStartedAt ?? now.addingTimeInterval(-summary.totalElapsedSeconds),
+            id: sessionID,
+            startedAt: startedAt,
             endedAt: now,
             timeZoneIdentifier: TimeZone.current.identifier,
             instrument: settings.instrument,
@@ -1801,10 +1803,19 @@ final class AppState {
     }
 
     private func saveActiveHistoryCheckpoint(from runner: PracticeRoutineRunner) {
+        guard let sid = segmentRecorder.sessionID else { return }
         let now = Date()
         let up = ProcessInfo.processInfo.systemUptime
+        let startedAt = segmentRecorder.sessionStartedAt ?? now
         let inProgressSegs = segmentRecorder.snapshotSegmentsIncludingInProgress(at: now, uptime: up)
-        let rec = buildSessionRecord(from: runner.makeSummary(selfRating: nil), status: .endedEarly, segments: inProgressSegs, now: now)
+        let rec = buildSessionRecord(
+            sessionID: sid,
+            startedAt: startedAt,
+            from: runner.makeSummary(selfRating: nil),
+            status: .endedEarly,
+            segments: inProgressSegs,
+            now: now
+        )
         do {
             try historyStore.saveCheckpoint(rec)
         } catch {
@@ -1856,14 +1867,22 @@ final class AppState {
     private func finalizeHistorySession(from summary: PracticeRoutineSummary, status: SessionCompletionStatus) {
         let now = Date()
         let up = ProcessInfo.processInfo.systemUptime
+        // F6-01: finish() returns immutable sessionID & startedAt BEFORE reset()!
         let finished = segmentRecorder.finish(at: now, uptime: up)
-        let rec = buildSessionRecord(from: summary, status: status, segments: finished.segments, now: now)
+        let rec = buildSessionRecord(
+            sessionID: finished.sessionID,
+            startedAt: finished.startedAt,
+            from: summary,
+            status: status,
+            segments: finished.segments,
+            now: now
+        )
         do {
             practiceHistory = try historyStore.finalizeWithCheckpointVerification(rec)
             lastSavedHistorySessionID = rec.id
             historyStoreError = nil
         } catch {
-            // F4-02 & F5-05: Keep checkpoint & retain unsaved record so starting a new session NEVER drops it!
+            // F4-02 & F5-05 & F6-01: Keep checkpoint & retain unsaved record with SAME sessionID!
             if !pendingUnsavedRecords.contains(where: { $0.id == rec.id }) {
                 pendingUnsavedRecords.append(rec)
             }
@@ -1873,8 +1892,7 @@ final class AppState {
     }
 
     private func finalizeStandaloneSessionIfEligible(status: SessionCompletionStatus) {
-        guard let sid = segmentRecorder.sessionID,
-              let startedAt = segmentRecorder.sessionStartedAt else { return }
+        guard segmentRecorder.isActive else { return }
         let now = Date()
         let up = ProcessInfo.processInfo.systemUptime
         let totals = segmentRecorder.currentTotals(uptime: up)
@@ -1886,8 +1904,8 @@ final class AppState {
         }
         let finished = segmentRecorder.finish(at: now, uptime: up)
         let rec = PracticeSessionRecord(
-            id: sid,
-            startedAt: startedAt,
+            id: finished.sessionID,
+            startedAt: finished.startedAt,
             endedAt: now,
             timeZoneIdentifier: TimeZone.current.identifier,
             instrument: settings.instrument,

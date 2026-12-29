@@ -2607,11 +2607,48 @@ struct MusicTheoryTests {
         #expect(!store.hasCheckpointFile)
     }
 
-    @Test("F5-08: Real-time wall-clock 5m/15m/30m endurance suite (runs ONLY when FRETBOX_RUN_REALTIME_ENDURANCE=1)")
+    @Test("F6-01: Start UUID == Checkpoint UUID == Finalized UUID == Reloaded UUID across normal/early/retry & stale checkpoint recovery")
+    func f601SessionIDPreservedThroughFinishAndRecovery() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("FretBox_F601_\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let store = PracticeHistoryStore(directoryURL: dir)
+
+        let t0 = Date(timeIntervalSince1970: 1_767_050_000.25)
+        let startID = UUID()
+        let st = PracticeSegmentState(instrument: .guitar, practiceMode: .freeImprov, key: .a, scale: .minorPentatonic, progression: .bluesMinor, bpm: 108, positionDescription: "5–8F", hintLevel: .allScale, targetRule: .voiceLeading)
+
+        var recorder = PracticeSessionSegmentRecorder()
+        recorder.startSession(id: startID, state: st, at: t0, uptime: 100.0)
+        #expect(recorder.sessionID == startID)
+
+        // Mid-session checkpoint at +15s uses exact same startID!
+        let ckptSegs = recorder.snapshotSegmentsIncludingInProgress(at: t0.addingTimeInterval(15), uptime: 115.0)
+        let ckptRec = PracticeSessionRecord(id: recorder.sessionID!, startedAt: recorder.sessionStartedAt!, endedAt: t0.addingTimeInterval(15), instrument: .guitar, practiceMode: .freeImprov, routineName: "5分クイック練習", key: .a, scale: .minorPentatonic, progression: .bluesMinor, startBPM: 108, endBPM: 108, positionDescription: "5–8F", targetRule: .voiceLeading, hintLevel: .allScale, taskTitle: "F6-01", totalElapsedSeconds: 15, activeSessionSeconds: 15, completionStatus: .endedEarly, segments: ckptSegs)
+        try store.saveCheckpoint(ckptRec)
+
+        // Finish at +300s -> FinishedSessionSnapshot MUST preserve exact startID & startedAt even though recorder resets!
+        let finished = recorder.finish(at: t0.addingTimeInterval(300), uptime: 400.0)
+        #expect(recorder.sessionID == nil, "Recorder resets after finish")
+        #expect(finished.sessionID == startID, "CRITICAL F6-01: finish() MUST preserve starting sessionID!")
+        #expect(finished.startedAt == t0, "CRITICAL F6-01: finish() MUST preserve starting timestamp!")
+
+        let finalRec = PracticeSessionRecord(id: finished.sessionID, startedAt: finished.startedAt, endedAt: t0.addingTimeInterval(300), instrument: .guitar, practiceMode: .freeImprov, routineName: "5分クイック練習", key: .a, scale: .minorPentatonic, progression: .bluesMinor, startBPM: 108, endBPM: 108, positionDescription: "5–8F", targetRule: .voiceLeading, hintLevel: .allScale, taskTitle: "F6-01", totalElapsedSeconds: 300, activeSessionSeconds: 300, completionStatus: .completed, segments: finished.segments)
+        _ = try store.finalizeWithCheckpointVerification(finalRec)
+
+        // Inject checkpoint deletion failure (re-plant stale 15s checkpoint) & run recovery -> ZERO duplicate sessions!
+        try store.saveCheckpoint(ckptRec)
+        _ = try store.recoverCheckpointIfNeededChecked()
+        let reloaded = store.loadSessions()
+        #expect(reloaded.count == 1, "Zero duplicate sessions when checkpoint deletion fails!")
+        #expect(reloaded[0].id == startID)
+        #expect(reloaded[0].activeSessionSeconds == 300.0)
+    }
+
+    @Test(
+        "F5-08 / F6-02: Real-time wall-clock 5m/15m/30m endurance suite (WALL_CLOCK_OFFLINE_RENDER)",
+        .enabled(if: ProcessInfo.processInfo.environment["FRETBOX_RUN_REALTIME_ENDURANCE"] == "1")
+    )
     func f508RealTimeWallClockEndurance() throws {
-        guard ProcessInfo.processInfo.environment["FRETBOX_RUN_REALTIME_ENDURANCE"] == "1" else {
-            return // Opt-in so fast unit regression stays < 30s; real-time run sets this env var explicitly
-        }
         let logDir = URL(fileURLWithPath: ProcessInfo.processInfo.environment["FRETBOX_ENDURANCE_LOG_DIR"] ?? "/tmp", isDirectory: true)
         let gitCommit = ProcessInfo.processInfo.environment["FRETBOX_GIT_COMMIT"] ?? "unknown"
         let filterMin = Int(ProcessInfo.processInfo.environment["FRETBOX_ENDURANCE_PRESET_MIN"] ?? "")
@@ -2737,8 +2774,8 @@ struct MusicTheoryTests {
                         let fin = recorder.finish(at: nowWall, uptime: nowUp)
                         let summary = runner.makeSummary(selfRating: nil)
                         let finalRec = PracticeSessionRecord(
-                            id: recorder.sessionID ?? UUID(),
-                            startedAt: startWall,
+                            id: fin.sessionID,
+                            startedAt: fin.startedAt,
                             endedAt: nowWall,
                             instrument: .guitar,
                             practiceMode: preset.blocks.last?.mode ?? initialMode,

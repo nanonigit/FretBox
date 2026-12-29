@@ -849,18 +849,32 @@ public struct PracticeSessionSegmentRecorder: Equatable, Sendable {
         return (active, paused, active + paused)
     }
 
-    /// Flushes final segment or pause slice and resets recorder.
+    public struct FinishedSessionSnapshot: Equatable, Sendable {
+        public let sessionID: UUID
+        public let startedAt: Date
+        public let segments: [PracticeSegment]
+        public let activeSeconds: Double
+        public let pausedSeconds: Double
+        public let totalElapsedSeconds: Double
+    }
+
+    /// F6-01: Captures immutable `sessionID` and `startedAt` BEFORE `reset()` so finalized records
+    /// ALWAYS preserve the exact starting & checkpoint UUID.
     public mutating func finish(
         at now: Date = Date(),
         uptime: Double = ProcessInfo.processInfo.systemUptime
-    ) -> (segments: [PracticeSegment], activeSeconds: Double, pausedSeconds: Double, totalElapsedSeconds: Double) {
+    ) -> FinishedSessionSnapshot {
         if isPaused, let pStart = pauseStartUptime {
             pausedSecondsAccumulated += max(0, uptime - pStart)
             pauseStartUptime = nil
         } else {
             closeOpenSegment(at: now, uptime: uptime)
         }
-        let result = (
+        let sid = sessionID ?? UUID()
+        let start = sessionStartedAt ?? now.addingTimeInterval(-(activeSecondsAccumulated + pausedSecondsAccumulated))
+        let result = FinishedSessionSnapshot(
+            sessionID: sid,
+            startedAt: start,
             segments: closedSegments,
             activeSeconds: activeSecondsAccumulated,
             pausedSeconds: pausedSecondsAccumulated,
