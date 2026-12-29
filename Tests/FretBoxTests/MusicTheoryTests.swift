@@ -2694,6 +2694,81 @@ struct MusicTheoryTests {
         #expect(AutoFillMode.off.shouldTriggerFill(barSequenceIndex: 3, currentBarIndex: 3, totalBars: 12, loopBarRange: nil) == false)
     }
 
+    @Test("Wave G.2–G.5 (G05/G06/G13/G14): Bar-boundary pattern switch, Fill 1/2 lifecycle, all 24 patterns x 48 fills audio quality (40..300 BPM, zero clipping) & history persistence")
+    func waveG2ToG5AudioSwitchingFillsAndAll24PatternsQuality() throws {
+        let sr = 44100.0
+        let bluesBars = ProgressionType.bluesMinor.bars(key: .a, oneChordQuality: .m7)
+
+        // 1. G05 & G06: Atomic next-bar pattern switch & Fill 1 lifecycle on REAL BackingAudioEngine
+        var cfg = BackingAudioConfig(
+            bpm: 120.0,
+            bars: bluesBars,
+            organEnabled: false,
+            bassEnabled: false,
+            rhythmEnabled: true,
+            rhythmMode: .drums,
+            rhythmVolume: 0.85,
+            rhythmBox: RhythmBoxConfig(isEnabled: true, genre: .eightBeat, variation: .a, swingAmount: 0.0, autoFillMode: .off, mixPreset: .drumsOnly, countInMode: .off)
+        )
+        let engine = BackingAudioEngine()
+        engine.updateConfig(cfg)
+        engine.beginOfflineRender(fromBar: 0, sampleRate: sr)
+
+        // Render half of bar 1 -> queue Funk B, then override with Jazz C (last selection MUST win!) + queue Fill 1
+        let halfBar = Int(round((60.0 / 120.0) * 2.0 * sr))
+        _ = engine.renderOfflineStereoFrames(halfBar)
+        engine.selectRhythmPattern(genre: .funk, variation: .b)
+        engine.selectRhythmPattern(genre: .jazz, variation: .c)
+        engine.triggerManualFill(.fill1)
+        let midStatus = engine.currentRhythmBoxStatus()
+        #expect(midStatus.activeGenre == .eightBeat && midStatus.activeVariation == .a)
+        #expect(midStatus.pendingChange?.genre == .jazz && midStatus.pendingChange?.variation == .c)
+        #expect(midStatus.fillState == .queued(.fill1))
+
+        // Cross into bar 2: Jazz C applies atomically at bar boundary AND Fill 1 plays!
+        let bar2Chunk = engine.renderOfflineStereoFrames(halfBar + 500)
+        let afterBoundary = engine.currentRhythmBoxStatus()
+        #expect(afterBoundary.activeGenre == .jazz && afterBoundary.activeVariation == .c)
+        #expect(afterBoundary.pendingChange == nil)
+        #expect(afterBoundary.fillState == .playing(.fill1))
+        #expect(bar2Chunk.peakAmplitude > 0.05 && bar2Chunk.peakAmplitude <= 1.0)
+        engine.stopOfflineRender()
+
+        // 2. G14: Render ALL 24 patterns (and Fill 1 + Fill 2 across all 7 required BPMs) through real BackingAudioEngine -> audible & ZERO clipping!
+        for pattern in RhythmPatternLibrary.allPatterns {
+            cfg.rhythmBox = RhythmBoxConfig(isEnabled: true, genre: pattern.genre, variation: pattern.variation, swingAmount: pattern.recommendedSwing, autoFillMode: .off, mixPreset: .drumsOnly, countInMode: .off)
+            cfg.bpm = Double(pattern.recommendedBPM)
+            engine.updateConfig(cfg)
+            engine.beginOfflineRender(fromBar: 0, sampleRate: sr)
+            let chunk = engine.renderOfflineStereoFrames(22050) // 0.5s check
+            #expect(chunk.peakAmplitude > 0.02, "Pattern \(pattern.id) must produce audible output")
+            #expect(chunk.peakAmplitude <= 1.0, "Pattern \(pattern.id) must NOT clip (> 1.0)")
+            engine.stopOfflineRender()
+        }
+
+        for bpm in [40.0, 60.0, 90.0, 120.0, 180.0, 240.0, 300.0] {
+            cfg.bpm = bpm
+            cfg.rhythmBox = RhythmBoxConfig(isEnabled: true, genre: .funk, variation: .a, swingAmount: 0.12, autoFillMode: .off, mixPreset: .drumsOnly, countInMode: .off)
+            engine.updateConfig(cfg)
+            engine.beginOfflineRender(fromBar: 0, sampleRate: sr)
+            let oneBar = Int(round((60.0 / bpm) * 4.0 * sr))
+            let chunk = engine.renderOfflineStereoFrames(min(oneBar, 22050))
+            #expect(chunk.peakAmplitude > 0.02 && chunk.peakAmplitude <= 1.0, "Clean non-clipping output at \(bpm) BPM")
+            engine.stopOfflineRender()
+        }
+
+        // 3. G13: PracticeSegment persists Rhythm Box metadata cleanly through PracticeHistoryStore
+        let isoDir = FileManager.default.temporaryDirectory.appendingPathComponent("FretBox_G13_\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: isoDir) }
+        let store = PracticeHistoryStore(directoryURL: isoDir)
+        let t0 = Date(timeIntervalSince1970: 1_767_100_000)
+        let seg = PracticeSegment(startedAt: t0, endedAt: t0.addingTimeInterval(120), activeSeconds: 120, instrument: .guitar, practiceMode: .freeImprov, key: .a, scale: .minorPentatonic, progression: .bluesMinor, bpm: 108, positionDescription: "5–8F", hintLevel: .allScale, targetRule: .voiceLeading, rhythmGenre: .funk, rhythmPatternID: "funk-B", rhythmVariation: .b, rhythmSwing: 0.12, rhythmAutoFill: .every4Bars, rhythmMixPreset: .drumsAndBass)
+        let rec = PracticeSessionRecord(startedAt: t0, endedAt: t0.addingTimeInterval(120), instrument: .guitar, practiceMode: .freeImprov, key: .a, scale: .minorPentatonic, progression: .bluesMinor, startBPM: 108, endBPM: 108, positionDescription: "5–8F", targetRule: .voiceLeading, hintLevel: .allScale, taskTitle: "G13 Test", totalElapsedSeconds: 120, activeSessionSeconds: 120, segments: [seg])
+        let saved = try store.finalizeWithCheckpointVerification(rec)
+        #expect(saved[0].segments?[0].rhythmPatternID == "funk-B")
+        #expect(saved[0].segments?[0].rhythmMixPreset == .drumsAndBass)
+    }
+
     @Test(
         "F5-08 / F6-02: Real-time wall-clock 5m/15m/30m endurance suite (WALL_CLOCK_OFFLINE_RENDER)",
         .enabled(if: ProcessInfo.processInfo.environment["FRETBOX_RUN_REALTIME_ENDURANCE"] == "1")

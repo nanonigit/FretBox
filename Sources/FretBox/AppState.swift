@@ -85,6 +85,7 @@ final class AppState {
     private static let approachPatternKey = "com.nanonigit.FretBox.approachPattern"
     private static let targetPreviewVolKey = "com.nanonigit.FretBox.targetPreviewVolume"
     private static let routinesStorageKey = "com.nanonigit.FretBox.practiceRoutines.v1"
+    private static let rhythmBoxConfigKey = "com.nanonigit.FretBox.rhythmBoxConfig.v1"
 
     private var isRestoringState: Bool = false
     private var isBatchUpdatingSettings: Bool = false
@@ -307,6 +308,23 @@ final class AppState {
     private var savedShowSettingsBeforeFocus: Bool = false
     var showShortcutSheet: Bool = false
     var showHistoryDashboard: Bool = false
+    // Wave G: Rhythm Box State & Persistence
+    var rhythmBoxConfig: RhythmBoxConfig = RhythmBoxConfig() {
+        didSet {
+            guard !isRestoringState else { return }
+            if let data = try? JSONEncoder().encode(rhythmBoxConfig) {
+                UserDefaults.standard.set(data, forKey: Self.rhythmBoxConfigKey)
+            }
+            syncAudioConfig()
+        }
+    }
+    var activeRhythmGenre: RhythmGenre = .eightBeat
+    var activeRhythmVariation: RhythmVariation = .a
+    var pendingRhythmPatternChange: PendingPatternChange? = nil
+    var rhythmFillState: FillState = .idle
+    var rhythmCountInBarsRemaining: Int = 0
+    var showRhythmBoxPopover: Bool = false
+    private var tapTempoEstimator = TapTempoEstimator()
     // Wave F01 / F.4 / F.5: Crash-Safe Local Practice History Store & 3-Step Segment Recorder
     let historyStore: PracticeHistoryStore
     var practiceHistory: [PracticeSessionRecord] = []
@@ -573,6 +591,36 @@ final class AppState {
             self.showHistoryDashboard = true
         }
         #endif
+        if let data = UserDefaults.standard.data(forKey: Self.rhythmBoxConfigKey),
+           let decoded = try? JSONDecoder().decode(RhythmBoxConfig.self, from: data) {
+            self.rhythmBoxConfig = decoded
+            self.activeRhythmGenre = decoded.genre
+            self.activeRhythmVariation = decoded.variation
+        } else if !self.drumFillEnabled {
+            // G07: Migrate legacy 4-bar auto-fill toggle cleanly
+            self.rhythmBoxConfig.autoFillMode = .off
+        }
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("--verify-rhythm-box") {
+            self.rhythmBoxConfig.isEnabled = true
+            self.showRhythmBoxPopover = true
+        }
+        #endif
+        audioEngine.setOnRhythmBoxStateChanged { [weak self] genre, variation, pending, fill, countInRem in
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                let patternChanged = (self.activeRhythmGenre != genre || self.activeRhythmVariation != variation)
+                self.activeRhythmGenre = genre
+                self.activeRhythmVariation = variation
+                self.pendingRhythmPatternChange = pending
+                self.rhythmFillState = fill
+                self.rhythmCountInBarsRemaining = countInRem
+                // G13: Record Rhythm Box pattern change in PracticeSegment strictly at audio-applied bar boundary!
+                if patternChanged {
+                    self.notifySegmentStateChanged()
+                }
+            }
+        }
         NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification, object: nil, queue: .main) { [weak self] _ in
             Task { @MainActor [weak self] in
                 self?.finalizeSessionOnTermination()
@@ -1692,8 +1740,122 @@ final class AppState {
             bpm: settings.bpm,
             positionDescription: currentPositionDescription(),
             hintLevel: memoryHintLevel,
-            targetRule: targetSelectionRule
+            targetRule: targetSelectionRule,
+            rhythmGenre: rhythmBoxConfig.isEnabled ? activeRhythmGenre : nil,
+            rhythmPatternID: rhythmBoxConfig.isEnabled ? RhythmPatternLibrary.pattern(genre: activeRhythmGenre, variation: activeRhythmVariation).id : nil,
+            rhythmVariation: rhythmBoxConfig.isEnabled ? activeRhythmVariation : nil,
+            rhythmSwing: rhythmBoxConfig.isEnabled ? rhythmBoxConfig.swingAmount : nil,
+            rhythmAutoFill: rhythmBoxConfig.isEnabled ? rhythmBoxConfig.autoFillMode : nil,
+            rhythmMixPreset: rhythmBoxConfig.isEnabled ? rhythmBoxConfig.mixPreset : nil
         )
+    }
+
+    // MARK: - Wave G (G04–G13): Rhythm Box Actions (Zero Engine Restart, Preserves Session ID & Chord Settings)
+
+    func setRhythmBoxEnabled(_ enabled: Bool) {
+        rhythmBoxConfig.isEnabled = enabled
+        if enabled {
+            settings.rhythmEnabled = true
+            settings.rhythmMode = .drums
+            activeRhythmGenre = rhythmBoxConfig.genre
+            activeRhythmVariation = rhythmBoxConfig.variation
+        } else {
+            pendingRhythmPatternChange = nil
+            rhythmFillState = .idle
+            audioEngine.cancelPendingRhythmPatternChange()
+        }
+    }
+
+    func selectRhythmBoxPattern(genre: RhythmGenre, variation: RhythmVariation) {
+        let wasEnabled = rhythmBoxConfig.isEnabled
+        rhythmBoxConfig.isEnabled = true
+        rhythmBoxConfig.genre = genre
+        rhythmBoxConfig.variation = variation
+        let p = RhythmPatternLibrary.pattern(genre: genre, variation: variation)
+        // Only enable drums without altering existing bass/organ/chord settings (G10)
+        if !settings.rhythmEnabled || settings.rhythmMode != .drums {
+            settings.rhythmEnabled = true
+            settings.rhythmMode = .drums
+        }
+        if !isPlaying || !wasEnabled {
+            activeRhythmGenre = genre
+            activeRhythmVariation = variation
+            pendingRhythmPatternChange = nil
+            audioEngine.selectRhythmPattern(genre: genre, variation: variation)
+            notifySegmentStateChanged()
+        } else if activeRhythmGenre == genre && activeRhythmVariation == variation {
+            pendingRhythmPatternChange = nil
+            audioEngine.cancelPendingRhythmPatternChange()
+        } else {
+            pendingRhythmPatternChange = PendingPatternChange(genre: genre, variation: variation, patternID: p.id)
+            audioEngine.selectRhythmPattern(genre: genre, variation: variation)
+        }
+    }
+
+    func cancelPendingRhythmPattern() {
+        pendingRhythmPatternChange = nil
+        audioEngine.cancelPendingRhythmPatternChange()
+    }
+
+    func triggerRhythmFill(_ kind: FillKind) {
+        guard isPlaying else { return }
+        if !rhythmBoxConfig.isEnabled {
+            setRhythmBoxEnabled(true)
+        }
+        audioEngine.triggerManualFill(kind)
+        if !rhythmFillState.isPlaying {
+            rhythmFillState = .queued(kind)
+        }
+    }
+
+    func registerTapTempo() {
+        if let bpm = tapTempoEstimator.registerTap(atMonotonicSeconds: ProcessInfo.processInfo.systemUptime) {
+            settings.bpm = bpm
+            showToast("TAP TEMPO: \(bpm) BPM")
+        }
+    }
+
+    func setRhythmSwing(_ amount: Double) {
+        rhythmBoxConfig.swingAmount = min(max(amount, 0.0), 1.0)
+        settings.grooveFeel = (rhythmBoxConfig.swingAmount >= 0.45) ? .shuffle : .straight
+        notifySegmentStateChanged()
+    }
+
+    func setRhythmAutoFill(_ mode: AutoFillMode) {
+        rhythmBoxConfig.autoFillMode = mode
+        drumFillEnabled = (mode != .off)
+        notifySegmentStateChanged()
+    }
+
+    func setRhythmCountIn(_ mode: CountInMode) {
+        rhythmBoxConfig.countInMode = mode
+    }
+
+    /// G10: One-touch accompaniment mix preset preserving all individual channel volumes.
+    func applyAccompanimentMixPreset(_ preset: AccompanimentMixPreset) {
+        rhythmBoxConfig.mixPreset = preset
+        performBatchSettingsUpdate {
+            switch preset {
+            case .drumsOnly:
+                settings.rhythmEnabled = true; settings.rhythmMode = .drums
+                settings.bassEnabled = false; settings.organEnabled = false
+            case .drumsAndBass:
+                settings.rhythmEnabled = true; settings.rhythmMode = .drums
+                settings.bassEnabled = true; settings.organEnabled = false
+            case .fullBand:
+                settings.rhythmEnabled = true; settings.rhythmMode = .drums
+                settings.bassEnabled = true; settings.organEnabled = true
+            case .drumsAndKeyboard:
+                settings.rhythmEnabled = true; settings.rhythmMode = .drums
+                settings.bassEnabled = false; settings.organEnabled = true
+            case .metronome:
+                rhythmBoxConfig.isEnabled = false
+                settings.rhythmEnabled = true; settings.rhythmMode = .click
+                settings.bassEnabled = false; settings.organEnabled = false
+            case .custom:
+                break
+            }
+        }
     }
 
     func performBatchSettingsUpdate(_ body: () -> Void) {
@@ -2228,6 +2390,11 @@ final class AppState {
             let hi = max(lo, min(r.upperBound, currentBars.count - 1))
             return lo...hi
         }
+        // G11: Suppress Rhythm Box Count-In when Call & Response already manages Count-In (zero double count-in!)
+        var effectiveRhythmBox = rhythmBoxConfig
+        if callAndResponseEnabled && callAndResponseConfig.countInEnabled {
+            effectiveRhythmBox.countInMode = .off
+        }
         return BackingAudioConfig(
             bpm: Double(settings.bpm),
             bars: currentBars,
@@ -2247,7 +2414,8 @@ final class AppState {
             backingStyle: backingStyle,
             keyboardTone: keyboardTone,
             drumFillEnabled: drumFillEnabled,
-            loopBarRange: safeRange
+            loopBarRange: safeRange,
+            rhythmBox: effectiveRhythmBox
         )
     }
 

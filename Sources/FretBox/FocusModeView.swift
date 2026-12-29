@@ -355,6 +355,39 @@ struct FocusModeView: View {
 
             Divider().frame(height: 18)
 
+            // Wave G12: Compact Rhythm Box Quick Controls in Focus Mode (zero layout crowding)
+            Button {
+                state.showRhythmBoxPopover.toggle()
+                revealControlsTemporarily()
+            } label: {
+                HStack(spacing: 4) {
+                    Image(systemName: "waveform.path.ecg.rectangle")
+                    Text("\(state.activeRhythmGenre.shortName) \(state.activeRhythmVariation.label)")
+                        .font(.system(size: 11, weight: .bold, design: .monospaced))
+                }
+                .padding(.horizontal, 8)
+                .padding(.vertical, 5)
+                .background(RoundedRectangle(cornerRadius: 6).fill(state.rhythmBoxConfig.isEnabled ? theme.accentMint.opacity(0.22) : theme.controlBackground))
+                .foregroundStyle(state.rhythmBoxConfig.isEnabled ? theme.accentMint : theme.primaryText)
+            }
+            .buttonStyle(.plain)
+            .popover(isPresented: $state.showRhythmBoxPopover, arrowEdge: .bottom) {
+                RhythmBoxPopoverView(state: state)
+                    .preferredColorScheme(state.settings.themeMode.colorScheme)
+            }
+
+            if state.isPlaying && state.rhythmBoxConfig.isEnabled {
+                Button("F1") { state.triggerRhythmFill(.fill1); revealControlsTemporarily() }
+                    .buttonStyle(.bordered).controlSize(.mini)
+                Button("F2") { state.triggerRhythmFill(.fill2); revealControlsTemporarily() }
+                    .buttonStyle(.bordered).controlSize(.mini)
+            }
+
+            Button("TAP") { state.registerTapTempo(); revealControlsTemporarily() }
+                .buttonStyle(.bordered).controlSize(.mini)
+
+            Divider().frame(height: 18)
+
             Button {
                 NSApp.keyWindow?.toggleFullScreen(nil)
             } label: {

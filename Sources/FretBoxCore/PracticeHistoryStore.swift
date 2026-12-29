@@ -32,6 +32,13 @@ public struct PracticeSegment: Identifiable, Codable, Equatable, Sendable {
     public var positionDescription: String
     public var hintLevel: MemoryHintLevel
     public var targetRule: TargetSelectionRule
+    // Wave G13: Optional Rhythm Box fields (nil for legacy segments; recorded at audio-applied bar boundaries)
+    public var rhythmGenre: RhythmGenre?
+    public var rhythmPatternID: String?
+    public var rhythmVariation: RhythmVariation?
+    public var rhythmSwing: Double?
+    public var rhythmAutoFill: AutoFillMode?
+    public var rhythmMixPreset: AccompanimentMixPreset?
 
     public init(
         id: UUID = UUID(),
@@ -46,7 +53,13 @@ public struct PracticeSegment: Identifiable, Codable, Equatable, Sendable {
         bpm: Int,
         positionDescription: String,
         hintLevel: MemoryHintLevel,
-        targetRule: TargetSelectionRule
+        targetRule: TargetSelectionRule,
+        rhythmGenre: RhythmGenre? = nil,
+        rhythmPatternID: String? = nil,
+        rhythmVariation: RhythmVariation? = nil,
+        rhythmSwing: Double? = nil,
+        rhythmAutoFill: AutoFillMode? = nil,
+        rhythmMixPreset: AccompanimentMixPreset? = nil
     ) {
         self.id = id
         self.startedAt = startedAt
@@ -61,6 +74,12 @@ public struct PracticeSegment: Identifiable, Codable, Equatable, Sendable {
         self.positionDescription = positionDescription
         self.hintLevel = hintLevel
         self.targetRule = targetRule
+        self.rhythmGenre = rhythmGenre
+        self.rhythmPatternID = rhythmPatternID
+        self.rhythmVariation = rhythmVariation
+        self.rhythmSwing = rhythmSwing
+        self.rhythmAutoFill = rhythmAutoFill
+        self.rhythmMixPreset = rhythmMixPreset
     }
 }
 
@@ -714,6 +733,12 @@ public struct PracticeSegmentState: Equatable, Sendable {
     public var positionDescription: String
     public var hintLevel: MemoryHintLevel
     public var targetRule: TargetSelectionRule
+    public var rhythmGenre: RhythmGenre?
+    public var rhythmPatternID: String?
+    public var rhythmVariation: RhythmVariation?
+    public var rhythmSwing: Double?
+    public var rhythmAutoFill: AutoFillMode?
+    public var rhythmMixPreset: AccompanimentMixPreset?
 
     public init(
         instrument: Instrument,
@@ -724,7 +749,13 @@ public struct PracticeSegmentState: Equatable, Sendable {
         bpm: Int,
         positionDescription: String,
         hintLevel: MemoryHintLevel,
-        targetRule: TargetSelectionRule
+        targetRule: TargetSelectionRule,
+        rhythmGenre: RhythmGenre? = nil,
+        rhythmPatternID: String? = nil,
+        rhythmVariation: RhythmVariation? = nil,
+        rhythmSwing: Double? = nil,
+        rhythmAutoFill: AutoFillMode? = nil,
+        rhythmMixPreset: AccompanimentMixPreset? = nil
     ) {
         self.instrument = instrument
         self.practiceMode = practiceMode
@@ -735,6 +766,12 @@ public struct PracticeSegmentState: Equatable, Sendable {
         self.positionDescription = positionDescription
         self.hintLevel = hintLevel
         self.targetRule = targetRule
+        self.rhythmGenre = rhythmGenre
+        self.rhythmPatternID = rhythmPatternID
+        self.rhythmVariation = rhythmVariation
+        self.rhythmSwing = rhythmSwing
+        self.rhythmAutoFill = rhythmAutoFill
+        self.rhythmMixPreset = rhythmMixPreset
     }
 }
 
@@ -937,7 +974,13 @@ public struct PracticeSessionSegmentRecorder: Equatable, Sendable {
             bpm: state.bpm,
             positionDescription: state.positionDescription,
             hintLevel: state.hintLevel,
-            targetRule: state.targetRule
+            targetRule: state.targetRule,
+            rhythmGenre: state.rhythmGenre,
+            rhythmPatternID: state.rhythmPatternID,
+            rhythmVariation: state.rhythmVariation,
+            rhythmSwing: state.rhythmSwing,
+            rhythmAutoFill: state.rhythmAutoFill,
+            rhythmMixPreset: state.rhythmMixPreset
         )
     }
 }

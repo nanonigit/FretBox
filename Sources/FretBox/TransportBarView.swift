@@ -141,6 +141,44 @@ struct TransportBarView: View {
                 }
                 .buttonStyle(.plain)
                 .help("ノリ（イーブン / シャッフル）を切替")
+
+                // Wave G04: Compact Rhythm Box Popover Trigger (zero fretboard area loss!)
+                Button {
+                    state.showRhythmBoxPopover.toggle()
+                } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: state.pendingRhythmPatternChange != nil ? "clock.arrow.circlepath" : "waveform.path.ecg.rectangle")
+                            .font(.system(size: 10.5 * textScale, weight: .bold))
+                        Text(state.rhythmBoxConfig.isEnabled
+                             ? "\(state.activeRhythmGenre.shortName) \(state.activeRhythmVariation.label)"
+                             : "Rhythm Box")
+                            .font(DS.Typography.caption(textScale, weight: state.rhythmBoxConfig.isEnabled ? .bold : .semibold))
+                    }
+                    .padding(.horizontal, DS.Spacing.sm)
+                    .frame(height: 24)
+                    .background(
+                        RoundedRectangle(cornerRadius: DS.Radius.xs)
+                            .fill(state.pendingRhythmPatternChange != nil
+                                  ? theme.targetGold.opacity(0.24)
+                                  : (state.rhythmBoxConfig.isEnabled ? theme.accentMint.opacity(0.22) : theme.controlBackground))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: DS.Radius.xs)
+                                    .stroke(state.pendingRhythmPatternChange != nil
+                                            ? theme.targetGold
+                                            : (state.rhythmBoxConfig.isEnabled ? theme.accentMint : theme.controlBorder),
+                                            lineWidth: DS.Border.hairline)
+                            )
+                    )
+                    .foregroundStyle(state.pendingRhythmPatternChange != nil
+                                     ? theme.targetGold
+                                     : (state.rhythmBoxConfig.isEnabled ? theme.accentMint : theme.primaryText))
+                }
+                .buttonStyle(.plain)
+                .help("内蔵 Rhythm Box（8ジャンル×3バリエーション＝24パターン・Fill・Tap Tempo・Swing）")
+                .popover(isPresented: $state.showRhythmBoxPopover, arrowEdge: .top) {
+                    RhythmBoxPopoverView(state: state)
+                        .preferredColorScheme(state.settings.themeMode.colorScheme)
+                }
             }
 
             Spacer(minLength: 4)
