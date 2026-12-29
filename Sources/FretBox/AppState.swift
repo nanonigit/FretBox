@@ -1047,10 +1047,80 @@ final class AppState {
     }
 
     func cycleHintLevel() {
-        let all = MemoryHintLevel.allCases
-        if let idx = all.firstIndex(of: memoryHintLevel) {
-            memoryHintLevel = all[(idx + 1) % all.count]
+        if practiceMode == .memoryTraining {
+            memoryHintLevel = memoryHintLevel.next
+            memoryRevealAnswer = false
             showToast("ヒントレベル: \(memoryHintLevel.shortLabel)")
+        } else {
+            let all = MemoryHintLevel.allCases
+            if let idx = all.firstIndex(of: memoryHintLevel) {
+                memoryHintLevel = all[(idx + 1) % all.count]
+                showToast("ヒントレベル: \(memoryHintLevel.shortLabel)")
+            }
+        }
+    }
+
+    // MARK: - Wave E02: Unified Keyboard Command Dispatcher
+
+    func executeKeyboardCommand(_ command: FretBoxCommand) {
+        switch command {
+        case .togglePlayback:
+            togglePlayback()
+        case .toggleDemoPreview:
+            toggleCurrentLickPreview()
+        case .toggleFocusMode:
+            toggleFocusMode()
+        case .cycleHintLevel:
+            cycleHintLevel()
+        case .toggleLoop:
+            loopLickPreview.toggle()
+            showToast(loopLickPreview ? "試聴ループ ON" : "試聴ループ OFF")
+        case .adjustBPM(let delta):
+            adjustBPM(by: delta)
+        case .contextualHorizontalStep(let delta):
+            if practiceMode == .chordChanges && bars.count > 1 {
+                let nextIdx = ((currentBarIndex + delta) % bars.count + bars.count) % bars.count
+                selectBar(nextIdx)
+            } else {
+                stepPhrase(by: delta)
+            }
+        case .shiftPositionBox(let delta):
+            moveLastBox(by: delta)
+        case .resizePositionBox(let delta):
+            resizeLastBox(endDelta: delta)
+        case .transposeKey(let semitones):
+            transposeKey(by: semitones)
+        case .escapeDismiss:
+            handleEscapeDismiss()
+        case .toggleSettings:
+            if isFocusMode { exitFocusMode() }
+            showSettings.toggle()
+        case .showShortcutGuide:
+            showShortcutSheet.toggle()
+        case .adjustTextSize(let delta):
+            if delta > 0 { increaseTextSize() }
+            else if delta < 0 { decreaseTextSize() }
+            else { resetTextSize() }
+        }
+    }
+
+    func handleEscapeDismiss() {
+        if showShortcutSheet {
+            showShortcutSheet = false
+        } else if showHistoryDashboard {
+            showHistoryDashboard = false
+        } else if showHelp {
+            showHelp = false
+        } else if showPhraseBrowser {
+            showPhraseBrowser = false
+        } else if showQuickStartPopover {
+            showQuickStartPopover = false
+        } else if showRoutinePopover {
+            showRoutinePopover = false
+        } else if isFocusMode {
+            exitFocusMode()
+        } else if showSettings {
+            showSettings = false
         }
     }
 

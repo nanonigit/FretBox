@@ -1,3 +1,4 @@
+import AppKit
 import FretBoxCore
 import SwiftUI
 import UniformTypeIdentifiers
@@ -33,6 +34,7 @@ struct ContentView: View {
     @State private var showFavoritesPopover: Bool = false
     @State private var practiceTab: PracticeAreaTab = .phraseTab
     @State private var draggingSection: WorkspaceSection? = nil
+    @State private var keyMonitorToken: Any? = nil
     @AppStorage("com.nanonigit.FretBox.practiceTipIndex") private var practiceTipIndex: Int = 0
 
     private var theme: AppTheme { AppTheme(colorScheme: colorScheme) }
@@ -65,6 +67,10 @@ struct ContentView: View {
         .preferredColorScheme(state.settings.themeMode.colorScheme)
         .sheet(isPresented: $state.showHelp) {
             HelpSheetView(state: state)
+                .preferredColorScheme(state.settings.themeMode.colorScheme)
+        }
+        .sheet(isPresented: $state.showShortcutSheet) {
+            ShortcutGuideSheetView()
                 .preferredColorScheme(state.settings.themeMode.colorScheme)
         }
         .sheet(isPresented: $state.showPhraseBrowser) {
@@ -109,76 +115,65 @@ struct ContentView: View {
         }
         .animation(.easeInOut(duration: DS.Duration.panel), value: state.showSettings)
         .animation(.easeInOut(duration: DS.Duration.normal), value: state.toastMessage)
-        .focusable()
-        .onKeyPress(keys: [.space]) { press in
-            if press.modifiers.contains(.shift) {
-                state.toggleCurrentLickPreview()
-            } else {
-                state.togglePlayback()
+        .onAppear { installKeyboardMonitor() }
+        .onDisappear { removeKeyboardMonitor() }
+    }
+
+    // MARK: - Wave E02: AppKit Local KeyDown Monitor (IME / TextField / KeyRepeat / Inactive Guard)
+
+    private func installKeyboardMonitor() {
+        guard keyMonitorToken == nil else { return }
+        keyMonitorToken = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+            guard let token = Self.keyToken(from: event) else { return event }
+            let mods = Self.modifiers(from: event.modifierFlags)
+            let responder = NSApp.keyWindow?.firstResponder
+            let isText = (responder is NSTextView) || (responder is NSTextField)
+            let isIME = (responder as? NSTextInputClient)?.hasMarkedText() ?? false
+            let ctx = KeyboardGuardContext(
+                isAppActive: NSApp.isActive,
+                isEditingText: isText,
+                isIMEComposing: isIME,
+                isMenuOpen: NSApp.mainMenu?.highlightedItem != nil,
+                isKeyRepeat: event.isARepeat
+            )
+            guard let cmd = KeyboardCommandRouter.route(key: token, modifiers: mods, context: ctx) else {
+                return event
             }
-            return .handled
-        }
-        .onKeyPress(keys: [.leftArrow, .rightArrow]) { press in
-            let delta = (press.key == .leftArrow) ? -1 : 1
-            if press.modifiers.contains(.option) {
-                state.moveLastBox(by: delta)
-            } else if press.modifiers.contains(.shift) {
-                state.resizeLastBox(endDelta: delta)
-            } else {
-                state.stepPhrase(by: delta)
+            Task { @MainActor in
+                state.executeKeyboardCommand(cmd)
             }
-            return .handled
+            return nil
         }
-        .onKeyPress(keys: [.upArrow, .downArrow]) { press in
-            let step = press.modifiers.contains(.command) ? 1 : 5
-            state.adjustBPM(by: press.key == .upArrow ? step : -step)
-            return .handled
+    }
+
+    private func removeKeyboardMonitor() {
+        if let tok = keyMonitorToken {
+            NSEvent.removeMonitor(tok)
+            keyMonitorToken = nil
         }
-        .onKeyPress(characters: CharacterSet(charactersIn: "pPlLhH[]{},")) { press in
-            if press.characters == "," && press.modifiers.contains(.command) {
-                withAnimation(.easeInOut(duration: DS.Duration.panel)) {
-                    state.showSettings.toggle()
-                }
-                return .handled
-            }
-            let ch = press.characters.lowercased()
-            switch ch {
-            case "p":
-                state.toggleCurrentLickPreview()
-                return .handled
-            case "l":
-                state.loopLickPreview.toggle()
-                return .handled
-            case "h":
-                if state.practiceMode == .memoryTraining {
-                    state.memoryHintLevel = state.memoryHintLevel.next
-                    state.memoryRevealAnswer = false
-                } else {
-                    state.settings.hideNonRoots.toggle()
-                }
-                return .handled
-            case "[":
-                state.transposeKey(by: -1)
-                return .handled
-            case "]":
-                state.transposeKey(by: press.modifiers.contains(.shift) ? 5 : 1)
-                return .handled
-            case "}":
-                state.transposeKey(by: 5)
-                return .handled
-            default:
-                return .ignored
-            }
+    }
+
+    private static func keyToken(from event: NSEvent) -> KeyboardKeyToken? {
+        switch event.keyCode {
+        case 49: return .space
+        case 53: return .escape
+        case 126: return .upArrow
+        case 125: return .downArrow
+        case 123: return .leftArrow
+        case 124: return .rightArrow
+        default:
+            guard let chars = event.charactersIgnoringModifiers?.lowercased(), !chars.isEmpty else { return nil }
+            return .character(String(chars.prefix(1)))
         }
-        .onKeyPress(.escape) {
-            if state.showSettings {
-                withAnimation(.easeInOut(duration: DS.Duration.panel)) {
-                    state.showSettings = false
-                }
-                return .handled
-            }
-            return .ignored
-        }
+    }
+
+    private static func modifiers(from flags: NSEvent.ModifierFlags) -> KeyboardModifiers {
+        var m: KeyboardModifiers = []
+        if flags.contains(.shift) { m.insert(.shift) }
+        if flags.contains(.command) { m.insert(.command) }
+        if flags.contains(.option) { m.insert(.option) }
+        if flags.contains(.control) { m.insert(.control) }
+        return m
     }
 
     // MARK: - Main 4-Region Vertical Stack (Zero Outer Vertical Scroll)

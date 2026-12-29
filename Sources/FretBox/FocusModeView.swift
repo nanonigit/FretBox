@@ -17,7 +17,6 @@ struct FocusModeView: View {
     var body: some View {
         GeometryReader { geo in
             let w = geo.size.width
-            let h = geo.size.height
             let scale = min(max(w / 1280.0, 0.85), 1.45)
 
             ZStack {

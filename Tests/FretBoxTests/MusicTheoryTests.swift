@@ -1830,4 +1830,52 @@ struct MusicTheoryTests {
         #expect(abs((summary.activeSessionSeconds + summary.pausedSeconds) - summary.totalElapsedSeconds) < 0.000001)
         #expect(summary.selfRating == nil)
     }
+
+    // MARK: - Wave E Tests (E01 Focus Mode Layouts & E02 Keyboard Router + IME/Repeat/Inactive Guards)
+
+    @Test("E01 & E02: All 6 PracticeModes map to Focus layouts, KeyboardCommandRouter enforces IME/text/repeat/inactive guards")
+    func waveEFocusLayoutsAndKeyboardGuards() {
+        // E01: All 6 practice modes map to one of the 3 Focus layouts
+        #expect(FocusLayoutKind.allCases.count == 3)
+        for mode in PracticeMode.allCases {
+            #expect(FocusLayoutKind.allCases.contains(mode.recommendedFocusLayout))
+        }
+
+        // E02: Standard conflict-free bindings
+        let activeCtx = KeyboardGuardContext()
+        #expect(KeyboardCommandRouter.route(key: .space, modifiers: [], context: activeCtx) == .togglePlayback)
+        #expect(KeyboardCommandRouter.route(key: .space, modifiers: [.shift], context: activeCtx) == .toggleDemoPreview)
+        #expect(KeyboardCommandRouter.route(key: .character("f"), modifiers: [], context: activeCtx) == .toggleFocusMode)
+        #expect(KeyboardCommandRouter.route(key: .character("h"), modifiers: [], context: activeCtx) == .cycleHintLevel)
+        #expect(KeyboardCommandRouter.route(key: .character("l"), modifiers: [], context: activeCtx) == .toggleLoop)
+        #expect(KeyboardCommandRouter.route(key: .upArrow, modifiers: [], context: activeCtx) == .adjustBPM(5))
+        #expect(KeyboardCommandRouter.route(key: .downArrow, modifiers: [.command], context: activeCtx) == .adjustBPM(-1))
+        #expect(KeyboardCommandRouter.route(key: .leftArrow, modifiers: [.shift], context: activeCtx) == .shiftPositionBox(-1))
+        #expect(KeyboardCommandRouter.route(key: .escape, modifiers: [], context: activeCtx) == .escapeDismiss)
+        #expect(KeyboardCommandRouter.route(key: .character(","), modifiers: [.command], context: activeCtx) == .toggleSettings)
+        #expect(KeyboardCommandRouter.route(key: .character("/"), modifiers: [.command], context: activeCtx) == .showShortcutGuide)
+
+        // CRITICAL GUARDS: Japanese IME composition MUST block ALL shortcuts!
+        let imeCtx = KeyboardGuardContext(isAppActive: true, isEditingText: true, isIMEComposing: true)
+        #expect(KeyboardCommandRouter.route(key: .space, modifiers: [], context: imeCtx) == nil)
+        #expect(KeyboardCommandRouter.route(key: .character("f"), modifiers: [], context: imeCtx) == nil)
+        #expect(KeyboardCommandRouter.route(key: .escape, modifiers: [], context: imeCtx) == nil)
+
+        // Text editing blocks single-key shortcuts (`Space`, `F`, `H`, `L`)
+        let textCtx = KeyboardGuardContext(isAppActive: true, isEditingText: true, isIMEComposing: false)
+        #expect(KeyboardCommandRouter.route(key: .space, modifiers: [], context: textCtx) == nil)
+        #expect(KeyboardCommandRouter.route(key: .character("f"), modifiers: [], context: textCtx) == nil)
+        #expect(KeyboardCommandRouter.route(key: .escape, modifiers: [], context: textCtx) == .escapeDismiss)
+
+        // Key-repeat MUST block toggle commands (`Space`, `F`) to prevent double-start, while allowing BPM arrows!
+        let repeatCtx = KeyboardGuardContext(isAppActive: true, isKeyRepeat: true)
+        #expect(KeyboardCommandRouter.route(key: .space, modifiers: [], context: repeatCtx) == nil)
+        #expect(KeyboardCommandRouter.route(key: .character("f"), modifiers: [], context: repeatCtx) == nil)
+        #expect(KeyboardCommandRouter.route(key: .upArrow, modifiers: [], context: repeatCtx) == .adjustBPM(5))
+
+        // Inactive app / open menu MUST block everything
+        #expect(KeyboardCommandRouter.route(key: .space, modifiers: [], context: KeyboardGuardContext(isAppActive: false)) == nil)
+        #expect(KeyboardCommandRouter.route(key: .space, modifiers: [], context: KeyboardGuardContext(isMenuOpen: true)) == nil)
+        #expect(KeyboardCommandRouter.catalog.count >= 12)
+    }
 }
