@@ -308,62 +308,10 @@ struct ModePracticeAreaView: View {
         }
     }
 
-    // MARK: - 5. Chord Changes Mode (Next-Chord Target Preview Area — Wave C Foundation)
+    // MARK: - 5. Chord Changes Mode (Wave C Hub: Target / VL / Guide Tone / Approach / Comparison / Audition)
 
     private var chordChangesContent: some View {
-        let preview = state.nextChordTargetPreview
-        let currName = state.activeBar.symbol(preferFlat: state.settings.key.prefersFlats)
-
-        return HStack(spacing: DS.Spacing.lg) {
-            // Big Gold Target Note Callout (matches FretBox.html aside aesthetic)
-            VStack(spacing: 2) {
-                Text("NEXT TARGET")
-                    .font(.system(size: 9 * textScale, weight: .bold, design: .monospaced))
-                    .foregroundStyle(theme.targetGold.opacity(0.88))
-                Text(preview.targetNoteName)
-                    .font(.system(size: 32 * min(textScale, 1.15), weight: .heavy, design: .rounded))
-                    .foregroundStyle(theme.targetGold)
-            }
-            .frame(minWidth: 88)
-            .padding(.vertical, 6)
-            .padding(.horizontal, DS.Spacing.md)
-            .background(
-                RoundedRectangle(cornerRadius: DS.Radius.sm)
-                    .fill(theme.targetGold.opacity(theme.isDark ? 0.14 : 0.12))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: DS.Radius.sm)
-                            .stroke(theme.targetGold.opacity(0.55), lineWidth: 1.5)
-                    )
-            )
-
-            VStack(alignment: .leading, spacing: 5) {
-                HStack(spacing: DS.Spacing.sm) {
-                    Text("\(currName)  →  \(preview.nextChordName)")
-                        .font(DS.Typography.title(textScale, weight: .bold))
-                        .foregroundStyle(theme.primaryText)
-
-                    Text(preview.targetDegreeLabel)
-                        .font(DS.Typography.caption(textScale, weight: .bold))
-                        .padding(.horizontal, 7)
-                        .padding(.vertical, 2)
-                        .background(Capsule().fill(theme.targetGold.opacity(0.20)))
-                        .foregroundStyle(theme.targetGold)
-
-                    if !preview.candidatePositions.isEmpty {
-                        Text("候補: \(preview.candidatePositions.joined(separator: " ・ "))")
-                            .font(DS.Typography.mono(textScale, size: 11, weight: .semibold))
-                            .foregroundStyle(theme.accentMint)
-                    }
-                }
-
-                Text(state.currentCoachingPrompt)
-                    .font(DS.Typography.body(textScale))
-                    .foregroundStyle(theme.secondaryText)
-                    .lineLimit(2)
-            }
-
-            Spacer(minLength: 4)
-        }
+        ChordChangesHubView(state: state)
     }
 
     // MARK: - 6. Memory Training Mode (Hint Level 1–5 + Answer Reveal Toggle)

@@ -1657,3 +1657,132 @@ public final class LickPreviewPlayer: @unchecked Sendable {
         engine.prepare()
     }
 }
+
+// MARK: - Independent Target Note Audition Player (Wave C11)
+
+private final class TargetPreviewRenderState: @unchecked Sendable {
+    var sampleRate: Double = 44100.0
+    var queue: [(midi: Int, durationSamples: Int)] = []
+    var currentIndex: Int = 0
+    var samplesRemainingInNote: Int = 0
+    var phase: Double = 0
+    var env: Double = 0
+    var freq: Double = 440.0
+    var volume: Float = 0.75
+    var isBass: Bool = false
+    var isPlaying: Bool = false
+
+    func start(notes: [(midi: Int, durationSec: Double)], instrument: Instrument, volume: Float) {
+        self.volume = min(max(volume, 0.0), 1.0)
+        self.isBass = (instrument == .bass)
+        self.queue = notes.map { ($0.midi, max(Int($0.durationSec * sampleRate), 800)) }
+        self.currentIndex = 0
+        self.samplesRemainingInNote = 0
+        self.isPlaying = !self.queue.isEmpty
+    }
+
+    func renderNextSample() -> Float {
+        guard isPlaying else { return 0 }
+        if samplesRemainingInNote <= 0 {
+            if currentIndex >= queue.count {
+                isPlaying = false
+                return 0
+            }
+            let item = queue[currentIndex]
+            currentIndex += 1
+            freq = 440.0 * pow(2.0, Double(item.midi - 69) / 12.0)
+            phase = 0
+            env = 1.0
+            samplesRemainingInNote = item.durationSamples
+        }
+        samplesRemainingInNote -= 1
+
+        let twoPi = 2.0 * Double.pi
+        phase += twoPi * freq / sampleRate
+        if phase > twoPi { phase -= twoPi }
+
+        let wave: Double
+        if isBass {
+            wave = sin(phase) * 0.75 + sin(phase * 2.0) * 0.25 + sin(phase * 3.0) * 0.08
+            env *= 0.99972
+        } else {
+            wave = sin(phase) * 0.62 + sin(phase * 2.0) * 0.26 + sin(phase * 3.0) * 0.12 + sin(phase * 4.0) * 0.05
+            env *= 0.99962
+        }
+        let fadeOut: Double = samplesRemainingInNote < 350 ? Double(samplesRemainingInNote) / 350.0 : 1.0
+        return Float(tanh(wave * env * fadeOut * Double(volume) * 0.55))
+    }
+}
+
+/// Independent audition engine for reference notes, targets, voice-leading transitions, and guide-tone routes.
+/// Never interrupts or resets `BackingAudioEngine` transport position.
+public final class TargetNotePreviewPlayer: @unchecked Sendable {
+    private let engine = AVAudioEngine()
+    private let stateLock = OSAllocatedUnfairLock(initialState: TargetPreviewRenderState())
+    private var sourceNode: AVAudioSourceNode?
+    private var isConfigured = false
+
+    public init() {}
+
+    deinit {
+        stop()
+    }
+
+    public func play(midiNotes: [(midi: Int, durationSec: Double)], instrument: Instrument, volume: Float) {
+        guard !midiNotes.isEmpty else { return }
+        configureIfNeeded()
+        stateLock.withLock { state in
+            state.start(notes: midiNotes, instrument: instrument, volume: volume)
+        }
+        if !engine.isRunning {
+            try? engine.start()
+        }
+    }
+
+    public func setVolume(_ volume: Float) {
+        stateLock.withLock { state in
+            state.volume = min(max(volume, 0.0), 1.0)
+        }
+    }
+
+    public func stop() {
+        stateLock.withLock { $0.isPlaying = false }
+        if engine.isRunning {
+            engine.pause()
+        }
+    }
+
+    private func configureIfNeeded() {
+        guard !isConfigured else { return }
+        isConfigured = true
+
+        let mainMixer = engine.mainMixerNode
+        let outputNode = engine.outputNode
+        let outputFormat = outputNode.outputFormat(forBus: 0)
+        let sampleRate = outputFormat.sampleRate > 0 ? outputFormat.sampleRate : 44100.0
+        guard let renderFormat = AVAudioFormat(standardFormatWithSampleRate: sampleRate, channels: 2) else { return }
+
+        stateLock.withLock { $0.sampleRate = sampleRate }
+
+        let lock = self.stateLock
+        let node = AVAudioSourceNode(format: renderFormat) { _, _, frameCount, audioBufferList -> OSStatus in
+            lock.withLockUnchecked { state in
+                let ablPointer = UnsafeMutableAudioBufferListPointer(audioBufferList)
+                for frame in 0..<Int(frameCount) {
+                    let sample = state.renderNextSample()
+                    for buffer in ablPointer {
+                        let ptr = buffer.mData?.assumingMemoryBound(to: Float.self)
+                        ptr?[frame] = sample
+                    }
+                }
+            }
+            return noErr
+        }
+
+        self.sourceNode = node
+        engine.attach(node)
+        engine.connect(node, to: mainMixer, format: renderFormat)
+        engine.connect(mainMixer, to: outputNode, format: nil)
+        engine.prepare()
+    }
+}

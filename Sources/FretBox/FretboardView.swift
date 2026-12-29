@@ -96,6 +96,18 @@ struct FretboardView: View {
                             )
                             .allowsHitTesting(false)
 
+                            // 3.2. Voice Leading Path Overlay (Wave C07)
+                            if state.practiceMode == .chordChanges && state.shouldShowTargetCueNow && state.pathDisplayMode != .hidden && state.pathDisplayMode != .targetOnly {
+                                voiceLeadingPathOverlay(
+                                    startFret: startFret,
+                                    endFret: endFret,
+                                    stringCount: stringCount,
+                                    cellWidth: cellWidth,
+                                    rowHeight: rowHeight
+                                )
+                                .allowsHitTesting(false)
+                            }
+
                             // 3.5. Live lick preview active note pulse rings
                             if state.isPreviewingLick && !state.activeLickNotes.isEmpty {
                                 let pulseSize = min(min(cellWidth * 0.92, rowHeight * 0.92), expanded ? 40.0 : 34.0)
@@ -347,9 +359,14 @@ struct FretboardView: View {
         let badgeSize = min(min(cellWidth * 0.80, rowHeight * 0.80), expanded ? 36.0 : 30.0)
 
         let isMemoryBlank = (state.practiceMode == .memoryTraining && !state.memoryRevealAnswer && state.memoryHintLevel == .blank)
-        let nextTargetPC: PitchClass? = (state.practiceMode == .chordChanges && state.bars.count > 1 && !isMemoryBlank)
-            ? state.nextChordTargetPreview.targetPitch
-            : nil
+        let showTargetOverlay = (state.practiceMode == .chordChanges && state.bars.count > 1 && state.shouldShowTargetCueNow && state.pathDisplayMode != .hidden && !isMemoryBlank)
+        let resolution = showTargetOverlay ? state.currentTargetResolution : nil
+        let targetPCs: Set<PitchClass> = Set(resolution?.targetTones.map(\.pitchClass) ?? [])
+        let commonPCs: Set<PitchClass> = showTargetOverlay
+            ? Set(state.currentChordComparison.commonTones.map(\.pitchClass))
+            : []
+        let primaryTargetPos = resolution?.primaryCandidate?.targetPosition
+        let refPos = resolution?.referencePosition
 
         ForEach(0..<stringCount, id: \.self) { sIdx in
             ForEach(0..<fretCount, id: \.self) { offset in
@@ -357,27 +374,113 @@ struct FretboardView: View {
                 let pc = state.settings.instrument.pitchClass(stringIndex: sIdx, fret: fret)
                 let isInsideBox = !hasBoxes || boxesToHighlight.contains(where: { $0.contains(fret: fret) })
                 let outOfBoxOpacity: Double = (state.practiceMode == .positionTraining && hasBoxes && !isInsideBox) ? 0.18 : 1.0
+                let cx = (CGFloat(offset) + 0.5) * cellWidth
+                let cy = (CGFloat(sIdx) + 0.5) * rowHeight
 
-                // Gold target ring preview in Chord Changes mode (Wave B05 / Wave C foundation)
-                if let targetPC = nextTargetPC, pc == targetPC {
-                    Circle()
-                        .stroke(theme.targetGold, lineWidth: 2.2)
-                        .frame(width: badgeSize + 6, height: badgeSize + 6)
-                        .opacity(isInsideBox ? 0.95 : 0.35)
-                        .position(
-                            x: (CGFloat(offset) + 0.5) * cellWidth,
-                            y: (CGFloat(sIdx) + 0.5) * rowHeight
-                        )
+                // Wave C04: Gold Double-Ring Target Note (distinct from white/slate Chord Tone!)
+                if showTargetOverlay && targetPCs.contains(pc) {
+                    let isPrimary = (primaryTargetPos?.stringIndex == sIdx && primaryTargetPos?.fret == fret)
+                    ZStack {
+                        Circle()
+                            .stroke(theme.targetGold, lineWidth: isPrimary ? 2.4 : 1.6)
+                            .frame(width: badgeSize + 9, height: badgeSize + 9)
+                        Circle()
+                            .stroke(theme.targetGold.opacity(isPrimary ? 0.9 : 0.55), lineWidth: 1.2)
+                            .frame(width: badgeSize + 4, height: badgeSize + 4)
+                    }
+                    .opacity(isInsideBox ? 1.0 : 0.30)
+                    .position(x: cx, y: cy)
+                }
+
+                // Reference note indicator ring (when showing Voice Leading path)
+                if let rp = refPos, rp.stringIndex == sIdx && rp.fret == fret && showTargetOverlay {
+                    RoundedRectangle(cornerRadius: 6)
+                        .stroke(theme.accentMint, style: StrokeStyle(lineWidth: 2, dash: [3, 2]))
+                        .frame(width: badgeSize + 8, height: badgeSize + 8)
+                        .position(x: cx, y: cy)
                 }
 
                 if let marker = resolvedModeMarker(for: pc, context: ctx) {
                     noteBadge(marker: marker, size: badgeSize, emphasized: isInsideBox)
+                        .overlay(alignment: .topTrailing) {
+                            // Wave C04: Common Tone distinct diamond marker (◆)
+                            if showTargetOverlay && commonPCs.contains(pc) && isInsideBox {
+                                Rectangle()
+                                    .fill(DS.Palette.overlayCyan)
+                                    .frame(width: 6, height: 6)
+                                    .rotationEffect(.degrees(45))
+                                    .offset(x: 2, y: -2)
+                            }
+                        }
                         .opacity(outOfBoxOpacity)
-                        .position(
-                            x: (CGFloat(offset) + 0.5) * cellWidth,
-                            y: (CGFloat(sIdx) + 0.5) * rowHeight
-                        )
+                        .position(x: cx, y: cy)
                 }
+            }
+        }
+    }
+
+    /// Wave C07: Clean curved directional arrow(s) from reference note to target note on the fretboard.
+    @ViewBuilder
+    private func voiceLeadingPathOverlay(
+        startFret: Int,
+        endFret: Int,
+        stringCount: Int,
+        cellWidth: CGFloat,
+        rowHeight: CGFloat
+    ) -> some View {
+        let res = state.currentTargetResolution
+        let candidatesToDraw: [VoiceLeadingCandidate] = {
+            switch state.pathDisplayMode {
+            case .recommendedPath:
+                return res.primaryCandidate.map { [$0] } ?? []
+            case .multipleCandidates:
+                return Array(res.candidates.prefix(3))
+            case .targetOnly, .hidden:
+                return []
+            }
+        }()
+
+        Canvas { context, _ in
+            for (idx, cand) in candidatesToDraw.enumerated() {
+                let r = cand.referencePosition
+                let t = cand.targetPosition
+                guard r.fret >= startFret, r.fret <= endFret, t.fret >= startFret, t.fret <= endFret else { continue }
+                guard r.stringIndex >= 0, r.stringIndex < stringCount, t.stringIndex >= 0, t.stringIndex < stringCount else { continue }
+
+                let p1 = CGPoint(x: (CGFloat(r.fret - startFret) + 0.5) * cellWidth, y: (CGFloat(r.stringIndex) + 0.5) * rowHeight)
+                let p2 = CGPoint(x: (CGFloat(t.fret - startFret) + 0.5) * cellWidth, y: (CGFloat(t.stringIndex) + 0.5) * rowHeight)
+                let isPrimary = (idx == 0)
+                let strokeColor = isPrimary ? theme.targetGold : theme.targetGold.opacity(0.45)
+
+                if p1 == p2 {
+                    // Common tone on exact same fret: subtle pulse ring
+                    let rect = CGRect(x: p1.x - 19, y: p1.y - 19, width: 38, height: 38)
+                    context.stroke(Path(ellipseIn: rect), with: .color(DS.Palette.overlayCyan), lineWidth: 2.2)
+                    continue
+                }
+
+                let mid = CGPoint(x: (p1.x + p2.x) * 0.5, y: min(p1.y, p2.y) - 18)
+                var path = Path()
+                path.move(to: p1)
+                path.addQuadCurve(to: p2, control: mid)
+                if isPrimary {
+                    context.stroke(path, with: .color(strokeColor), style: StrokeStyle(lineWidth: 2.4, lineCap: .round))
+                } else {
+                    context.stroke(path, with: .color(strokeColor), style: StrokeStyle(lineWidth: 1.5, lineCap: .round, dash: [4, 3]))
+                }
+
+                // Arrowhead at p2
+                let dx = p2.x - mid.x
+                let dy = p2.y - mid.y
+                let angle = atan2(dy, dx)
+                let arrowLen: CGFloat = isPrimary ? 8.5 : 6.5
+                let a1 = CGPoint(x: p2.x - arrowLen * cos(angle - 0.45), y: p2.y - arrowLen * sin(angle - 0.45))
+                let a2 = CGPoint(x: p2.x - arrowLen * cos(angle + 0.45), y: p2.y - arrowLen * sin(angle + 0.45))
+                var head = Path()
+                head.move(to: a1)
+                head.addLine(to: p2)
+                head.addLine(to: a2)
+                context.stroke(head, with: .color(strokeColor), style: StrokeStyle(lineWidth: isPrimary ? 2.4 : 1.5, lineCap: .round, lineJoin: .round))
             }
         }
     }
@@ -485,16 +588,22 @@ struct FretboardView: View {
                             .foregroundStyle(emphasized ? theme.rootTextActive : theme.rootTextDimmed)
                     )
             } else if marker.inChordTones {
+                let isOutsideScale = !marker.inPrimaryScale && !marker.inSecondaryScale
                 Circle()
                     .fill(emphasized ? theme.chordFillActive : theme.chordFillDimmed)
                     .overlay(
                         Circle()
-                            .stroke(emphasized ? Color.black.opacity(0.75) : theme.chordStrokeDimmed, lineWidth: emphasized ? 1.6 : 1.2)
+                            .stroke(
+                                isOutsideScale ? Color.orange : (emphasized ? theme.primaryText.opacity(0.65) : theme.chordStrokeDimmed),
+                                style: isOutsideScale
+                                    ? StrokeStyle(lineWidth: 2.0, dash: [3, 2])
+                                    : StrokeStyle(lineWidth: emphasized ? 1.6 : 1.2)
+                            )
                     )
                     .overlay(
                         Text(marker.label)
                             .font(.system(size: fontSize, weight: emphasized ? .bold : .semibold))
-                            .foregroundStyle(emphasized ? Color.black : theme.chordTextDimmed)
+                            .foregroundStyle(emphasized ? theme.chordTextActive : theme.chordTextDimmed)
                     )
             } else if marker.inPrimaryScale {
                 Circle()

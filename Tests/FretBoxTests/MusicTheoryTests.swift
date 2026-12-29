@@ -999,4 +999,199 @@ struct MusicTheoryTests {
         #expect(previewG.targetPitch == .b)
         #expect(!previewG.candidatePositions.isEmpty)
     }
+
+    // MARK: - Wave C Independent Ground-Truth Music Theory Tests
+
+    @Test("Wave C: Exact chord tones respect m7, m7b5, dim7, and never fabricate 7th on 6th chords")
+    func waveCExactChordTonesAndNonexistentDegrees() {
+        // Am7 = A(R), C(♭3), E(5), G(♭7)
+        let am7 = ChordQuality.m7.exactChordTones(root: .a)
+        #expect(am7.map(\.pitchClass) == [.a, .c, .e, .g])
+        #expect(am7.map(\.degreeLabel) == ["R", "♭3", "5", "♭7"])
+
+        // Bm7b5 = B(R), D(♭3), F(♭5), A(♭7)
+        let bm7b5 = ChordQuality.m7b5.exactChordTones(root: .b)
+        #expect(bm7b5.map(\.pitchClass) == [.b, .d, .f, .a])
+        #expect(bm7b5.map(\.degreeLabel) == ["R", "♭3", "♭5", "♭7"])
+
+        // Cdim7 = C(R), E♭(♭3), G♭(♭5), A(𝄫7)
+        let cdim7 = ChordQuality.dim7.exactChordTones(root: .c)
+        #expect(cdim7.map(\.pitchClass) == [.c, .eFlat, .fSharp, .a])
+        #expect(cdim7.map(\.degreeLabel) == ["R", "♭3", "♭5", "𝄫7"])
+
+        // G6 has NO 7th — requesting .seventh must return empty, never fabricate!
+        let g6Bar = ChordBar(id: 1, root: .g, quality: .sixth)
+        let am7Bar = ChordBar(id: 0, root: .a, quality: .m7)
+        let seventhOnSixth = TargetNoteEngine.targetTones(rule: .seventh, currentBar: am7Bar, nextBar: g6Bar)
+        #expect(seventhOnSixth.isEmpty)
+        let res = TargetNoteEngine.resolve(
+            rule: .seventh,
+            currentBar: am7Bar,
+            nextBar: g6Bar,
+            instrument: .guitar,
+            selectedBoxes: [],
+            userReferencePosition: nil,
+            preferFlat: false
+        )
+        #expect(res.candidates.isEmpty)
+        #expect(res.explanation.contains("7度が存在しません"))
+    }
+
+    @Test("Wave C: ChordComparison accurately extracts common, new, and current-only tones with enharmonic spelling")
+    func waveCChordComparisonGroundTruth() {
+        // Am7 (A, C, E, G) -> D7 (D, F#, A, C)
+        let am7 = ChordBar(id: 0, root: .a, quality: .m7)
+        let d7 = ChordBar(id: 1, root: .d, quality: .dom7)
+        let cmp = ChordComparisonEngine.compare(currentBar: am7, nextBar: d7, preferFlat: false)
+        #expect(Set(cmp.commonTones.map(\.pitchClass)) == Set([.a, .c]))
+        #expect(Set(cmp.newTones.map(\.pitchClass)) == Set([.d, .fSharp]))
+        #expect(Set(cmp.currentOnlyTones.map(\.pitchClass)) == Set([.e, .g]))
+
+        // Enharmonic check: F minor key (preferFlat = true) should display B♭ / E♭
+        let fm7 = ChordBar(id: 0, root: .f, quality: .m7)
+        let bb7 = ChordBar(id: 1, root: .bFlat, quality: .dom7)
+        let cmpFlat = ChordComparisonEngine.compare(currentBar: fm7, nextBar: bb7, preferFlat: true)
+        #expect(cmpFlat.nextChordName == "B♭7")
+        #expect(Set(cmpFlat.commonTones.map(\.pitchClass)) == Set<PitchClass>([.f, .aFlat]))
+    }
+
+    @Test("Wave C: Guide Tone Routes in G Major II-V-I produce classic C->C->B and G->F#->F# across all 12 keys")
+    func waveCGuideToneRoutesGroundTruth() {
+        // Explicit known ground truth: Am7 -> D7 -> Gmaj7
+        let bars = [
+            ChordBar(id: 0, root: .a, quality: .m7),
+            ChordBar(id: 1, root: .d, quality: .dom7),
+            ChordBar(id: 2, root: .g, quality: .maj7)
+        ]
+        let routes = GuideToneRouteEngine.routes(bars: bars, instrument: .guitar, selectedBoxes: [PositionBox(startFret: 4, endFret: 9)], preferFlat: false)
+        #expect(routes.count == 2)
+
+        // Route A (3rd start): C(♭3) -> C(♭7, common) -> B(3, half-step down)
+        let routeA = routes[0]
+        #expect(routeA.steps.map(\.tone.pitchClass) == [.c, .c, .b])
+        #expect(routeA.steps[1].motionFromPrevious == .commonTone)
+        #expect(routeA.steps[2].motionFromPrevious == .halfStepDown)
+
+        // Route B (7th start): G(♭7) -> F#(3, half-step down) -> F#(7, common)
+        let routeB = routes[1]
+        #expect(routeB.steps.map(\.tone.pitchClass) == [.g, .fSharp, .fSharp])
+        #expect(routeB.steps[1].motionFromPrevious == .halfStepDown)
+        #expect(routeB.steps[2].motionFromPrevious == .commonTone)
+
+        // All 12 keys & both instruments
+        for key in PitchClass.allCases {
+            let kBars = ProgressionType.iiVIMajor.bars(key: key, oneChordQuality: .maj7)
+            for inst in Instrument.allCases {
+                let kRoutes = GuideToneRouteEngine.routes(bars: kBars, instrument: inst, selectedBoxes: [], preferFlat: key.prefersFlats)
+                #expect(kRoutes.count == 2)
+                #expect(kRoutes[0].steps.count == kBars.count)
+            }
+        }
+    }
+
+    @Test("Wave C: VoiceLeading handles octave boundaries, identical chords, out-of-box flagging, and ranking")
+    func waveCVoiceLeadingEdgeCases() {
+        // Octave boundary: B3 (MIDI 59, Guitar 2nd string 0F) -> C4 (MIDI 60, Guitar 2nd string 1F) is +1 semitone!
+        let refB3 = FretPosition(stringIndex: 1, fret: 0, instrument: .guitar)
+        #expect(refB3.midiNote == 59)
+        let g7 = ChordBar(id: 0, root: .g, quality: .dom7)
+        let cmaj7 = ChordBar(id: 1, root: .c, quality: .maj7)
+        let resOctave = TargetNoteEngine.resolve(
+            rule: .root,
+            currentBar: g7,
+            nextBar: cmaj7,
+            instrument: .guitar,
+            selectedBoxes: [PositionBox(startFret: 0, endFret: 4)],
+            userReferencePosition: refB3,
+            preferFlat: false
+        )
+        #expect(resOctave.primaryCandidate?.semitoneDelta == 1)
+        #expect(resOctave.primaryCandidate?.motionKind == .halfStepUp)
+        #expect(resOctave.primaryCandidate?.targetPosition.midiNote == 60)
+
+        // Identical consecutive chords (Am7 -> Am7)
+        let am7 = ChordBar(id: 0, root: .a, quality: .m7)
+        let resSame = TargetNoteEngine.resolve(
+            rule: .voiceLeading,
+            currentBar: am7,
+            nextBar: am7,
+            instrument: .guitar,
+            selectedBoxes: [],
+            userReferencePosition: nil,
+            preferFlat: false
+        )
+        #expect(resSame.explanation.contains("同じコード"))
+
+        // Out-of-box flagging: box 0...0 (open strings E,B,G,D,A,E) has NO F# (D7's 3rd)
+        let d7 = ChordBar(id: 1, root: .d, quality: .dom7)
+        let resOutBox = TargetNoteEngine.resolve(
+            rule: .third,
+            currentBar: am7,
+            nextBar: d7,
+            instrument: .guitar,
+            selectedBoxes: [PositionBox(startFret: 0, endFret: 0)],
+            userReferencePosition: nil,
+            preferFlat: false
+        )
+        #expect(!resOutBox.hasInBoxCandidate)
+        #expect(resOutBox.explanation.contains("選択ポジション外"))
+    }
+
+    @Test("Wave C: ApproachNoteEngine marks chromatic approaches outside scale accurately")
+    func waveCApproachNotePatterns() {
+        let gMajorPCs = Set(ScaleType.major.intervals.map { PitchClass.g.transposed(by: $0) })
+        // F#4 on Guitar 2nd string 7F (MIDI 59 + 7 = 66)
+        let targetFSharp = FretPosition(stringIndex: 1, fret: 7, instrument: .guitar)
+        #expect(targetFSharp.pitchClass == .fSharp)
+
+        // Half-step below F# is F (outside G Major!)
+        let below = ApproachNoteEngine.sequence(
+            pattern: .halfStepBelow,
+            target: targetFSharp,
+            scalePitchClasses: gMajorPCs,
+            instrument: .guitar,
+            preferFlat: false
+        )
+        #expect(below.count == 2)
+        #expect(below[0].position.pitchClass == .f)
+        #expect(below[0].isOutsideScale == true)
+        #expect(below[1].isTarget == true)
+
+        // Diatonic below F# in G Major is E (inside G Major)
+        let diaBelow = ApproachNoteEngine.sequence(
+            pattern: .diatonicBelow,
+            target: targetFSharp,
+            scalePitchClasses: gMajorPCs,
+            instrument: .guitar,
+            preferFlat: false
+        )
+        #expect(diaBelow.count == 2)
+        #expect(diaBelow[0].position.pitchClass == .e)
+        #expect(diaBelow[0].isOutsideScale == false)
+
+        // Chromatic enclosure produces 3 notes (G -> F -> F#)
+        let enc = ApproachNoteEngine.sequence(
+            pattern: .chromaticEnclosure,
+            target: targetFSharp,
+            scalePitchClasses: gMajorPCs,
+            instrument: .guitar,
+            preferFlat: false
+        )
+        #expect(enc.count == 3)
+        #expect(enc.map(\.position.pitchClass) == [.g, .f, .fSharp])
+    }
+
+    @Test("Wave C: TargetTimingMode gates visibility strictly from audio engine beatIndex")
+    func waveCTargetTimingMode() {
+        #expect(TargetTimingMode.always.isVisible(beatIndex: 0, isPlaying: true) == true)
+        #expect(TargetTimingMode.hidden.isVisible(beatIndex: 3, isPlaying: true) == false)
+
+        #expect(TargetTimingMode.twoBeatsBefore.isVisible(beatIndex: 0, isPlaying: true) == false)
+        #expect(TargetTimingMode.twoBeatsBefore.isVisible(beatIndex: 1, isPlaying: true) == false)
+        #expect(TargetTimingMode.twoBeatsBefore.isVisible(beatIndex: 2, isPlaying: true) == true)
+        #expect(TargetTimingMode.twoBeatsBefore.isVisible(beatIndex: 3, isPlaying: true) == true)
+
+        #expect(TargetTimingMode.oneBeatBefore.isVisible(beatIndex: 2, isPlaying: true) == false)
+        #expect(TargetTimingMode.oneBeatBefore.isVisible(beatIndex: 3, isPlaying: true) == true)
+    }
 }

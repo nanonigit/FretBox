@@ -304,6 +304,19 @@ struct InspectorPanelView: View {
                             isOn: $state.settings.rhythmEnabled,
                             volume: $state.settings.rhythmVolume
                         )
+
+                        HStack(spacing: DS.Spacing.xs) {
+                            Text("ターゲット試聴")
+                                .font(DS.Typography.caption(textScale, weight: .semibold))
+                                .foregroundStyle(theme.targetGold)
+                                .frame(width: 72, alignment: .leading)
+                            Slider(value: $state.targetPreviewVolume, in: 0...100, step: 1)
+                                .tint(theme.targetGold)
+                            Text("\(Int(state.targetPreviewVolume))")
+                                .font(DS.Typography.mono(textScale, size: 10.5, weight: .semibold))
+                                .foregroundStyle(theme.secondaryText)
+                                .frame(width: 28, alignment: .trailing)
+                        }
                     }
 
                     // 8. 表示・アクセシビリティ

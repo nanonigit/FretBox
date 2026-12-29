@@ -303,6 +303,27 @@ struct ContentView: View {
                         .lineLimit(1)
                 }
 
+                if state.practiceMode == .chordChanges {
+                    HStack(spacing: 4) {
+                        ZStack {
+                            Circle().stroke(theme.targetGold, lineWidth: 1.6).frame(width: 11, height: 11)
+                            Circle().stroke(theme.targetGold.opacity(0.8), lineWidth: 1).frame(width: 6, height: 6)
+                        }
+                        Text("ターゲット")
+                            .font(DS.Typography.caption(textScale, weight: .bold))
+                            .foregroundStyle(theme.targetGold)
+                    }
+                    HStack(spacing: 4) {
+                        Rectangle()
+                            .fill(DS.Palette.overlayCyan)
+                            .frame(width: 6, height: 6)
+                            .rotationEffect(.degrees(45))
+                        Text("共通音")
+                            .font(DS.Typography.caption(textScale, weight: .semibold))
+                            .foregroundStyle(DS.Palette.overlayCyan)
+                    }
+                }
+
                 if state.settings.overlayEnabled {
                     let guide = state.settings.selectedScale.overlayGuide(for: state.settings.overlayScale)
                     Text("+\(state.settings.overlayScale.shortName) (\(guide.addedDegrees))")

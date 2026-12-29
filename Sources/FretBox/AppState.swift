@@ -78,11 +78,17 @@ final class AppState {
     private static let chordToneFilterKey = "com.nanonigit.FretBox.chordToneFilter"
     private static let memoryHintLevelKey = "com.nanonigit.FretBox.memoryHintLevel"
     private static let lastPresetIDKey = "com.nanonigit.FretBox.lastPresetID"
+    private static let targetRuleKey = "com.nanonigit.FretBox.targetSelectionRule"
+    private static let targetTimingKey = "com.nanonigit.FretBox.targetTimingMode"
+    private static let pathDisplayKey = "com.nanonigit.FretBox.pathDisplayMode"
+    private static let approachPatternKey = "com.nanonigit.FretBox.approachPattern"
+    private static let targetPreviewVolKey = "com.nanonigit.FretBox.targetPreviewVolume"
 
     private var isRestoringState: Bool = false
 
     private let audioEngine = BackingAudioEngine()
     private let lickPreviewPlayer = LickPreviewPlayer()
+    private let targetPreviewPlayer = TargetNotePreviewPlayer()
 
     // MARK: - Persisted Settings
     var settings: PersistedSettings {
@@ -178,6 +184,40 @@ final class AppState {
     var memoryRevealAnswer: Bool = false
     var freeImprovShowTab: Bool = false
     var positionZoomEnabled: Bool = false
+    var targetSelectionRule: TargetSelectionRule = .voiceLeading {
+        didSet {
+            guard !isRestoringState else { return }
+            UserDefaults.standard.set(targetSelectionRule.rawValue, forKey: Self.targetRuleKey)
+        }
+    }
+    var targetTimingMode: TargetTimingMode = .always {
+        didSet {
+            guard !isRestoringState else { return }
+            UserDefaults.standard.set(targetTimingMode.rawValue, forKey: Self.targetTimingKey)
+        }
+    }
+    var pathDisplayMode: PathDisplayMode = .recommendedPath {
+        didSet {
+            guard !isRestoringState else { return }
+            UserDefaults.standard.set(pathDisplayMode.rawValue, forKey: Self.pathDisplayKey)
+        }
+    }
+    var approachPattern: ApproachPattern = .halfStepBelow {
+        didSet {
+            guard !isRestoringState else { return }
+            UserDefaults.standard.set(approachPattern.rawValue, forKey: Self.approachPatternKey)
+        }
+    }
+    var targetPreviewVolume: Double = 78 {
+        didSet {
+            guard !isRestoringState else { return }
+            UserDefaults.standard.set(targetPreviewVolume, forKey: Self.targetPreviewVolKey)
+            targetPreviewPlayer.setVolume(Float(targetPreviewVolume / 100.0))
+        }
+    }
+    var userReferencePosition: FretPosition? = nil
+    var selectedGuideToneRouteIndex: Int = 0
+    var chordChangesSubTab: Int = 0 // 0: Target & VL, 1: Guide Tone, 2: Approach, 3: Chord Compare
     var lastPresetID: String? = nil {
         didSet {
             guard !isRestoringState else { return }
@@ -306,6 +346,25 @@ final class AppState {
             self.memoryHintLevel = savedMem
         }
         self.lastPresetID = UserDefaults.standard.string(forKey: Self.lastPresetIDKey)
+        if let raw = UserDefaults.standard.string(forKey: Self.targetRuleKey),
+           let v = TargetSelectionRule(rawValue: raw) {
+            self.targetSelectionRule = v
+        }
+        if let raw = UserDefaults.standard.string(forKey: Self.targetTimingKey),
+           let v = TargetTimingMode(rawValue: raw) {
+            self.targetTimingMode = v
+        }
+        if let raw = UserDefaults.standard.string(forKey: Self.pathDisplayKey),
+           let v = PathDisplayMode(rawValue: raw) {
+            self.pathDisplayMode = v
+        }
+        if let raw = UserDefaults.standard.string(forKey: Self.approachPatternKey),
+           let v = ApproachPattern(rawValue: raw) {
+            self.approachPattern = v
+        }
+        if let vol = UserDefaults.standard.object(forKey: Self.targetPreviewVolKey) as? Double {
+            self.targetPreviewVolume = vol
+        }
         if let savedCountIn = UserDefaults.standard.object(forKey: Self.countInKey) as? Bool {
             self.countInEnabled = savedCountIn
         }
@@ -344,9 +403,6 @@ final class AppState {
         if ProcessInfo.processInfo.arguments.contains("--verify-guitar") {
             self.settings.instrument = .guitar
         }
-        if ProcessInfo.processInfo.arguments.contains("--verify-blues") {
-            self.settings.progression = .bluesMinor
-        }
         if let modeArgIdx = ProcessInfo.processInfo.arguments.firstIndex(of: "--verify-mode"),
            modeArgIdx + 1 < ProcessInfo.processInfo.arguments.count,
            let mode = PracticeMode(rawValue: ProcessInfo.processInfo.arguments[modeArgIdx + 1]) {
@@ -361,6 +417,9 @@ final class AppState {
                 self.boxSelectionMode = .single(first.id)
             }
         }
+        if ProcessInfo.processInfo.arguments.contains("--verify-blues") {
+            self.settings.progression = .bluesMinor
+        }
         if ProcessInfo.processInfo.arguments.contains("--open-quickstart") {
             self.showQuickStartPopover = true
         }
@@ -371,6 +430,15 @@ final class AppState {
         }
         if ProcessInfo.processInfo.arguments.contains("--verify-zoom") {
             self.positionZoomEnabled = true
+        }
+        if let subIdx = ProcessInfo.processInfo.arguments.firstIndex(of: "--verify-cc-tab"),
+           subIdx + 1 < ProcessInfo.processInfo.arguments.count,
+           let tabVal = Int(ProcessInfo.processInfo.arguments[subIdx + 1]) {
+            self.practiceMode = .chordChanges
+            self.settings.progression = .iiVIMajor
+            self.settings.key = .g
+            self.settings.selectedScale = .major
+            self.chordChangesSubTab = tabVal
         }
         isRestoringState = false
 
@@ -924,6 +992,113 @@ final class AppState {
             preferFlat: settings.key.prefersFlats,
             instrument: settings.instrument,
             fretWindow: window
+        )
+    }
+
+    // MARK: - Wave C Derived State & Independent Audition (C02–C11)
+
+    var shouldShowTargetCueNow: Bool {
+        if practiceMode == .memoryTraining && !memoryRevealAnswer && memoryHintLevel == .blank {
+            return false
+        }
+        return targetTimingMode.isVisible(beatIndex: currentBeatIndex, isPlaying: isPlaying)
+    }
+
+    var currentTargetResolution: TargetResolutionResult {
+        TargetNoteEngine.resolve(
+            rule: targetSelectionRule,
+            currentBar: activeBar,
+            nextBar: nextBar,
+            instrument: settings.instrument,
+            selectedBoxes: activeConstraintBoxes.isEmpty ? orderedPositionBoxes : activeConstraintBoxes,
+            userReferencePosition: userReferencePosition,
+            preferFlat: settings.key.prefersFlats
+        )
+    }
+
+    var currentGuideToneRoutes: [GuideToneRoute] {
+        GuideToneRouteEngine.routes(
+            bars: bars,
+            instrument: settings.instrument,
+            selectedBoxes: activeConstraintBoxes.isEmpty ? orderedPositionBoxes : activeConstraintBoxes,
+            preferFlat: settings.key.prefersFlats
+        )
+    }
+
+    var currentChordComparison: ChordComparisonResult {
+        ChordComparisonEngine.compare(
+            currentBar: activeBar,
+            nextBar: nextBar,
+            preferFlat: settings.key.prefersFlats
+        )
+    }
+
+    var currentApproachSequence: [ApproachNoteStep] {
+        let res = currentTargetResolution
+        guard let targetPos = res.primaryCandidate?.targetPosition else { return [] }
+        let scalePCs = activeContext.primaryPitchClasses.union(activeContext.secondaryPitchClasses)
+        return ApproachNoteEngine.sequence(
+            pattern: approachPattern,
+            target: targetPos,
+            scalePitchClasses: scalePCs,
+            instrument: settings.instrument,
+            preferFlat: settings.key.prefersFlats
+        )
+    }
+
+    func auditionReferenceNote() {
+        let pos = currentTargetResolution.referencePosition
+        targetPreviewPlayer.play(
+            midiNotes: [(pos.midiNote, 0.75)],
+            instrument: settings.instrument,
+            volume: Float(targetPreviewVolume / 100.0)
+        )
+    }
+
+    func auditionTargetNote() {
+        guard let cand = currentTargetResolution.primaryCandidate else { return }
+        targetPreviewPlayer.play(
+            midiNotes: [(cand.targetPosition.midiNote, 0.85)],
+            instrument: settings.instrument,
+            volume: Float(targetPreviewVolume / 100.0)
+        )
+    }
+
+    func auditionVoiceLeadingTransition() {
+        let res = currentTargetResolution
+        guard let cand = res.primaryCandidate else { return }
+        targetPreviewPlayer.play(
+            midiNotes: [
+                (res.referencePosition.midiNote, 0.55),
+                (cand.targetPosition.midiNote, 0.85)
+            ],
+            instrument: settings.instrument,
+            volume: Float(targetPreviewVolume / 100.0)
+        )
+    }
+
+    func auditionSelectedGuideToneRoute() {
+        let routes = currentGuideToneRoutes
+        guard !routes.isEmpty else { return }
+        let safeIdx = min(max(selectedGuideToneRouteIndex, 0), routes.count - 1)
+        let notes = routes[safeIdx].steps.map { ($0.position.midiNote, 0.65) }
+        targetPreviewPlayer.play(
+            midiNotes: notes,
+            instrument: settings.instrument,
+            volume: Float(targetPreviewVolume / 100.0)
+        )
+    }
+
+    func auditionApproachSequence() {
+        let seq = currentApproachSequence
+        guard !seq.isEmpty else { return }
+        let notes = seq.enumerated().map { idx, step in
+            (step.position.midiNote, idx == seq.count - 1 ? 0.75 : 0.28)
+        }
+        targetPreviewPlayer.play(
+            midiNotes: notes,
+            instrument: settings.instrument,
+            volume: Float(targetPreviewVolume / 100.0)
         )
     }
 

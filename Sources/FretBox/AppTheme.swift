@@ -210,10 +210,13 @@ struct AppTheme {
     }
 
     var chordFillActive: Color {
-        isDark ? Color(hex: 0xE4EBEF) : DS.Palette.targetGold
+        isDark ? Color(hex: 0xE4EBEF) : Color(hex: 0x24343D)
+    }
+    var chordTextActive: Color {
+        isDark ? Color(hex: 0x101C22) : Color.white
     }
     var chordFillDimmed: Color {
-        isDark ? Color(hex: 0x58656C) : DS.Palette.targetGold.opacity(0.45)
+        isDark ? Color(hex: 0x58656C) : Color(hex: 0x8FA0A8)
     }
     var chordStrokeDimmed: Color {
         isDark ? Color(red: 0.75, green: 0.62, blue: 0.24) : Color(red: 0.72, green: 0.60, blue: 0.25)
