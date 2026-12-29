@@ -39,6 +39,8 @@ struct PracticeHistoryDashboardView: View {
     @State private var selectedDayKey: String? = nil
     @State private var showCircleOfFifths: Bool = true
     @State private var showDeleteAllConfirm: Bool = false
+    @State private var editingMemoSessionID: UUID? = nil
+    @State private var editingMemoDraft: String = ""
 
     private var theme: AppTheme { AppTheme(colorScheme: colorScheme) }
 
@@ -78,6 +80,26 @@ struct PracticeHistoryDashboardView: View {
                 Spacer()
                 Button("閉じる (Esc)") { dismiss() }
                     .keyboardShortcut(.cancelAction)
+            }
+
+            // F4-01 / F4-02: Explicit Error Banner (zero silent data loss, Retry + Generational Backup Restore)
+            if let err = state.historyStoreError {
+                HStack(spacing: 10) {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .foregroundStyle(DS.Palette.dangerCoral)
+                    Text(err)
+                        .font(.system(size: 11.5, weight: .semibold))
+                        .foregroundStyle(DS.Palette.dangerCoral)
+                    Spacer()
+                    Button("再読込") { state.reloadPracticeHistoryChecked() }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                    Button("バックアップ復元") { state.restoreLatestGenerationalBackup() }
+                        .buttonStyle(.borderedProminent)
+                        .controlSize(.small)
+                }
+                .padding(8)
+                .background(RoundedRectangle(cornerRadius: 6).fill(DS.Palette.dangerCoral.opacity(0.14)))
             }
 
             // Period & Tab Bar
@@ -468,46 +490,100 @@ struct PracticeHistoryDashboardView: View {
     }
 
     private func sessionRowCard(_ s: PracticeSessionRecord) -> some View {
-        HStack(spacing: 10) {
-            VStack(alignment: .leading, spacing: 3) {
-                HStack(spacing: 6) {
-                    Text(PracticeHistoryAnalytics.dayKey(for: s.startedAt))
-                        .font(.system(size: 10.5, weight: .bold, design: .monospaced))
-                        .foregroundStyle(theme.accentMint)
-                    Text("\(s.instrument.displayName) • \(s.practiceMode.displayName)")
-                        .font(.system(size: 12, weight: .bold))
-                    Text("Key \(s.key.displayName(preferFlat: s.key.prefersFlats)) \(s.scale.shortName)")
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(theme.targetGold)
-                    Text(s.completionStatus.displayName)
-                        .font(.system(size: 9.5, weight: .semibold))
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 1)
-                        .background(Capsule().fill(theme.elevatedBackground))
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 10) {
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack(spacing: 6) {
+                        Text(PracticeHistoryAnalytics.dayKey(for: s.startedAt))
+                            .font(.system(size: 10.5, weight: .bold, design: .monospaced))
+                            .foregroundStyle(theme.accentMint)
+                        Text("\(s.instrument.displayName) • \(s.practiceMode.displayName)")
+                            .font(.system(size: 12, weight: .bold))
+                        Text("Key \(s.key.displayName(preferFlat: s.key.prefersFlats)) \(s.scale.shortName)")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(theme.targetGold)
+                        Text(s.completionStatus.displayName)
+                            .font(.system(size: 9.5, weight: .semibold))
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 1)
+                            .background(Capsule().fill(theme.elevatedBackground))
+                    }
+                    Text(String(format: "稼働 %.1f分 / 総経過 %.1f分 • %d→%d BPM • %@",
+                                s.activeSessionSeconds / 60.0,
+                                s.totalElapsedSeconds / 60.0,
+                                s.startBPM, s.endBPM,
+                                s.positionDescription))
+                        .font(.system(size: 10.5, design: .monospaced))
+                        .foregroundStyle(theme.secondaryText)
                 }
-                Text(String(format: "稼働 %.1f分 / 総経過 %.1f分 • %d→%d BPM • %@ • 自己評価: %@",
-                            s.activeSessionSeconds / 60.0,
-                            s.totalElapsedSeconds / 60.0,
-                            s.startBPM, s.endBPM,
-                            s.positionDescription,
-                            s.selfRating.map { "★\($0)" } ?? "未入力"))
-                    .font(.system(size: 10.5, design: .monospaced))
-                    .foregroundStyle(theme.secondaryText)
-            }
-            Spacer()
-            Button("この条件で再開") {
-                state.resumePracticeFromHistory(s)
-            }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.small)
+                Spacer()
+                Button("この条件で再開") {
+                    state.resumePracticeFromHistory(s)
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.small)
 
-            Button(role: .destructive) {
-                state.deleteHistorySession(id: s.id)
-            } label: {
-                Image(systemName: "trash")
+                Button(role: .destructive) {
+                    state.deleteHistorySession(id: s.id)
+                } label: {
+                    Image(systemName: "trash")
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
             }
-            .buttonStyle(.bordered)
-            .controlSize(.small)
+
+            // F4-03: Inline Self-Rating (set/change/clear to nil) & Memo Editor persisted directly to JSON
+            HStack(spacing: 8) {
+                Text("自己評価:")
+                    .font(.system(size: 10.5, weight: .semibold))
+                    .foregroundStyle(theme.secondaryText)
+                ForEach(1...5, id: \.self) { star in
+                    Button {
+                        let nextVal: Int? = (s.selfRating == star) ? nil : star
+                        state.updateHistorySessionRating(id: s.id, rating: nextVal)
+                    } label: {
+                        Image(systemName: (s.selfRating ?? 0) >= star ? "star.fill" : "star")
+                            .font(.system(size: 11))
+                            .foregroundStyle(theme.targetGold)
+                    }
+                    .buttonStyle(.plain)
+                }
+                Text(s.selfRating.map { "\($0)/5" } ?? "未入力")
+                    .font(.system(size: 10, design: .monospaced))
+                    .foregroundStyle(s.selfRating == nil ? theme.secondaryText : theme.targetGold)
+
+                Divider().frame(height: 12)
+
+                if editingMemoSessionID == s.id {
+                    TextField("メモを入力…", text: $editingMemoDraft)
+                        .textFieldStyle(.roundedBorder)
+                        .font(.system(size: 11))
+                    Button("保存") {
+                        state.updateHistorySessionMemo(id: s.id, memo: editingMemoDraft)
+                        editingMemoSessionID = nil
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.mini)
+                    Button("削除") {
+                        state.updateHistorySessionMemo(id: s.id, memo: nil)
+                        editingMemoSessionID = nil
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.mini)
+                } else {
+                    Text(s.memo ?? "メモなし")
+                        .font(.system(size: 10.5))
+                        .foregroundStyle(s.memo == nil ? theme.secondaryText.opacity(0.7) : theme.primaryText)
+                        .lineLimit(1)
+                    Spacer()
+                    Button(s.memo == nil ? "メモ追加" : "メモ編集") {
+                        editingMemoDraft = s.memo ?? ""
+                        editingMemoSessionID = s.id
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.mini)
+                }
+            }
         }
         .padding(10)
         .background(

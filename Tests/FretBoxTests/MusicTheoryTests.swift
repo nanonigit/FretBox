@@ -2266,4 +2266,76 @@ struct MusicTheoryTests {
         // Formula-injection guard: leading '=' prefixed with apostrophe while preserving multiline Japanese & emoji!
         #expect(parsed[1][25] == "'\(trickyMemo)")
     }
+
+    @Test("F4-03 & F4-06: Self-rating (set/change/clear to nil), memo CRUD & 13-field PracticeResumeSnapshot persist & reload accurately")
+    func f403AndF406RatingMemoAndFullResumePersistence() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("FretBox_F403_F406_\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let store = PracticeHistoryStore(directoryURL: dir)
+
+        let snap = PracticeResumeSnapshot(
+            positionBoxes: [PositionBox(startFret: 5, endFret: 8), PositionBox(startFret: 12, endFret: 15)],
+            selectedBoxIndex: 1,
+            loopBarRange: 2...6,
+            activeConstraints: [.noRoot, .guideTonesOnly],
+            callAndResponseConfig: CallAndResponseConfig(practiceType: .variation, listenBars: 4, playBars: 4, restBars: 1, totalCycles: 6, infiniteLoop: false, countInEnabled: true)
+        )
+        let now = Date()
+        var rec = PracticeSessionRecord(
+            startedAt: now,
+            endedAt: now.addingTimeInterval(300),
+            instrument: .bass,
+            practiceMode: .chordChanges,
+            routineName: "5分クイック練習",
+            key: .eFlat,
+            scale: .dorian,
+            progression: .bluesMinor,
+            startBPM: 96,
+            endBPM: 112,
+            positionDescription: "12–15F",
+            targetRule: .voiceLeading,
+            hintLevel: .guideTones,
+            taskTitle: "Guide Tone Landing",
+            loopCount: 5,
+            totalElapsedSeconds: 300,
+            activeSessionSeconds: 300,
+            selfRating: nil,
+            memo: nil,
+            completionStatus: .completed,
+            resumeSnapshot: snap
+        )
+        _ = try store.finalizeWithCheckpointVerification(rec)
+
+        // Reload 1: Verify default nil rating & full 13-field structured resume snapshot
+        var reloaded = PracticeHistoryStore(directoryURL: dir).loadSessions()
+        #expect(reloaded.count == 1)
+        #expect(reloaded[0].selfRating == nil)
+        #expect(reloaded[0].memo == nil)
+        #expect(reloaded[0].resumeSnapshot == snap)
+        #expect(reloaded[0].resumeSnapshot?.loopBarRange == 2...6)
+
+        // Update rating -> 4 & add memo -> verify fresh JSON reload
+        rec.selfRating = 4
+        rec.memo = "3度着地がスムーズになった"
+        _ = try store.saveOrUpdate(rec)
+        reloaded = PracticeHistoryStore(directoryURL: dir).loadSessions()
+        #expect(reloaded[0].selfRating == 4)
+        #expect(reloaded[0].memo == "3度着地がスムーズになった")
+
+        // Change rating -> 5 & edit memo -> verify fresh JSON reload
+        rec.selfRating = 5
+        rec.memo = "12-15Fでも安定"
+        _ = try store.saveOrUpdate(rec)
+        reloaded = PracticeHistoryStore(directoryURL: dir).loadSessions()
+        #expect(reloaded[0].selfRating == 5)
+        #expect(reloaded[0].memo == "12-15Fでも安定")
+
+        // Clear rating -> nil & delete memo -> verify fresh JSON reload
+        rec.selfRating = nil
+        rec.memo = nil
+        _ = try store.saveOrUpdate(rec)
+        reloaded = PracticeHistoryStore(directoryURL: dir).loadSessions()
+        #expect(reloaded[0].selfRating == nil)
+        #expect(reloaded[0].memo == nil)
+    }
 }

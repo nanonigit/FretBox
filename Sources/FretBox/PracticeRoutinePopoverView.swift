@@ -101,6 +101,12 @@ struct PracticeRoutinePopoverView: View {
                             Text(summary.selfRating.map { "\($0)/5" } ?? "未入力")
                                 .font(DS.Typography.caption(textScale, weight: .bold))
                                 .foregroundStyle(summary.selfRating == nil ? theme.secondaryText : theme.targetGold)
+                            if summary.selfRating != nil {
+                                Button("解除") { state.setRoutineSelfRating(nil) }
+                                    .font(DS.Typography.caption(textScale))
+                                    .buttonStyle(.plain)
+                                    .foregroundStyle(theme.secondaryText)
+                            }
                             Spacer()
                             Button("閉じる") { state.lastRoutineSummary = nil }
                                 .font(DS.Typography.caption(textScale))
