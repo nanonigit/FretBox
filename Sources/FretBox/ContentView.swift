@@ -217,12 +217,15 @@ struct ContentView: View {
                         emphasizeChords: state.practiceMode == .chordChanges || state.practiceMode == .freeImprov
                     )
 
-                    // Region 4: Pinned Fretboard Centerpiece (Expanded in Free / Position / Memory modes)
-                    fretboardCenterpieceCard
+                    // Region 4 & 5: Dynamic space allocation per practice mode (Wave B09)
+                    let tabTakesPriority = (state.practiceMode == .phraseTraining)
+                        || (state.practiceMode == .freeImprov && state.freeImprovShowTab)
 
-                    // Region 5: Mode-Tailored Practice Area (B05 / B07 / B08)
+                    fretboardCenterpieceCard
+                        .frame(maxWidth: .infinity, maxHeight: tabTakesPriority ? nil : .infinity)
+
                     ModePracticeAreaView(state: state)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .frame(maxWidth: .infinity, maxHeight: tabTakesPriority ? .infinity : nil)
                 }
                 .padding(.horizontal, DS.Spacing.lg)
                 .padding(.vertical, 6)
@@ -337,9 +340,8 @@ struct ContentView: View {
                 }
             }
 
-            let isExpandedFretboard = (state.practiceMode == .freeImprov && !state.freeImprovShowTab)
-                || state.practiceMode == .positionTraining
-                || state.practiceMode == .memoryTraining
+            let isExpandedFretboard = !((state.practiceMode == .phraseTraining)
+                || (state.practiceMode == .freeImprov && state.freeImprovShowTab))
             FretboardView(state: state, expanded: isExpandedFretboard)
         }
         .padding(.horizontal, DS.Spacing.md)

@@ -177,6 +177,7 @@ final class AppState {
     }
     var memoryRevealAnswer: Bool = false
     var freeImprovShowTab: Bool = false
+    var positionZoomEnabled: Bool = false
     var lastPresetID: String? = nil {
         didSet {
             guard !isRestoringState else { return }
@@ -334,8 +335,14 @@ final class AppState {
         if ProcessInfo.processInfo.arguments.contains("--verify-light") {
             self.settings.themeMode = .light
         }
+        if ProcessInfo.processInfo.arguments.contains("--verify-dark") {
+            self.settings.themeMode = .dark
+        }
         if ProcessInfo.processInfo.arguments.contains("--verify-bass") {
             self.settings.instrument = .bass
+        }
+        if ProcessInfo.processInfo.arguments.contains("--verify-guitar") {
+            self.settings.instrument = .guitar
         }
         if ProcessInfo.processInfo.arguments.contains("--verify-blues") {
             self.settings.progression = .bluesMinor
@@ -356,6 +363,14 @@ final class AppState {
         }
         if ProcessInfo.processInfo.arguments.contains("--open-quickstart") {
             self.showQuickStartPopover = true
+        }
+        if ProcessInfo.processInfo.arguments.contains("--verify-memory-blank") {
+            self.practiceMode = .memoryTraining
+            self.memoryHintLevel = .blank
+            self.memoryRevealAnswer = false
+        }
+        if ProcessInfo.processInfo.arguments.contains("--verify-zoom") {
+            self.positionZoomEnabled = true
         }
         isRestoringState = false
 

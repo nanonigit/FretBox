@@ -23,22 +23,25 @@ struct FretboardView: View {
     private let labelColumnWidth: CGFloat = 34
 
     var body: some View {
-        let fretNumberHeight: CGFloat = ceil(16 * textScale)
-        let isCompactForPhrase = (state.practiceMode == .phraseTraining)
+        let fretNumberHeight: CGFloat = ceil(18 * textScale)
+        let isCompactForPhrase = (state.practiceMode == .phraseTraining) || (state.practiceMode == .freeImprov && state.freeImprovShowTab)
         let baseHeight: CGFloat = state.settings.instrument == .guitar
-            ? (expanded ? 256 : (isCompactForPhrase ? 184 : 210))
-            : (expanded ? 196 : (isCompactForPhrase ? 148 : 160))
-        let cardHeight: CGFloat = baseHeight + fretNumberHeight
+            ? (expanded ? 280 : (isCompactForPhrase ? 182 : 210))
+            : (expanded ? 220 : (isCompactForPhrase ? 148 : 160))
 
         VStack(alignment: .leading, spacing: 6) {
             GeometryReader { geo in
-                let maxFret = state.settings.fretRange.resolvedMaxFret(availableWidth: geo.size.width)
-                let fretCount = maxFret + 1
+                let zoomBox = state.positionZoomEnabled ? (state.activeConstraintBoxes.first ?? state.orderedPositionBoxes.first) : nil
+                let fullMaxFret = state.settings.fretRange.resolvedMaxFret(availableWidth: geo.size.width)
+                let startFret = zoomBox.map { max(0, $0.startFret - 1) } ?? 0
+                let endFret = zoomBox.map { min(22, $0.endFret + 1) } ?? fullMaxFret
+                let fretCount = max(endFret - startFret + 1, 1)
                 let boardWidth = max(geo.size.width - labelColumnWidth - 8, 200)
                 let cellWidth = boardWidth / CGFloat(fretCount)
                 let stringCount = state.settings.instrument.stringCount
-                let availableForStrings = max(geo.size.height - fretNumberHeight - 24, CGFloat(stringCount) * 24)
-                let rowHeight = min(availableForStrings / CGFloat(stringCount), 38)
+                let availableForStrings = max(geo.size.height - fretNumberHeight - 16, CGFloat(stringCount) * 24)
+                let maxRowH: CGFloat = expanded ? 58 : 38
+                let rowHeight = min(availableForStrings / CGFloat(stringCount), maxRowH)
                 let boardHeight = rowHeight * CGFloat(stringCount)
 
                 VStack(spacing: 4) {
@@ -47,7 +50,7 @@ struct FretboardView: View {
                         VStack(spacing: 0) {
                             ForEach(0..<stringCount, id: \.self) { sIdx in
                                 Text("\(sIdx + 1)弦")
-                                    .font(.system(size: 11 * textScale, weight: .semibold))
+                                    .font(.system(size: (expanded ? 12.5 : 11) * textScale, weight: .semibold))
                                     .foregroundStyle(theme.secondaryText)
                                     .frame(width: labelColumnWidth, height: rowHeight)
                             }
@@ -58,6 +61,7 @@ struct FretboardView: View {
                             // 1. Fret wires, nut, inlays, strings
                             fretboardGrid(
                                 stringCount: stringCount,
+                                startFret: startFret,
                                 fretCount: fretCount,
                                 cellWidth: cellWidth,
                                 rowHeight: rowHeight,
@@ -67,22 +71,25 @@ struct FretboardView: View {
 
                             // 2. Draft drag selection box
                             if let dStart = draftStartFret, let dEnd = draftEndFret {
-                                let lo = min(dStart, dEnd)
-                                let hi = max(dStart, dEnd)
-                                RoundedRectangle(cornerRadius: 4)
-                                    .fill(Color.blue.opacity(0.14))
-                                    .overlay(
-                                        RoundedRectangle(cornerRadius: 4)
-                                            .stroke(Color.blue, style: StrokeStyle(lineWidth: 2, dash: [5, 3]))
-                                    )
-                                    .frame(width: CGFloat(hi - lo + 1) * cellWidth, height: boardHeight)
-                                    .offset(x: CGFloat(lo) * cellWidth, y: 0)
-                                    .allowsHitTesting(false)
+                                let lo = max(startFret, min(dStart, dEnd))
+                                let hi = min(endFret, max(dStart, dEnd))
+                                if hi >= lo {
+                                    RoundedRectangle(cornerRadius: 4)
+                                        .fill(Color.blue.opacity(0.14))
+                                        .overlay(
+                                            RoundedRectangle(cornerRadius: 4)
+                                                .stroke(Color.blue, style: StrokeStyle(lineWidth: 2, dash: [5, 3]))
+                                        )
+                                        .frame(width: CGFloat(hi - lo + 1) * cellWidth, height: boardHeight)
+                                        .offset(x: CGFloat(lo - startFret) * cellWidth, y: 0)
+                                        .allowsHitTesting(false)
+                                }
                             }
 
                             // 3. Note markers
                             noteMarkersLayer(
                                 stringCount: stringCount,
+                                startFret: startFret,
                                 fretCount: fretCount,
                                 cellWidth: cellWidth,
                                 rowHeight: rowHeight
@@ -91,9 +98,9 @@ struct FretboardView: View {
 
                             // 3.5. Live lick preview active note pulse rings
                             if state.isPreviewingLick && !state.activeLickNotes.isEmpty {
-                                let pulseSize = min(min(cellWidth * 0.92, rowHeight * 0.92), 34.0)
+                                let pulseSize = min(min(cellWidth * 0.92, rowHeight * 0.92), expanded ? 40.0 : 34.0)
                                 ForEach(Array(state.activeLickNotes.enumerated()), id: \.offset) { _, pos in
-                                    if pos.stringIndex >= 0 && pos.stringIndex < stringCount && pos.fret >= 0 && pos.fret <= maxFret {
+                                    if pos.stringIndex >= 0 && pos.stringIndex < stringCount && pos.fret >= startFret && pos.fret <= endFret {
                                         Circle()
                                             .fill(Color.orange.opacity(0.28))
                                             .overlay(
@@ -103,7 +110,7 @@ struct FretboardView: View {
                                             .shadow(color: Color.orange.opacity(0.85), radius: 6)
                                             .frame(width: pulseSize, height: pulseSize)
                                             .position(
-                                                x: (CGFloat(pos.fret) + 0.5) * cellWidth,
+                                                x: (CGFloat(pos.fret - startFret) + 0.5) * cellWidth,
                                                 y: (CGFloat(pos.stringIndex) + 0.5) * rowHeight
                                             )
                                             .transition(.scale(scale: 0.75).combined(with: .opacity))
@@ -116,13 +123,14 @@ struct FretboardView: View {
                             // 4. Existing interactive PositionBoxes (numbered ①②③... by startFret)
                             let hasBoxSelection = (state.boxSelectionMode != .allPositions)
                             ForEach(Array(state.orderedPositionBoxes.enumerated()), id: \.element.id) { idx, box in
-                                if box.startFret <= maxFret {
+                                if box.endFret >= startFret && box.startFret <= endFret {
                                     positionBoxOverlay(
                                         box: box,
                                         numberLabel: PositionBox.circledNumber(for: idx),
                                         isSelected: state.isBoxHighlighted(box.id),
                                         isDimmed: hasBoxSelection && !state.isBoxHighlighted(box.id),
-                                        maxFret: maxFret,
+                                        startFret: startFret,
+                                        maxFret: endFret,
                                         cellWidth: cellWidth,
                                         boardHeight: boardHeight
                                     )
@@ -136,15 +144,15 @@ struct FretboardView: View {
                             DragGesture(minimumDistance: 6, coordinateSpace: .local)
                                 .onChanged { value in
                                     guard resizingBoxID == nil else { return }
-                                    let startF = fretIndex(atX: value.startLocation.x, cellWidth: cellWidth, maxFret: maxFret)
-                                    let currF = fretIndex(atX: value.location.x, cellWidth: cellWidth, maxFret: maxFret)
+                                    let startF = startFret + fretIndex(atX: value.startLocation.x, cellWidth: cellWidth, maxFret: fretCount - 1)
+                                    let currF = startFret + fretIndex(atX: value.location.x, cellWidth: cellWidth, maxFret: fretCount - 1)
                                     draftStartFret = startF
                                     draftEndFret = currF
                                 }
                                 .onEnded { value in
                                     guard resizingBoxID == nil else { return }
-                                    let startF = fretIndex(atX: value.startLocation.x, cellWidth: cellWidth, maxFret: maxFret)
-                                    let endF = fretIndex(atX: value.location.x, cellWidth: cellWidth, maxFret: maxFret)
+                                    let startF = startFret + fretIndex(atX: value.startLocation.x, cellWidth: cellWidth, maxFret: fretCount - 1)
+                                    let endF = startFret + fretIndex(atX: value.location.x, cellWidth: cellWidth, maxFret: fretCount - 1)
                                     draftStartFret = nil
                                     draftEndFret = nil
                                     state.addPositionBox(startFret: startF, endFret: endF)
@@ -155,19 +163,19 @@ struct FretboardView: View {
                     // Fret numbers row
                     HStack(spacing: 0) {
                         Spacer().frame(width: labelColumnWidth)
-                        ForEach(0..<fretCount, id: \.self) { fret in
+                        ForEach(startFret...endFret, id: \.self) { fret in
                             Text("\(fret)")
-                                .font(.system(size: 11 * textScale, weight: inlayFrets.contains(fret) ? .bold : .medium))
+                                .font(.system(size: (expanded ? 12.5 : 11) * textScale, weight: inlayFrets.contains(fret) ? .bold : .medium))
                                 .foregroundStyle(inlayFrets.contains(fret) ? theme.primaryText : theme.secondaryText)
                                 .frame(width: cellWidth, height: fretNumberHeight)
                         }
                     }
                 }
-                .padding(.vertical, 6)
+                .padding(.vertical, 4)
                 .padding(.trailing, 8)
                 .frame(width: geo.size.width, height: geo.size.height, alignment: .center)
             }
-            .frame(height: cardHeight)
+            .frame(minHeight: baseHeight + fretNumberHeight, maxHeight: expanded ? .infinity : baseHeight + fretNumberHeight)
 
             Divider()
                 .opacity(0.65)
@@ -207,6 +215,36 @@ struct FretboardView: View {
                 }
                 .help("指板上の表記を「度数（R, ♭3, 5…）」と「音名（E, G, B…）」で切替")
 
+                // Position Zoom toggle (B10: enlarge selected position box while keeping full 22F available)
+                if !state.orderedPositionBoxes.isEmpty {
+                    let zoomOn = state.positionZoomEnabled
+                    Button {
+                        withAnimation(.easeInOut(duration: DS.Duration.fast)) {
+                            state.positionZoomEnabled.toggle()
+                        }
+                    } label: {
+                        HStack(spacing: 3) {
+                            Image(systemName: zoomOn ? "minus.magnifyingglass" : "plus.magnifyingglass")
+                                .font(.system(size: 10 * textScale, weight: .semibold))
+                            Text(zoomOn ? "全22Fへ戻す" : "囲みを拡大")
+                                .font(.system(size: 10.5 * textScale, weight: zoomOn ? .bold : .medium))
+                        }
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 3)
+                        .background(
+                            RoundedRectangle(cornerRadius: 4)
+                                .fill(zoomOn ? theme.controlSelectedBackground : theme.controlBackground)
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 4)
+                                        .stroke(zoomOn ? theme.accentMint : theme.controlBorder, lineWidth: 1)
+                                )
+                        )
+                        .foregroundStyle(zoomOn ? theme.controlSelectedForeground : theme.primaryText)
+                    }
+                    .buttonStyle(.plain)
+                    .help("選択中のポジション囲みを拡大表示（全22Fへいつでも復帰可能）")
+                }
+
                 // Memorization Mode (hide non-roots right alongside the fretboard it affects)
                 let hideOn = state.settings.hideNonRoots
                 Button {
@@ -241,6 +279,7 @@ struct FretboardView: View {
     @ViewBuilder
     private func fretboardGrid(
         stringCount: Int,
+        startFret: Int,
         fretCount: Int,
         cellWidth: CGFloat,
         rowHeight: CGFloat,
@@ -249,28 +288,31 @@ struct FretboardView: View {
     ) -> some View {
         Canvas { context, _ in
             // Inlay dots
-            for fret in 1..<fretCount where inlayFrets.contains(fret) {
-                let cx = (CGFloat(fret) + 0.5) * cellWidth
+            for offset in 0..<fretCount {
+                let fret = startFret + offset
+                guard inlayFrets.contains(fret) else { continue }
+                let cx = (CGFloat(offset) + 0.5) * cellWidth
                 let dotColor = theme.inlayDot
+                let r: CGFloat = expanded ? 6.0 : 5.0
                 if fret == 12 {
                     let y1 = boardHeight * 0.30
                     let y2 = boardHeight * 0.70
-                    context.fill(Path(ellipseIn: CGRect(x: cx - 5, y: y1 - 5, width: 10, height: 10)), with: .color(dotColor))
-                    context.fill(Path(ellipseIn: CGRect(x: cx - 5, y: y2 - 5, width: 10, height: 10)), with: .color(dotColor))
+                    context.fill(Path(ellipseIn: CGRect(x: cx - r, y: y1 - r, width: r * 2, height: r * 2)), with: .color(dotColor))
+                    context.fill(Path(ellipseIn: CGRect(x: cx - r, y: y2 - r, width: r * 2, height: r * 2)), with: .color(dotColor))
                 } else {
                     let cy = boardHeight * 0.5
-                    context.fill(Path(ellipseIn: CGRect(x: cx - 5, y: cy - 5, width: 10, height: 10)), with: .color(dotColor))
+                    context.fill(Path(ellipseIn: CGRect(x: cx - r, y: cy - r, width: r * 2, height: r * 2)), with: .color(dotColor))
                 }
             }
 
             // Fret wires (vertical lines)
-            for fret in 1...fretCount {
-                let x = CGFloat(fret) * cellWidth
+            for offset in 1...fretCount {
+                let actualFretAfterWire = startFret + offset
+                let x = CGFloat(offset) * cellWidth
                 var path = Path()
                 path.move(to: CGPoint(x: x, y: rowHeight * 0.5))
                 path.addLine(to: CGPoint(x: x, y: boardHeight - rowHeight * 0.5))
-                if fret == 1 {
-                    // Nut
+                if actualFretAfterWire == 1 {
                     context.stroke(path, with: .color(theme.nutColor), lineWidth: 3.5)
                 } else {
                     context.stroke(path, with: .color(theme.fretWireColor), lineWidth: 1.0)
@@ -281,7 +323,7 @@ struct FretboardView: View {
             for sIdx in 0..<stringCount {
                 let y = (CGFloat(sIdx) + 0.5) * rowHeight
                 var path = Path()
-                path.move(to: CGPoint(x: cellWidth * 0.5, y: y))
+                path.move(to: CGPoint(x: startFret == 0 ? cellWidth * 0.5 : 0, y: y))
                 path.addLine(to: CGPoint(x: boardWidth, y: y))
                 let thickness = 1.0 + CGFloat(sIdx) * 0.28
                 context.stroke(path, with: .color(theme.stringColor), lineWidth: thickness)
@@ -292,6 +334,7 @@ struct FretboardView: View {
     @ViewBuilder
     private func noteMarkersLayer(
         stringCount: Int,
+        startFret: Int,
         fretCount: Int,
         cellWidth: CGFloat,
         rowHeight: CGFloat
@@ -301,7 +344,7 @@ struct FretboardView: View {
         let allBoxes = state.settings.positionBoxes
         let boxesToHighlight = activeBoxes.isEmpty ? allBoxes : activeBoxes
         let hasBoxes = !boxesToHighlight.isEmpty
-        let badgeSize = min(min(cellWidth * 0.78, rowHeight * 0.78), 28.0)
+        let badgeSize = min(min(cellWidth * 0.80, rowHeight * 0.80), expanded ? 36.0 : 30.0)
 
         let isMemoryBlank = (state.practiceMode == .memoryTraining && !state.memoryRevealAnswer && state.memoryHintLevel == .blank)
         let nextTargetPC: PitchClass? = (state.practiceMode == .chordChanges && state.bars.count > 1 && !isMemoryBlank)
@@ -309,7 +352,8 @@ struct FretboardView: View {
             : nil
 
         ForEach(0..<stringCount, id: \.self) { sIdx in
-            ForEach(0..<fretCount, id: \.self) { fret in
+            ForEach(0..<fretCount, id: \.self) { offset in
+                let fret = startFret + offset
                 let pc = state.settings.instrument.pitchClass(stringIndex: sIdx, fret: fret)
                 let isInsideBox = !hasBoxes || boxesToHighlight.contains(where: { $0.contains(fret: fret) })
                 let outOfBoxOpacity: Double = (state.practiceMode == .positionTraining && hasBoxes && !isInsideBox) ? 0.18 : 1.0
@@ -321,7 +365,7 @@ struct FretboardView: View {
                         .frame(width: badgeSize + 6, height: badgeSize + 6)
                         .opacity(isInsideBox ? 0.95 : 0.35)
                         .position(
-                            x: (CGFloat(fret) + 0.5) * cellWidth,
+                            x: (CGFloat(offset) + 0.5) * cellWidth,
                             y: (CGFloat(sIdx) + 0.5) * rowHeight
                         )
                 }
@@ -330,7 +374,7 @@ struct FretboardView: View {
                     noteBadge(marker: marker, size: badgeSize, emphasized: isInsideBox)
                         .opacity(outOfBoxOpacity)
                         .position(
-                            x: (CGFloat(fret) + 0.5) * cellWidth,
+                            x: (CGFloat(offset) + 0.5) * cellWidth,
                             y: (CGFloat(sIdx) + 0.5) * rowHeight
                         )
                 }
@@ -426,7 +470,7 @@ struct FretboardView: View {
 
     @ViewBuilder
     private func noteBadge(marker: FretCellMarker, size: CGFloat, emphasized: Bool) -> some View {
-        let fontSize = min(max(size * 0.44 * textScale, 10), size * 0.62)
+        let fontSize = min(max(size * 0.48 * textScale, 11), size * 0.66)
         Group {
             if marker.isRoot {
                 RoundedRectangle(cornerRadius: 4)
@@ -491,13 +535,15 @@ struct FretboardView: View {
         numberLabel: String,
         isSelected: Bool,
         isDimmed: Bool,
+        startFret: Int,
         maxFret: Int,
         cellWidth: CGFloat,
         boardHeight: CGFloat
     ) -> some View {
+        let clampedStart = max(box.startFret, startFret)
         let clampedEnd = min(box.endFret, maxFret)
-        let xStart = CGFloat(box.startFret) * cellWidth
-        let width = max(CGFloat(clampedEnd - box.startFret + 1) * cellWidth, cellWidth)
+        let xStart = CGFloat(clampedStart - startFret) * cellWidth
+        let width = max(CGFloat(clampedEnd - clampedStart + 1) * cellWidth, cellWidth)
         let strokeColor = isSelected
             ? Color(red: 0.14, green: 0.72, blue: 1.0)
             : Color(red: 0.14, green: 0.42, blue: 0.86).opacity(isDimmed ? 0.48 : 1.0)

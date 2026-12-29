@@ -28,7 +28,7 @@ struct ModePracticeAreaView: View {
         }
         .padding(.horizontal, DS.Spacing.md)
         .padding(.vertical, DS.Spacing.sm)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .frame(maxWidth: .infinity, alignment: .topLeading)
         .background(
             RoundedRectangle(cornerRadius: DS.Radius.md)
                 .fill(theme.cardBackground)
@@ -48,7 +48,7 @@ struct ModePracticeAreaView: View {
                 .font(.system(size: 12 * textScale))
                 .foregroundStyle(color)
             Text(text)
-                .font(DS.Typography.body(textScale, weight: .medium))
+                .font(.system(size: 13.5 * textScale, weight: .semibold))
                 .foregroundStyle(theme.primaryText)
                 .lineLimit(2)
             Spacer(minLength: 4)
