@@ -21,6 +21,17 @@ struct FretBoxApp: App {
         WindowGroup("FretBox") {
             ContentView(state: appState)
                 .toolbar { ToolbarItem(placement: .navigation) { ProductIdentityHeader(product: .fret, japanese: true, compact: true) } }
+                .onChange(of: appState.showRhythmPerformancePanel) { _, _ in
+                    RhythmPerformancePanelController.shared.sync(state: appState)
+                }
+                .onChange(of: appState.rhythmPerformancePanelAlwaysOnTop) { _, _ in
+                    RhythmPerformancePanelController.shared.sync(state: appState)
+                }
+                .onAppear {
+                    if appState.showRhythmPerformancePanel {
+                        RhythmPerformancePanelController.shared.sync(state: appState)
+                    }
+                }
         }
         .windowStyle(.hiddenTitleBar)
         .defaultSize(width: 1280, height: 800)
@@ -121,6 +132,11 @@ struct FretBoxApp: App {
                     appState.executeKeyboardCommand(.toggleSettings)
                 }
                 .keyboardShortcut(",", modifiers: [.command])
+
+                Button(appState.showRhythmPerformancePanel ? "Rhythm Box パネルを閉じる" : "Rhythm Box パフォーマンスパネル") {
+                    appState.showRhythmPerformancePanel.toggle()
+                }
+                .keyboardShortcut("r", modifiers: [.command])
 
                 Button("ショートカット一覧") {
                     appState.executeKeyboardCommand(.showShortcutGuide)

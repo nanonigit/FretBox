@@ -42,6 +42,21 @@ struct RhythmBoxPopoverView: View {
                     }
                 }
                 Spacer()
+                // G6-06: Open Floating Performance Panel button
+                Button {
+                    state.showRhythmBoxPopover = false
+                    state.showRhythmPerformancePanel = true
+                } label: {
+                    Label("パネル", systemImage: "rectangle.on.rectangle")
+                        .font(.system(size: 10, weight: .semibold))
+                        .padding(.horizontal, 7)
+                        .frame(height: 22)
+                        .background(RoundedRectangle(cornerRadius: 5).fill(theme.controlBackground).overlay(RoundedRectangle(cornerRadius: 5).stroke(theme.controlBorder, lineWidth: 1)))
+                        .foregroundStyle(theme.primaryText)
+                }
+                .buttonStyle(.plain)
+                .help("別ウィンドウのパフォーマンスパネルで開く")
+
                 Toggle("ON", isOn: Binding(
                     get: { state.rhythmBoxConfig.isEnabled },
                     set: { enabled in state.setRhythmBoxEnabled(enabled) }
@@ -87,27 +102,31 @@ struct RhythmBoxPopoverView: View {
                 }
             }
 
-            // Variation A / B / C + Fill 1 / Fill 2
-            HStack(spacing: 10) {
+            // Variation A / B / C (with short pattern descriptions) + Fill 1 / Fill 2
+            HStack(spacing: 8) {
                 HStack(spacing: 4) {
-                    Text("Var")
-                        .font(.system(size: 10.5, weight: .semibold))
-                        .foregroundStyle(theme.secondaryText)
+                    let targetGenre = state.pendingRhythmPatternChange?.genre ?? state.activeRhythmGenre
                     ForEach(RhythmVariation.allCases) { v in
+                        let p = RhythmPatternLibrary.pattern(genre: targetGenre, variation: v)
                         let isActive = state.rhythmBoxConfig.isEnabled && state.activeRhythmVariation == v
                         let isQueued = state.pendingRhythmPatternChange?.variation == v
                         Button {
-                            state.selectRhythmBoxPattern(genre: state.pendingRhythmPatternChange?.genre ?? state.activeRhythmGenre, variation: v)
+                            state.selectRhythmBoxPattern(genre: targetGenre, variation: v)
                         } label: {
-                            Text(v.label)
-                                .font(.system(size: 11.5, weight: .bold, design: .monospaced))
-                                .frame(width: 28, height: 24)
-                                .background(
-                                    RoundedRectangle(cornerRadius: 5)
-                                        .fill(isActive ? theme.accentMint.opacity(0.24) : (isQueued ? theme.targetGold.opacity(0.24) : theme.controlBackground))
-                                        .overlay(RoundedRectangle(cornerRadius: 5).stroke(isActive ? theme.accentMint : (isQueued ? theme.targetGold : theme.controlBorder), lineWidth: 1.2))
-                                )
-                                .foregroundStyle(isActive ? theme.accentMint : (isQueued ? theme.targetGold : theme.primaryText))
+                            VStack(spacing: 0) {
+                                Text(v.label)
+                                    .font(.system(size: 11, weight: .bold, design: .monospaced))
+                                Text(p.shortDescription)
+                                    .font(.system(size: 8, weight: .medium))
+                                    .lineLimit(1)
+                            }
+                            .frame(width: 58, height: 28)
+                            .background(
+                                RoundedRectangle(cornerRadius: 5)
+                                    .fill(isActive ? theme.accentMint.opacity(0.24) : (isQueued ? theme.targetGold.opacity(0.24) : theme.controlBackground))
+                                    .overlay(RoundedRectangle(cornerRadius: 5).stroke(isActive ? theme.accentMint : (isQueued ? theme.targetGold : theme.controlBorder), lineWidth: 1.2))
+                            )
+                            .foregroundStyle(isActive ? theme.accentMint : (isQueued ? theme.targetGold : theme.primaryText))
                         }
                         .buttonStyle(.plain)
                     }

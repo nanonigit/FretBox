@@ -142,7 +142,7 @@ struct TransportBarView: View {
                 .buttonStyle(.plain)
                 .help("ノリ（イーブン / シャッフル）を切替")
 
-                // Wave G04: Compact Rhythm Box Popover Trigger (zero fretboard area loss!)
+                // Wave G04 / G6-06: Compact Rhythm Box Inline Controls (zero fretboard area loss!)
                 Button {
                     state.showRhythmBoxPopover.toggle()
                 } label: {
@@ -150,9 +150,11 @@ struct TransportBarView: View {
                         Image(systemName: state.pendingRhythmPatternChange != nil ? "clock.arrow.circlepath" : "waveform.path.ecg.rectangle")
                             .font(.system(size: 10.5 * textScale, weight: .bold))
                         Text(state.rhythmBoxConfig.isEnabled
-                             ? "\(state.activeRhythmGenre.shortName) \(state.activeRhythmVariation.label)"
+                             ? (state.pendingRhythmPatternChange.map { "\(state.activeRhythmGenre.shortName)→\($0.genre.shortName) \($0.variation.label)" }
+                                ?? "\(state.activeRhythmGenre.shortName) \(state.activeRhythmVariation.label)")
                              : "Rhythm Box")
                             .font(DS.Typography.caption(textScale, weight: state.rhythmBoxConfig.isEnabled ? .bold : .semibold))
+                            .lineLimit(1)
                     }
                     .padding(.horizontal, DS.Spacing.sm)
                     .frame(height: 24)
@@ -179,6 +181,69 @@ struct TransportBarView: View {
                     RhythmBoxPopoverView(state: state)
                         .preferredColorScheme(state.settings.themeMode.colorScheme)
                 }
+
+                // G6-06 Compact Mode Quick A/B/C & F1/F2 (shown inline when Rhythm Box is ON, zero height increase)
+                if state.rhythmBoxConfig.isEnabled {
+                    HStack(spacing: 2) {
+                        ForEach(RhythmVariation.allCases) { v in
+                            let isActive = state.activeRhythmVariation == v
+                            let isQueued = state.pendingRhythmPatternChange?.variation == v
+                            Button {
+                                state.selectRhythmBoxPattern(genre: state.pendingRhythmPatternChange?.genre ?? state.activeRhythmGenre, variation: v)
+                            } label: {
+                                Text(v.label)
+                                    .font(DS.Typography.mono(textScale, size: 10, weight: .bold))
+                                    .frame(width: 20, height: 24)
+                                    .background(
+                                        RoundedRectangle(cornerRadius: DS.Radius.xs)
+                                            .fill(isActive ? theme.accentMint.opacity(0.22) : (isQueued ? theme.targetGold.opacity(0.24) : theme.controlBackground))
+                                            .overlay(RoundedRectangle(cornerRadius: DS.Radius.xs).stroke(isActive ? theme.accentMint : (isQueued ? theme.targetGold : theme.controlBorder), lineWidth: DS.Border.hairline))
+                                    )
+                                    .foregroundStyle(isActive ? theme.accentMint : (isQueued ? theme.targetGold : theme.primaryText))
+                            }
+                            .buttonStyle(.plain)
+                        }
+
+                        ForEach(FillKind.allCases) { fk in
+                            let playing = state.rhythmFillState == .playing(fk)
+                            let queued = state.rhythmFillState == .queued(fk)
+                            Button {
+                                state.triggerRhythmFill(fk)
+                            } label: {
+                                Text(fk == .fill1 ? "F1" : "F2")
+                                    .font(DS.Typography.mono(textScale, size: 10, weight: .bold))
+                                    .frame(width: 24, height: 24)
+                                    .background(
+                                        RoundedRectangle(cornerRadius: DS.Radius.xs)
+                                            .fill(playing ? theme.accentMint.opacity(0.26) : (queued ? theme.targetGold.opacity(0.24) : theme.controlBackground))
+                                            .overlay(RoundedRectangle(cornerRadius: DS.Radius.xs).stroke(playing ? theme.accentMint : (queued ? theme.targetGold : theme.controlBorder), lineWidth: DS.Border.hairline))
+                                    )
+                                    .foregroundStyle(playing ? theme.accentMint : (queued ? theme.targetGold : theme.primaryText))
+                            }
+                            .buttonStyle(.plain)
+                            .disabled(!state.isPlaying)
+                            .opacity(state.isPlaying ? 1.0 : 0.5)
+                            .help(fk == .fill1 ? "Fill 1（次小節）" : "Fill 2（次小節）")
+                        }
+                    }
+                }
+
+                // G6-06 Floating Performance Panel Pop-out Button
+                Button {
+                    state.showRhythmPerformancePanel.toggle()
+                } label: {
+                    Image(systemName: "rectangle.on.rectangle")
+                        .font(.system(size: 10.5 * textScale, weight: .semibold))
+                        .frame(width: 24, height: 24)
+                        .background(
+                            RoundedRectangle(cornerRadius: DS.Radius.xs)
+                                .fill(state.showRhythmPerformancePanel ? theme.accentMint.opacity(0.22) : theme.controlBackground)
+                                .overlay(RoundedRectangle(cornerRadius: DS.Radius.xs).stroke(state.showRhythmPerformancePanel ? theme.accentMint : theme.controlBorder, lineWidth: DS.Border.hairline))
+                        )
+                        .foregroundStyle(state.showRhythmPerformancePanel ? theme.accentMint : theme.primaryText)
+                }
+                .buttonStyle(.plain)
+                .help("Rhythm Box パフォーマンスパネル（別ウィンドウ・常に最前面対応）")
             }
 
             Spacer(minLength: 4)
