@@ -1189,14 +1189,15 @@ final class AppState {
         )
     }
 
+    /// FIX-01 & FIX-04: Uses exact `Instrument.referenceRootMidi(for:)` and event-based onset/rest scheduling.
     func auditionRhythmExercise() {
-        let rootMidi = (settings.instrument == .bass ? 40 : 57) + activeBar.root.rawValue
-        let beatSec = 60.0 / Double(max(settings.bpm, 40))
-        let notes = selectedRhythmExercise.hitDurationsBeats.map { dur in
-            (midi: rootMidi, durationSec: max(dur * beatSec, 0.08))
-        }
-        targetPreviewPlayer.play(
-            midiNotes: notes,
+        let rootMidi = settings.instrument.referenceRootMidi(for: activeBar.root)
+        let rhythmEvents = selectedRhythmExercise.scheduledEvents(rootMidi: rootMidi)
+        let demoEvents = ScheduledDemoEvent.from(rhythmEvents: rhythmEvents)
+        targetPreviewPlayer.playScheduled(
+            events: demoEvents,
+            bpm: Double(settings.bpm),
+            windowBeats: 4.0,
             instrument: settings.instrument,
             volume: Float(targetPreviewVolume / 100.0)
         )
@@ -1206,6 +1207,7 @@ final class AppState {
         if callAndResponseEnabled {
             callAndResponseEnabled = false
             callAndResponseEngine.reset()
+            audioEngine.silenceDemo()
             showToast("Call & Response を終了しました")
         } else {
             callAndResponseEnabled = true
@@ -1214,13 +1216,18 @@ final class AppState {
                 togglePlayback()
             }
             if ev.shouldTriggerDemo {
-                triggerCallAndResponseDemo()
+                triggerCallAndResponseDemo(onNextBarBoundary: false)
+            } else if ev.enteredPhase == .countIn {
+                // Pre-schedule LISTEN demo on the exact audio sample of beat 1 after Count-In! (FIX-03)
+                triggerCallAndResponseDemo(onNextBarBoundary: true)
             }
             showToast("Call & Response 開始: \(callAndResponseConfig.practiceType.displayName)")
         }
     }
 
-    private func triggerCallAndResponseDemo() {
+    /// FIX-02 & FIX-03: Preserves single notes, double-stops/chords, rests, onsets, durations,
+    /// clips strictly to LISTEN bar window (zero spillover into PLAY), and schedules on BackingAudioEngine's shared clock.
+    private func triggerCallAndResponseDemo(onNextBarBoundary: Bool = false) {
         let advice = currentAdvice
         guard !advice.items.isEmpty else { return }
         let safeIdx = ((phraseTipIndex % advice.items.count) + advice.items.count) % advice.items.count
@@ -1231,16 +1238,17 @@ final class AppState {
             constrainedBoxes: activeConstraintBoxes
         ) ?? item.resolvedSteps(root: activeContext.root, instrument: settings.instrument)
         guard !steps.isEmpty else { return }
-        let beatSec = 60.0 / Double(max(settings.bpm, 40))
-        let notes: [(midi: Int, durationSec: Double)] = steps.compactMap { step -> (midi: Int, durationSec: Double)? in
-            guard let first = step.notes.first else { return nil }
-            return (midi: first.midiNote, durationSec: max(step.rhythm.beats * beatSec, 0.10))
-        }
-        guard !notes.isEmpty else { return }
-        targetPreviewPlayer.play(
-            midiNotes: notes,
+
+        let listenWindowBeats = Double(max(callAndResponseConfig.listenBars, 1)) * 4.0
+        let demoEvents = ScheduledDemoEvent.from(steps: steps, maxBeats: listenWindowBeats)
+        guard !demoEvents.isEmpty else { return }
+
+        audioEngine.scheduleDemo(
+            events: demoEvents,
+            windowBeats: listenWindowBeats,
             instrument: settings.instrument,
-            volume: Float(callAndResponseConfig.demoVolume / 100.0)
+            volume: Float(callAndResponseConfig.demoVolume / 100.0),
+            onNextBarBoundary: onNextBarBoundary
         )
     }
 
@@ -1319,8 +1327,11 @@ final class AppState {
         // Wave D02: Call & Response phase transition strictly on audio bar boundaries
         if callAndResponseEnabled {
             if let ev = callAndResponseEngine.advanceBar(config: callAndResponseConfig) {
+                if ev.enteredPhase == .play || ev.enteredPhase == .rest || ev.enteredPhase == .completed {
+                    audioEngine.silenceDemo()
+                }
                 if ev.shouldTriggerDemo {
-                    triggerCallAndResponseDemo()
+                    triggerCallAndResponseDemo(onNextBarBoundary: false)
                 }
                 if ev.didCompleteSession {
                     callAndResponseEnabled = false

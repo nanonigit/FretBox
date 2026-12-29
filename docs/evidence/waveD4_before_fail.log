@@ -1,0 +1,4 @@
+BEFORE FIX-01: Bass C midi=40 (pc=4, expected 0) -> FAIL
+BEFORE FIX-01: Guitar C midi=57 (pc=9, expected 0) -> FAIL
+BEFORE FIX-04: offbeats hitDurationsBeats=[0.5,1,1,1] has no leading rest -> starts at beat 0.0 instead of 0.5 -> FAIL
+BEFORE FIX-07: PracticeRoutineRunner.makeSummary() defaults selfRating=4 and clamps elapsedMinutes=max(..., 0.1) -> FAIL

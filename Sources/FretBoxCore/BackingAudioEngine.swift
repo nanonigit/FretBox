@@ -568,6 +568,10 @@ private final class SynthRenderState: @unchecked Sendable {
     var barSequenceIndex: Int = 0
     var currentSubdivision: Int = 0 // 0...15 (multiples of 4 = quarter-note beats 0..3)
 
+    // FIX-02 & FIX-03: Shared audio-clock polyphonic demo bank (zero MainActor hop, zero render-thread alloc)
+    let demoBank = PolyphonicDemoVoiceBank()
+    var pendingDemoPayload: (events: [ScheduledDemoEvent], windowBeats: Double, instrument: Instrument, volume: Float)? = nil
+
     // Keyboard 4-voice synth (Organ / Rhodes EP / Acoustic Piano) — used automatically when DLS sampler is unavailable
     var useFallbackKeyboardSynth: Bool = true
     var organPhases: [Double] = [0, 0, 0, 0]
@@ -849,6 +853,18 @@ private final class SynthRenderState: @unchecked Sendable {
             }
         }
 
+        if isQuarterBeat && beatIndex == 0, let payload = pendingDemoPayload {
+            demoBank.arm(
+                events: payload.events,
+                bpm: config.bpm,
+                windowBeats: payload.windowBeats,
+                instrument: payload.instrument,
+                volume: payload.volume,
+                sampleRate: sampleRate
+            )
+            pendingDemoPayload = nil
+        }
+
         // Notify UI on quarter-note beats
         if isQuarterBeat, let callback = onBeatCallback {
             let reportedBar = currentBarIndex
@@ -1041,6 +1057,12 @@ private final class SynthRenderState: @unchecked Sendable {
             }
         }
 
+        // FIX-02 & FIX-03: Mix shared-clock polyphonic demo bank (zero latency relative to backing bar!)
+        if demoBank.running {
+            let dOut = Double(demoBank.renderNextSample())
+            addPanned(dOut, pan: 0.10, left: &mixL, right: &mixR)
+        }
+
         // Soft saturation limiter (stereo)
         return (Float(tanh(mixL * 0.88)), Float(tanh(mixR * 0.88)))
     }
@@ -1116,11 +1138,46 @@ public final class BackingAudioEngine: @unchecked Sendable {
     public func stop() {
         stateLock.withLock { state in
             state.isPlaying = false
+            state.pendingDemoPayload = nil
+            state.demoBank.silenceImmediately()
             state.resetTransport(startingBar: 0)
         }
         stopAllSamplerNotes()
         if engine.isRunning {
             engine.pause()
+        }
+    }
+
+    /// FIX-02 & FIX-03: Schedules polyphonic demo events on the shared backing audio clock.
+    /// When `onNextBarBoundary` is true, arms on the exact sample of beat 1 of the next bar (<= 1 sample error).
+    public func scheduleDemo(
+        events: [ScheduledDemoEvent],
+        windowBeats: Double,
+        instrument: Instrument,
+        volume: Float,
+        onNextBarBoundary: Bool = false
+    ) {
+        stateLock.withLock { state in
+            if onNextBarBoundary {
+                state.pendingDemoPayload = (events, windowBeats, instrument, volume)
+            } else {
+                state.pendingDemoPayload = nil
+                state.demoBank.arm(
+                    events: events,
+                    bpm: state.config.bpm,
+                    windowBeats: windowBeats,
+                    instrument: instrument,
+                    volume: volume,
+                    sampleRate: state.sampleRate
+                )
+            }
+        }
+    }
+
+    public func silenceDemo() {
+        stateLock.withLock { state in
+            state.pendingDemoPayload = nil
+            state.demoBank.silenceImmediately()
         }
     }
 
@@ -1688,8 +1745,12 @@ private final class TargetPreviewRenderState: @unchecked Sendable {
     var volume: Float = 0.75
     var isBass: Bool = false
     var isPlaying: Bool = false
+    let polyBank = PolyphonicDemoVoiceBank()
+    var usePolyBank: Bool = false
 
     func start(notes: [(midi: Int, durationSec: Double)], instrument: Instrument, volume: Float) {
+        self.usePolyBank = false
+        self.polyBank.silenceImmediately()
         self.volume = min(max(volume, 0.0), 1.0)
         self.isBass = (instrument == .bass)
         self.queue = notes.map { ($0.midi, max(Int($0.durationSec * sampleRate), 800)) }
@@ -1698,7 +1759,23 @@ private final class TargetPreviewRenderState: @unchecked Sendable {
         self.isPlaying = !self.queue.isEmpty
     }
 
+    func startScheduled(events: [ScheduledDemoEvent], bpm: Double, windowBeats: Double, instrument: Instrument, volume: Float) {
+        self.isPlaying = false
+        self.usePolyBank = true
+        self.polyBank.arm(
+            events: events,
+            bpm: bpm,
+            windowBeats: windowBeats,
+            instrument: instrument,
+            volume: volume,
+            sampleRate: sampleRate
+        )
+    }
+
     func renderNextSample() -> Float {
+        if usePolyBank {
+            return polyBank.renderNextSample()
+        }
         guard isPlaying else { return 0 }
         if samplesRemainingInNote <= 0 {
             if currentIndex >= queue.count {
@@ -1779,6 +1856,25 @@ public final class TargetNotePreviewPlayer: @unchecked Sendable {
         return out
     }
 
+    /// FIX-01 & FIX-04: Plays event-based rhythm/polyphonic sequences with exact onset beats and leading rests.
+    public func playScheduled(
+        events: [ScheduledDemoEvent],
+        bpm: Double,
+        windowBeats: Double,
+        instrument: Instrument,
+        volume: Float
+    ) {
+        guard !events.isEmpty else { return }
+        configureIfNeeded()
+        lastPlayedMidiEvents = events.flatMap(\.midiNotes)
+        stateLock.withLock { state in
+            state.startScheduled(events: events, bpm: bpm, windowBeats: windowBeats, instrument: instrument, volume: volume)
+        }
+        if !engine.isRunning {
+            try? engine.start()
+        }
+    }
+
     public func setVolume(_ volume: Float) {
         stateLock.withLock { state in
             state.volume = min(max(volume, 0.0), 1.0)
@@ -1786,7 +1882,11 @@ public final class TargetNotePreviewPlayer: @unchecked Sendable {
     }
 
     public func stop() {
-        stateLock.withLock { $0.isPlaying = false }
+        stateLock.withLock {
+            $0.isPlaying = false
+            $0.usePolyBank = false
+            $0.polyBank.silenceImmediately()
+        }
         if engine.isRunning {
             engine.pause()
         }

@@ -140,7 +140,32 @@ public enum ConstraintEvaluator {
     }
 }
 
-// MARK: - Wave D06: Rhythm Training Library (8 Core Rhythmic Exercises)
+// MARK: - Wave D06 / FIX-04: Event-Based Rhythm Training Library (8 Core Rhythmic Exercises)
+
+public struct ScheduledRhythmEvent: Equatable, Sendable {
+    public let onsetBeat: Double
+    public let durationBeats: Double
+    public let isRest: Bool
+    public let midiNotes: [Int]
+    public let velocity: Float
+    public let accent: Bool
+
+    public init(
+        onsetBeat: Double,
+        durationBeats: Double,
+        isRest: Bool,
+        midiNotes: [Int],
+        velocity: Float,
+        accent: Bool
+    ) {
+        self.onsetBeat = onsetBeat
+        self.durationBeats = durationBeats
+        self.isRest = isRest
+        self.midiNotes = midiNotes
+        self.velocity = velocity
+        self.accent = accent
+    }
+}
 
 public enum RhythmExerciseKind: String, CaseIterable, Codable, Sendable, Identifiable {
     case quarterNotes
@@ -189,15 +214,94 @@ public enum RhythmExerciseKind: String, CaseIterable, Codable, Sendable, Identif
     }
 
     public var hitDurationsBeats: [Double] {
+        scheduledEvents(rootMidi: 60).filter { !$0.isRest }.map(\.durationBeats)
+    }
+
+    /// FIX-04: Exact event-based rhythm representation with onsetBeat, durationBeats, isRest, midiNotes, velocity, accent.
+    /// Every non-rest onset matches `visualGrid` 1-to-1, and leading rests (e.g. offbeats 0.0..0.5) are preserved verbatim.
+    public func scheduledEvents(rootMidi: Int) -> [ScheduledRhythmEvent] {
         switch self {
-        case .quarterNotes:   return [1.0, 1.0, 1.0, 1.0]
-        case .eighthNotes:    return Array(repeating: 0.5, count: 8)
-        case .triplets:       return Array(repeating: 1.0 / 3.0, count: 12)
-        case .sixteenthNotes: return Array(repeating: 0.25, count: 16)
-        case .offbeats:       return [0.5, 1.0, 1.0, 1.0]
-        case .syncopation:    return [0.75, 0.75, 0.75, 0.75, 0.5, 0.5]
-        case .withRests:      return [0.5, 0.5, 1.0, 0.5, 1.5]
-        case .swingFeel:      return [2.0/3.0, 1.0/3.0, 2.0/3.0, 1.0/3.0, 2.0/3.0, 1.0/3.0, 2.0/3.0, 1.0/3.0]
+        case .quarterNotes:
+            return (0..<4).map { i in
+                ScheduledRhythmEvent(
+                    onsetBeat: Double(i),
+                    durationBeats: 0.85,
+                    isRest: false,
+                    midiNotes: [rootMidi],
+                    velocity: i == 0 ? 0.95 : 0.78,
+                    accent: i == 0
+                )
+            }
+        case .eighthNotes:
+            return (0..<8).map { i in
+                ScheduledRhythmEvent(
+                    onsetBeat: Double(i) * 0.5,
+                    durationBeats: 0.42,
+                    isRest: false,
+                    midiNotes: [rootMidi],
+                    velocity: i % 2 == 0 ? 0.88 : 0.72,
+                    accent: i == 0
+                )
+            }
+        case .triplets:
+            return (0..<12).map { i in
+                ScheduledRhythmEvent(
+                    onsetBeat: Double(i) / 3.0,
+                    durationBeats: 0.28,
+                    isRest: false,
+                    midiNotes: [rootMidi],
+                    velocity: i % 3 == 0 ? 0.90 : 0.70,
+                    accent: i % 3 == 0
+                )
+            }
+        case .sixteenthNotes:
+            return (0..<16).map { i in
+                ScheduledRhythmEvent(
+                    onsetBeat: Double(i) * 0.25,
+                    durationBeats: 0.20,
+                    isRest: false,
+                    midiNotes: [rootMidi],
+                    velocity: i % 4 == 0 ? 0.90 : 0.68,
+                    accent: i % 4 == 0
+                )
+            }
+        case .offbeats:
+            // Leading rest 0.0..<0.5 (silent downbeat!), hits at exact 0.5, 1.5, 2.5, 3.5 beats
+            var evs: [ScheduledRhythmEvent] = []
+            for i in 0..<4 {
+                evs.append(ScheduledRhythmEvent(onsetBeat: Double(i), durationBeats: 0.5, isRest: true, midiNotes: [], velocity: 0, accent: false))
+                evs.append(ScheduledRhythmEvent(onsetBeat: Double(i) + 0.5, durationBeats: 0.42, isRest: false, midiNotes: [rootMidi], velocity: 0.88, accent: true))
+            }
+            return evs
+        case .syncopation:
+            // Matches visualGrid slots [0, 3, 6, 9, 12, 14] * 0.25
+            let slots: [(Double, Double, Bool)] = [
+                (0.0, 0.65, true), (0.75, 0.65, true), (1.5, 0.65, false),
+                (2.25, 0.65, true), (3.0, 0.42, false), (3.5, 0.42, true)
+            ]
+            return slots.map { onset, dur, acc in
+                ScheduledRhythmEvent(onsetBeat: onset, durationBeats: dur, isRest: false, midiNotes: [rootMidi], velocity: acc ? 0.90 : 0.74, accent: acc)
+            }
+        case .withRests:
+            // Matches visualGrid slots [0, 2, 4] then explicit rest [1.5..2.5] then [10, 12]
+            return [
+                ScheduledRhythmEvent(onsetBeat: 0.0, durationBeats: 0.42, isRest: false, midiNotes: [rootMidi], velocity: 0.90, accent: true),
+                ScheduledRhythmEvent(onsetBeat: 0.5, durationBeats: 0.42, isRest: false, midiNotes: [rootMidi], velocity: 0.76, accent: false),
+                ScheduledRhythmEvent(onsetBeat: 1.0, durationBeats: 0.45, isRest: false, midiNotes: [rootMidi], velocity: 0.84, accent: false),
+                ScheduledRhythmEvent(onsetBeat: 1.5, durationBeats: 1.0, isRest: true, midiNotes: [], velocity: 0, accent: false),
+                ScheduledRhythmEvent(onsetBeat: 2.5, durationBeats: 0.42, isRest: false, midiNotes: [rootMidi], velocity: 0.86, accent: true),
+                ScheduledRhythmEvent(onsetBeat: 3.0, durationBeats: 0.45, isRest: false, midiNotes: [rootMidi], velocity: 0.80, accent: false),
+                ScheduledRhythmEvent(onsetBeat: 3.5, durationBeats: 0.5, isRest: true, midiNotes: [], velocity: 0, accent: false)
+            ]
+        case .swingFeel:
+            // Exact 2:1 triplet swing onsets: 0, 2/3, 1, 5/3, 2, 8/3, 3, 11/3
+            var evs: [ScheduledRhythmEvent] = []
+            for beat in 0..<4 {
+                let b = Double(beat)
+                evs.append(ScheduledRhythmEvent(onsetBeat: b, durationBeats: 0.58, isRest: false, midiNotes: [rootMidi], velocity: 0.78, accent: false))
+                evs.append(ScheduledRhythmEvent(onsetBeat: b + 2.0 / 3.0, durationBeats: 0.28, isRest: false, midiNotes: [rootMidi], velocity: 0.90, accent: true))
+            }
+            return evs
         }
     }
 

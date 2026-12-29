@@ -1502,4 +1502,118 @@ struct MusicTheoryTests {
         #expect(summary.completedBlockTitles.count == 3)
         #expect(summary.selfRating == 5)
     }
+
+    // MARK: - Wave D.4 Independent Audit Tests (FIX-01 .. FIX-04)
+
+    @Test("FIX-01: Instrument.referenceRootMidi matches PitchClass across all 12 keys x 2 instruments with exact frequency & octave")
+    func fix01RootMidiAll24Combinations() {
+        let sr = 44100.0
+        for key in PitchClass.allCases {
+            let gMidi = Instrument.guitar.referenceRootMidi(for: key)
+            let bMidi = Instrument.bass.referenceRootMidi(for: key)
+
+            // Independent expectation: midi % 12 MUST equal key.rawValue
+            #expect(gMidi % 12 == key.rawValue, "Guitar MIDI \(gMidi) pitchClass != \(key)")
+            #expect(bMidi % 12 == key.rawValue, "Bass MIDI \(bMidi) pitchClass != \(key)")
+            // Guitar sits 1 octave above Bass in clear playable range
+            #expect(gMidi - bMidi == 12)
+            #expect(gMidi >= 52 && gMidi <= 63)
+            #expect(bMidi >= 40 && bMidi <= 51)
+        }
+
+        // Independent frequency check on C (key.rawValue == 0): Guitar C4 = 261.63 Hz, Bass C3 = 130.81 Hz
+        let gC = Instrument.guitar.referenceRootMidi(for: .c)
+        let bC = Instrument.bass.referenceRootMidi(for: .c)
+        #expect(gC == 60 && bC == 48)
+        let gFreq = 440.0 * pow(2.0, Double(gC - 69) / 12.0)
+        let bFreq = 440.0 * pow(2.0, Double(bC - 69) / 12.0)
+        #expect(abs(gFreq - 261.6256) < 0.05)
+        #expect(abs(bFreq - 130.8128) < 0.05)
+
+        // Verify actual offline rendered audio peaks at C4 (261.63 Hz)
+        let samples = TargetNotePreviewPlayer.renderOfflineSamples(midiNotes: [(gC, 0.20)], instrument: .guitar, volume: 0.8, sampleRate: sr)
+        let win = Array(samples.prefix(4096))
+        var reC = 0.0, imC = 0.0, reE = 0.0, imE = 0.0
+        for (i, s) in win.enumerated() {
+            let wC = 2.0 * Double.pi * 261.6256 / sr * Double(i)
+            let wE = 2.0 * Double.pi * 329.6276 / sr * Double(i)
+            reC += Double(s) * cos(wC); imC += Double(s) * sin(wC)
+            reE += Double(s) * cos(wE); imE += Double(s) * sin(wE)
+        }
+        #expect(hypot(reC, imC) > hypot(reE, imE) * 4.0)
+    }
+
+    @Test("FIX-02 & FIX-03: PolyphonicDemoVoiceBank preserves double-stops, rests, <=1 sample sync error across 40..300 BPM, and ZERO PLAY spillover")
+    func fix02And03PolyphonicSyncAndNoSpillover() {
+        // Construct phrase with: beat 0 double-stop (2 simultaneous notes), beat 1 rest, beat 2.5 syncopated note, beat 3.5 note extending past bar 1
+        let steps: [ResolvedLickStep] = [
+            ResolvedLickStep(id: 0, notes: [
+                ResolvedLickNote(stringIndex: 2, fret: 5, suffix: "", midiNote: 60),
+                ResolvedLickNote(stringIndex: 1, fret: 5, suffix: "", midiNote: 64)
+            ], rhythm: .quarter, beatPosition: 0.0),
+            ResolvedLickStep(id: 1, notes: [], rhythm: .quarter, beatPosition: 1.0), // explicit rest
+            ResolvedLickStep(id: 2, notes: [
+                ResolvedLickNote(stringIndex: 0, fret: 5, suffix: "", midiNote: 69)
+            ], rhythm: .eighth, beatPosition: 2.5),
+            ResolvedLickStep(id: 3, notes: [
+                ResolvedLickNote(stringIndex: 0, fret: 7, suffix: "", midiNote: 71)
+            ], rhythm: .half, beatPosition: 3.5) // extends to 5.5 -> MUST be clipped at 4.0!
+        ]
+
+        let events = ScheduledDemoEvent.from(steps: steps, maxBeats: 4.0)
+        #expect(events.count == 4)
+        #expect(events[0].midiNotes == [60, 64]) // double-stop preserved!
+        #expect(events[1].isRest == true)        // explicit rest preserved!
+        #expect(events[2].onsetBeat == 2.5)      // syncopated onset preserved!
+        #expect(abs(events[3].endBeat - 4.0) < 0.0001) // clipped at LISTEN boundary!
+
+        // Verify across all required BPMs (40/60/90/120/180/240/300)
+        for bpm in [40.0, 60.0, 90.0, 120.0, 180.0, 240.0, 300.0] {
+            let report = PolyphonicDemoVoiceBank.renderOfflineSyncVerification(
+                events: events,
+                bpm: bpm,
+                listenBars: 1,
+                playBars: 1,
+                instrument: .guitar,
+                sampleRate: 44100.0
+            )
+            #expect(report.recordedOnsets.count == 3) // 3 non-rest events
+            #expect(report.recordedOnsets[0].simultaneousVoices == 2) // double-stop!
+            #expect(report.maxSampleError <= 1, "Sync error \(report.maxSampleError) samples at \(bpm) BPM")
+            #expect(report.playPhasePeakAmplitude == 0.0, "Zero spillover allowed in PLAY phase at \(bpm) BPM")
+        }
+    }
+
+    @Test("FIX-04: All 8 Rhythm exercises produce exact onsetBeats, leading silence on offbeats (0.5/1.5/2.5/3.5), and match visualGrid")
+    func fix04RhythmEventsExactOnsetsAndLeadingRest() {
+        let rootMidi = Instrument.guitar.referenceRootMidi(for: .a) // 57 (A3)
+        // Offbeats MUST have leading rest 0.0..0.5 and hits at exact 0.5, 1.5, 2.5, 3.5!
+        let offbeatEvents = RhythmExerciseKind.offbeats.scheduledEvents(rootMidi: rootMidi)
+        let nonRests = offbeatEvents.filter { !$0.isRest }
+        #expect(nonRests.map(\.onsetBeat) == [0.5, 1.5, 2.5, 3.5])
+        #expect(offbeatEvents.first?.isRest == true && offbeatEvents.first?.onsetBeat == 0.0)
+
+        // Verify offline render of offbeats is 100% silent for the first 0.5 beat!
+        let bpm = 120.0
+        let sr = 44100.0
+        let expectedFirstSample = Int(round(0.5 * (60.0 / bpm) * sr)) // 11025 samples
+        let report = PolyphonicDemoVoiceBank.renderOfflineSyncVerification(
+            events: ScheduledDemoEvent.from(rhythmEvents: offbeatEvents),
+            bpm: bpm,
+            listenBars: 1,
+            playBars: 0,
+            instrument: .guitar,
+            sampleRate: sr
+        )
+        #expect(report.firstNonSilentSample != nil)
+        #expect(abs((report.firstNonSilentSample ?? 0) - expectedFirstSample) <= 2)
+
+        // All 8 exercises have non-empty events matching their visualGrid non-rest hit count
+        for kind in RhythmExerciseKind.allCases {
+            let evs = kind.scheduledEvents(rootMidi: rootMidi)
+            let hitCount = evs.filter { !$0.isRest }.count
+            let gridHitCount = kind.visualGrid.filter { $0 == "●" }.count
+            #expect(hitCount == gridHitCount, "\(kind) event hit count \(hitCount) != visualGrid \(gridHitCount)")
+        }
+    }
 }

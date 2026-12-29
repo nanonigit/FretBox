@@ -145,6 +145,20 @@ public enum Instrument: String, CaseIterable, Codable, Sendable, Identifiable {
         let pc = ((midi % 12) + 12) % 12
         return PitchClass(rawValue: pc) ?? .c
     }
+
+    /// FIX-01: Returns an idiomatic, in-range reference root MIDI note whose pitch class (midi % 12)
+    /// ALWAYS matches `root.rawValue`.
+    /// - Bass:   E2 (40) ... E♭3 (51)
+    /// - Guitar: E3 (52) ... E♭4 (63) (exactly 1 octave above Bass)
+    public func referenceRootMidi(for root: PitchClass) -> Int {
+        let baseC = (self == .bass) ? 36 : 48 // C2 = 36 (bass), C3 = 48 (guitar)
+        let minMidi = (self == .bass) ? 40 : 52 // E2 = 40 (bass), E3 = 52 (guitar)
+        var midi = baseC + root.rawValue
+        if midi < minMidi {
+            midi += 12
+        }
+        return midi
+    }
 }
 
 // MARK: - ScaleType
