@@ -73,6 +73,10 @@ struct ContentView: View {
             ShortcutGuideSheetView()
                 .preferredColorScheme(state.settings.themeMode.colorScheme)
         }
+        .sheet(isPresented: $state.showHistoryDashboard) {
+            PracticeHistoryDashboardView(state: state)
+                .preferredColorScheme(state.settings.themeMode.colorScheme)
+        }
         .sheet(isPresented: $state.showPhraseBrowser) {
             PhraseBrowserSheet(state: state)
                 .preferredColorScheme(state.settings.themeMode.colorScheme)

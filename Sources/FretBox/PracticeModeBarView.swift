@@ -47,6 +47,30 @@ struct PracticeModeBarView: View {
 
             Spacer(minLength: 4)
 
+            // Wave F01: Local Practice History Dashboard Button
+            Button {
+                state.showHistoryDashboard = true
+            } label: {
+                HStack(spacing: 4) {
+                    Image(systemName: "chart.bar.doc.horizontal")
+                        .font(.system(size: 10.5 * textScale, weight: .semibold))
+                        .foregroundStyle(theme.secondaryText)
+                    Text("履歴")
+                        .font(DS.Typography.caption(textScale, weight: .semibold))
+                        .foregroundStyle(theme.primaryText)
+                }
+                .padding(.horizontal, 8)
+                .frame(height: DS.ControlHeight.regular)
+                .background(
+                    RoundedRectangle(cornerRadius: DS.Radius.sm)
+                        .fill(theme.controlBackground)
+                        .overlay(RoundedRectangle(cornerRadius: DS.Radius.sm).stroke(theme.controlBorder, lineWidth: DS.Border.hairline))
+                )
+            }
+            .buttonStyle(.plain)
+            .fixedSize()
+            .help("ローカル練習履歴・カレンダー・12キー制覇・バックアップ")
+
             // Wave E01: Focus Mode Toggle Button
             Button {
                 state.toggleFocusMode()
