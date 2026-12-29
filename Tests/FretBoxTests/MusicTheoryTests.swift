@@ -2644,6 +2644,56 @@ struct MusicTheoryTests {
         #expect(reloaded[0].activeSessionSeconds == 300.0)
     }
 
+    // MARK: - Wave G Tests (G01–G14: FretBox Original Rhythm Box)
+
+    @Test("Wave G.1 & G08/G09/G07: 8 genres x 3 distinct patterns (24) + 48 fills, Tap Tempo, Swing no-double-swing & AutoFill modes")
+    func waveG1PatternLibraryTapTempoSwingAndAutoFill() {
+        #expect(RhythmGenre.allCases.count == 8)
+        #expect(RhythmPatternLibrary.allPatterns.count == 24)
+        let ids = Set(RhythmPatternLibrary.allPatterns.map(\.id))
+        #expect(ids.count == 24)
+
+        for genre in RhythmGenre.allCases {
+            let group = RhythmPatternLibrary.patterns(for: genre)
+            #expect(group.count == 3, "\(genre) must have 3 variations A/B/C")
+            // Musically distinct: A, B, C must NOT have identical event lists!
+            #expect(group[0].events != group[1].events)
+            #expect(group[1].events != group[2].events)
+            #expect(group[0].events != group[2].events)
+            for p in group {
+                #expect(!p.events.isEmpty)
+                #expect(!p.fill1.isEmpty)
+                #expect(!p.fill2.isEmpty)
+                #expect(p.fill1 != p.fill2)
+                for ev in p.resolvedBarEvents(fill: nil, swingAmount: p.recommendedSwing) {
+                    #expect(ev.positionBeats >= 0.0 && ev.positionBeats < 4.0)
+                }
+            }
+        }
+
+        // G09: Straight (0.0) leaves 0.5 at 0.5; Shuffle (0.67) maps 0.5 -> ~0.6675; Triplet-native NEVER double-swings!
+        #expect(abs(SwingPreset.swungBeatPosition(rawBeat: 0.5, swingAmount: 0.0, isTripletNative: false) - 0.5) < 0.001)
+        #expect(abs(SwingPreset.swungBeatPosition(rawBeat: 0.5, swingAmount: 0.67, isTripletNative: false) - 0.6675) < 0.005)
+        let tripletBeat = 2.0 / 3.0
+        #expect(abs(SwingPreset.swungBeatPosition(rawBeat: tripletBeat, swingAmount: 0.85, isTripletNative: true) - tripletBeat) < 0.0001)
+
+        // G08: Tap Tempo monotonic estimator (120 BPM = 0.5s intervals, outlier rejected, auto-reset after 2.5s)
+        var tap = TapTempoEstimator()
+        #expect(tap.registerTap(atMonotonicSeconds: 10.0) == nil)
+        #expect(tap.registerTap(atMonotonicSeconds: 10.5) == 120)
+        #expect(tap.registerTap(atMonotonicSeconds: 11.0) == 120)
+        #expect(tap.registerTap(atMonotonicSeconds: 11.5) == 120)
+        // Auto-reset after > 2.5s pause
+        #expect(tap.registerTap(atMonotonicSeconds: 15.0) == nil)
+        #expect(tap.registerTap(atMonotonicSeconds: 15.75) == 80)
+
+        // G07: AutoFill modes
+        #expect(AutoFillMode.every4Bars.shouldTriggerFill(barSequenceIndex: 3, currentBarIndex: 3, totalBars: 12, loopBarRange: nil) == true)
+        #expect(AutoFillMode.every8Bars.shouldTriggerFill(barSequenceIndex: 7, currentBarIndex: 7, totalBars: 12, loopBarRange: nil) == true)
+        #expect(AutoFillMode.lastBarOfLoop.shouldTriggerFill(barSequenceIndex: 2, currentBarIndex: 6, totalBars: 12, loopBarRange: 2...6) == true)
+        #expect(AutoFillMode.off.shouldTriggerFill(barSequenceIndex: 3, currentBarIndex: 3, totalBars: 12, loopBarRange: nil) == false)
+    }
+
     @Test(
         "F5-08 / F6-02: Real-time wall-clock 5m/15m/30m endurance suite (WALL_CLOCK_OFFLINE_RENDER)",
         .enabled(if: ProcessInfo.processInfo.environment["FRETBOX_RUN_REALTIME_ENDURANCE"] == "1")
