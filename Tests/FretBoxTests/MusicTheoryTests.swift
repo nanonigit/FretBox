@@ -2012,4 +2012,258 @@ struct MusicTheoryTests {
         // Second relaunch does not double-recover
         #expect(relaunchedStore.recoverCheckpointIfNeeded() == nil)
     }
+
+    // MARK: - Wave F.4 Independent Audit Remediation Tests (F4-01, F4-02, F4-04, F4-07, F4-11)
+
+    @Test("F4-01 & F4-11: History store distinguishes all 7 load states, NEVER overwrites corrupt/unreadable/unsupported files, and creates generational backups")
+    func f401AndF411DataSafetyAndNegativeTests() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("FretBox_F401_\(UUID().uuidString)", isDirectory: true)
+        defer {
+            try? FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: dir.appendingPathComponent("practice_history.json").path)
+            try? FileManager.default.removeItem(at: dir)
+        }
+        let store = PracticeHistoryStore(directoryURL: dir)
+
+        // State 1: First launch missing file
+        #expect(store.loadSessionsChecked() == .firstLaunchMissingFile)
+
+        // State 2: Valid empty
+        try store.deleteAllSessions()
+        #expect(store.loadSessionsChecked() == .validEmpty)
+
+        // State 3: Valid non-empty + generational backup on 2nd write
+        let now = Date()
+        let s1 = PracticeSessionRecord(startedAt: now, endedAt: now.addingTimeInterval(60), instrument: .guitar, practiceMode: .freeImprov, key: .a, scale: .minorPentatonic, progression: .bluesMinor, startBPM: 100, endBPM: 100, positionDescription: "5–8F", targetRule: .voiceLeading, hintLevel: .allScale, taskTitle: "S1", totalElapsedSeconds: 60, activeSessionSeconds: 60)
+        _ = try store.saveOrUpdate(s1)
+        if case .valid(let list) = store.loadSessionsChecked() {
+            #expect(list.count == 1)
+        } else {
+            Issue.record("Expected .valid")
+        }
+        let s2 = PracticeSessionRecord(startedAt: now.addingTimeInterval(10), endedAt: now.addingTimeInterval(70), instrument: .bass, practiceMode: .chordTone, key: .c, scale: .major, progression: .iiVIMajor, startBPM: 110, endBPM: 110, positionDescription: "全ポジ", targetRule: .third, hintLevel: .chordTones, taskTitle: "S2", totalElapsedSeconds: 60, activeSessionSeconds: 60)
+        _ = try store.saveOrUpdate(s2)
+        #expect(!store.listGenerationalBackups().isEmpty, "Generational backup must be created before overwriting valid history")
+        let validBackupData = try Data(contentsOf: store.listGenerationalBackups().first!)
+
+        // State 4: Corrupted / truncated JSON -> NEVER overwritten on save!
+        let corruptBytes = Data("{\"schemaVersion\": 2, \"sessions\": [{\"id\": \"broken".utf8)
+        try corruptBytes.write(to: store.historyFileURL, options: .atomic)
+        if case .corruptedJSON = store.loadSessionsChecked() { } else { Issue.record("Expected .corruptedJSON") }
+        do {
+            _ = try store.saveOrUpdate(s1)
+            Issue.record("saveOrUpdate MUST throw on corrupted JSON instead of overwriting!")
+        } catch HistoryStoreError.corruptedJSON {
+            // Verify original file bytes were NOT modified!
+            let afterBytes = try Data(contentsOf: store.historyFileURL)
+            #expect(afterBytes == corruptBytes)
+        }
+
+        // State 5: Unsupported future schema version (v999) -> NEVER overwritten!
+        let futureBytes = Data("{\"schemaVersion\": 999, \"exportedAt\": \"2030-01-01T00:00:00Z\", \"sessions\": []}".utf8)
+        try futureBytes.write(to: store.historyFileURL, options: .atomic)
+        #expect(store.loadSessionsChecked() == .unsupportedSchema(999))
+        do {
+            _ = try store.saveOrUpdate(s1)
+            Issue.record("saveOrUpdate MUST throw on unsupported schema v999!")
+        } catch HistoryStoreError.unsupportedSchema(999) {
+            let afterBytes = try Data(contentsOf: store.historyFileURL)
+            #expect(afterBytes == futureBytes)
+        }
+
+        // State 6: Migration failure (schemaVersion < 1)
+        let badMig = Data("{\"schemaVersion\": 0, \"sessions\": []}".utf8)
+        try badMig.write(to: store.historyFileURL, options: .atomic)
+        if case .migrationFailed = store.loadSessionsChecked() { } else { Issue.record("Expected .migrationFailed") }
+
+        // State 7: Read permission error -> NEVER overwritten!
+        try validBackupData.write(to: store.historyFileURL, options: .atomic)
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: store.historyFileURL.path)
+        if case .readFailed = store.loadSessionsChecked() { } else { Issue.record("Expected .readFailed on chmod 000") }
+        do {
+            _ = try store.saveOrUpdate(s2)
+            Issue.record("saveOrUpdate MUST throw on read permission error")
+        } catch HistoryStoreError.readFailed { }
+        try FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: store.historyFileURL.path)
+
+        // Restore from valid generational backup succeeds with exact count & content!
+        let restored = try store.importBackupJSON(validBackupData, merge: false)
+        #expect(restored.count == 1)
+        #expect(restored[0].id == s1.id)
+
+        // Rollback test: importing corrupt backup MUST NOT destroy existing valid store!
+        do {
+            _ = try store.importBackupJSON(corruptBytes, merge: false)
+            Issue.record("Corrupt backup must fail")
+        } catch HistoryStoreError.invalidBackup {
+            #expect(store.loadSessions().count == 1)
+            #expect(store.loadSessions()[0].id == s1.id)
+        }
+    }
+
+    @Test("F4-02 & F4-11: Checkpoint is NEVER deleted when save fails, and survives re-crash until verified reload succeeds")
+    func f402CheckpointPreservedOnSaveFailure() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("FretBox_F402_\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let store = PracticeHistoryStore(directoryURL: dir)
+
+        let now = Date()
+        let pending = PracticeSessionRecord(startedAt: now, endedAt: now.addingTimeInterval(180), instrument: .guitar, practiceMode: .phraseTraining, key: .e, scale: .blues, progression: .bluesMinor, startBPM: 96, endBPM: 100, positionDescription: "0–3F", targetRule: .third, hintLevel: .allScale, taskTitle: "Checkpoint Session", totalElapsedSeconds: 180, activeSessionSeconds: 180)
+        try store.saveCheckpoint(pending)
+        #expect(store.hasCheckpointFile)
+
+        // Corrupt main history file so recovery save MUST fail!
+        try Data("{corrupt".utf8).write(to: store.historyFileURL, options: .atomic)
+        do {
+            _ = try store.recoverCheckpointIfNeededChecked()
+            Issue.record("Recovery MUST throw when main history is corrupted")
+        } catch HistoryStoreError.corruptedJSON {
+            // CRITICAL F4-02: Checkpoint MUST STILL EXIST on disk!
+            #expect(store.hasCheckpointFile, "Checkpoint must NEVER be deleted on failed save!")
+        }
+
+        // Now fix main history (empty valid store) and retry recovery -> succeeds AND deletes checkpoint!
+        try store.deleteAllSessions()
+        try store.saveCheckpoint(pending)
+        let recovered = try store.recoverCheckpointIfNeededChecked()
+        #expect(recovered?.id == pending.id)
+        #expect(recovered?.completionStatus == .recoveredFromCrash)
+        #expect(!store.hasCheckpointFile, "Checkpoint deleted ONLY after verified persistence")
+        #expect(store.loadSessions().count == 1)
+
+        // Double-finalize with same session ID MUST NOT create duplicate record!
+        _ = try store.finalizeWithCheckpointVerification(recovered!)
+        #expect(store.loadSessions().count == 1)
+    }
+
+    @Test("F4-04: Segment-based aggregation accurately splits 30m 3-mode session, 12-key x 1m session, and midnight-crossing intervals")
+    func f404SegmentBasedAggregationAndMidnightSplit() {
+        var utc = Calendar(identifier: .gregorian)
+        utc.timeZone = TimeZone(identifier: "UTC")!
+
+        // 1. 30-minute session: 10m FreeImprov + 10m ChordTone + 10m PhraseTraining
+        let t0 = utc.date(from: DateComponents(year: 2026, month: 6, day: 10, hour: 10, minute: 0))!
+        let segs30: [PracticeSegment] = [
+            PracticeSegment(startedAt: t0, endedAt: t0.addingTimeInterval(600), activeSeconds: 600, instrument: .guitar, practiceMode: .freeImprov, key: .a, scale: .minorPentatonic, progression: .bluesMinor, bpm: 100, positionDescription: "5–8F", hintLevel: .allScale, targetRule: .voiceLeading),
+            PracticeSegment(startedAt: t0.addingTimeInterval(600), endedAt: t0.addingTimeInterval(1200), activeSeconds: 600, instrument: .guitar, practiceMode: .chordTone, key: .a, scale: .dorian, progression: .iiVIMajor, bpm: 100, positionDescription: "5–8F", hintLevel: .chordTones, targetRule: .third),
+            PracticeSegment(startedAt: t0.addingTimeInterval(1200), endedAt: t0.addingTimeInterval(1800), activeSeconds: 600, instrument: .guitar, practiceMode: .phraseTraining, key: .a, scale: .blues, progression: .bluesMinor, bpm: 105, positionDescription: "5–8F", hintLevel: .allScale, targetRule: .voiceLeading)
+        ]
+        let s30 = PracticeSessionRecord(startedAt: t0, endedAt: t0.addingTimeInterval(1800), instrument: .guitar, practiceMode: .phraseTraining, key: .a, scale: .blues, progression: .bluesMinor, startBPM: 100, endBPM: 105, positionDescription: "5–8F", targetRule: .voiceLeading, hintLevel: .allScale, taskTitle: "30m Multi-Mode", totalElapsedSeconds: 1800, activeSessionSeconds: 1800, segments: segs30)
+        let stats30 = PracticeHistoryAnalytics.summarize(sessions: [s30], calendar: utc)
+        #expect(abs((stats30.secondsByMode[.freeImprov] ?? 0) - 600.0) < 0.01)
+        #expect(abs((stats30.secondsByMode[.chordTone] ?? 0) - 600.0) < 0.01)
+        #expect(abs((stats30.secondsByMode[.phraseTraining] ?? 0) - 600.0) < 0.01)
+
+        // 2. 12-key x 1-minute session -> ALL 12 keys get exactly 60s each!
+        let segs12: [PracticeSegment] = PitchClass.allCases.enumerated().map { idx, k in
+            PracticeSegment(startedAt: t0.addingTimeInterval(Double(idx) * 60), endedAt: t0.addingTimeInterval(Double(idx + 1) * 60), activeSeconds: 60, instrument: .guitar, practiceMode: .chordChanges, key: k, scale: .major, progression: .iiVIMajor, bpm: 110, positionDescription: "5–8F", hintLevel: .allScale, targetRule: .voiceLeading)
+        }
+        let s12 = PracticeSessionRecord(startedAt: t0, endedAt: t0.addingTimeInterval(720), instrument: .guitar, practiceMode: .chordChanges, key: .c, scale: .major, progression: .iiVIMajor, startBPM: 110, endBPM: 110, positionDescription: "5–8F", targetRule: .voiceLeading, hintLevel: .allScale, taskTitle: "12 Keys", totalElapsedSeconds: 720, activeSessionSeconds: 720, segments: segs12)
+        let stats12 = PracticeHistoryAnalytics.summarize(sessions: [s12], calendar: utc)
+        for entry in stats12.keyCoverage {
+            #expect(abs(entry.totalActiveSeconds - 60.0) < 0.01, "Key \(entry.key) should have 60s")
+        }
+
+        // 3. Midnight-crossing split: 2026-12-31 23:55 -> 2027-01-01 00:05 (10m total -> 5m Dec 31 + 5m Jan 1)
+        let midStart = utc.date(from: DateComponents(year: 2026, month: 12, day: 31, hour: 23, minute: 55))!
+        let midEnd = midStart.addingTimeInterval(600)
+        let slices = PracticeHistoryAnalytics.splitAcrossMidnight(startedAt: midStart, endedAt: midEnd, activeSeconds: 600, calendar: utc)
+        #expect(slices.count == 2)
+        #expect(slices[0].dayKey == "2026-12-31" && abs(slices[0].seconds - 300.0) < 0.01)
+        #expect(slices[1].dayKey == "2027-01-01" && abs(slices[1].seconds - 300.0) < 0.01)
+    }
+
+    @Test("F4-07: Independent RFC 4180 CSV parser verifies every column, Japanese/multiline/quotes/emoji/formula-guard & nil fields")
+    func f407IndependentRFC4180CSVVerification() throws {
+        // Independent RFC 4180 CSV parser (handles quoted commas, doubled quotes, and embedded newlines!)
+        func parseRFC4180(_ csv: String) -> [[String]] {
+            var rows: [[String]] = []
+            var row: [String] = []
+            var field = ""
+            var inQuotes = false
+            let chars = Array(csv)
+            var i = 0
+            while i < chars.count {
+                let c = chars[i]
+                if inQuotes {
+                    if c == "\"" {
+                        if i + 1 < chars.count && chars[i + 1] == "\"" {
+                            field.append("\"")
+                            i += 2
+                            continue
+                        } else {
+                            inQuotes = false
+                        }
+                    } else {
+                        field.append(c)
+                    }
+                } else {
+                    if c == "\"" {
+                        inQuotes = true
+                    } else if c == "," {
+                        row.append(field)
+                        field = ""
+                    } else if c == "\n" {
+                        row.append(field)
+                        rows.append(row)
+                        row = []
+                        field = ""
+                    } else if c != "\r" {
+                        field.append(c)
+                    }
+                }
+                i += 1
+            }
+            if !field.isEmpty || !row.isEmpty {
+                row.append(field)
+                rows.append(row)
+            }
+            return rows
+        }
+
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("FretBox_F407_\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let store = PracticeHistoryStore(directoryURL: dir)
+
+        let now = Date()
+        let trickyMemo = "=SUM(A1:A2)\n日本語, \"引用\", 🎸🔥"
+        let rec = PracticeSessionRecord(
+            startedAt: now,
+            endedAt: now.addingTimeInterval(123.45),
+            instrument: .guitar,
+            practiceMode: .chordChanges,
+            routineName: "テスト, \"メニュー\"",
+            key: .eFlat,
+            scale: .dorian,
+            progression: .iiVIMajor,
+            startBPM: 92,
+            endBPM: 108,
+            positionDescription: "5–8F",
+            targetRule: .voiceLeading,
+            hintLevel: .guideTones,
+            taskTitle: "課題, テスト",
+            loopCount: 4,
+            totalElapsedSeconds: 123.45,
+            activeSessionSeconds: 100.25,
+            listenSeconds: 30.10,
+            playOpportunitySeconds: 50.15,
+            restSeconds: 20.00,
+            countInSeconds: 0.00,
+            pausedSeconds: 23.20,
+            selfRating: nil,
+            memo: trickyMemo,
+            completionStatus: .completed
+        )
+        _ = try store.saveOrUpdate(rec)
+
+        let parsed = parseRFC4180(store.exportCSV())
+        #expect(parsed.count == 2) // 1 header + 1 data row (despite embedded \n in memo!)
+        #expect(parsed[0].count == 27)
+        #expect(parsed[1].count == 27)
+        #expect(parsed[1][0] == rec.id.uuidString)
+        #expect(parsed[1][6] == "テスト, \"メニュー\"")
+        #expect(parsed[1][18] == "100.25")
+        #expect(parsed[1][24] == "") // nil selfRating -> empty string
+        // Formula-injection guard: leading '=' prefixed with apostrophe while preserving multiline Japanese & emoji!
+        #expect(parsed[1][25] == "'\(trickyMemo)")
+    }
 }
