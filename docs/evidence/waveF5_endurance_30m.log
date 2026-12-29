@@ -1,0 +1,41 @@
+=== FretBox F5-08 Real-Time Wall-Clock Endurance Log ===
+Preset: 30分実践練習 (30 min)
+GitCommit: 14d7b50
+Build: FretBoxCore (arm64 macOS)
+StartWallUTC: 2026-12-29T06:50:38Z
+StartMonotonic: 416188.786
+[2026-12-29T06:51:40Z] elapsed=62.0s active=62.0s block=ウォームアップ rssMB=29.8 audioFrames=2646000
+[2026-12-29T06:52:41Z] elapsed=123.7s active=123.7s block=ウォームアップ rssMB=29.3 audioFrames=5292000
+[2026-12-29T06:53:43Z] elapsed=185.4s active=185.4s block=ウォームアップ rssMB=24.4 audioFrames=7938000
+[2026-12-29T06:54:38Z] AUTO_TRANSITION -> 音程・指板暗記 (memoryTraining) at +240.39s
+[2026-12-29T06:54:45Z] elapsed=247.1s active=247.1s block=音程・指板暗記 rssMB=24.4 audioFrames=10584000
+[2026-12-29T06:55:47Z] elapsed=308.8s active=308.8s block=音程・指板暗記 rssMB=26.2 audioFrames=13230000
+[2026-12-29T06:56:49Z] elapsed=370.9s active=370.9s block=音程・指板暗記 rssMB=24.8 audioFrames=15876000
+[2026-12-29T06:57:51Z] elapsed=433.4s active=433.4s block=音程・指板暗記 rssMB=24.8 audioFrames=18522000
+[2026-12-29T06:58:38Z] AUTO_TRANSITION -> Voice Leading (chordChanges) at +480.64s
+[2026-12-29T06:58:54Z] elapsed=496.3s active=496.3s block=Voice Leading rssMB=22.2 audioFrames=21168000
+[2026-12-29T06:59:57Z] elapsed=559.1s active=559.1s block=Voice Leading rssMB=22.2 audioFrames=23814000
+[2026-12-29T07:01:00Z] elapsed=622.3s active=622.3s block=Voice Leading rssMB=22.5 audioFrames=26460000
+[2026-12-29T07:02:03Z] elapsed=685.4s active=685.4s block=Voice Leading rssMB=16.9 audioFrames=29106000
+[2026-12-29T07:03:07Z] elapsed=748.7s active=748.7s block=Voice Leading rssMB=13.5 audioFrames=31752000
+[2026-12-29T07:03:39Z] AUTO_TRANSITION -> Approach Note (chordChanges) at +780.90s
+[2026-12-29T07:04:10Z] elapsed=812.1s active=812.1s block=Approach Note rssMB=12.8 audioFrames=34398000
+[2026-12-29T07:05:13Z] elapsed=875.5s active=875.5s block=Approach Note rssMB=12.8 audioFrames=37044000
+[2026-12-29T07:06:17Z] elapsed=938.9s active=938.9s block=Approach Note rssMB=13.6 audioFrames=39690000
+[2026-12-29T07:07:20Z] elapsed=1002.4s active=1002.4s block=Approach Note rssMB=12.8 audioFrames=42336000
+[2026-12-29T07:07:39Z] AUTO_TRANSITION -> リズム練習 (freeImprov) at +1021.41s
+[2026-12-29T07:08:24Z] elapsed=1065.8s active=1065.8s block=リズム練習 rssMB=12.9 audioFrames=44982000
+[2026-12-29T07:09:27Z] elapsed=1129.3s active=1129.3s block=リズム練習 rssMB=12.8 audioFrames=47628000
+[2026-12-29T07:10:31Z] elapsed=1192.7s active=1192.7s block=リズム練習 rssMB=12.8 audioFrames=50274000
+[2026-12-29T07:11:34Z] elapsed=1256.1s active=1256.1s block=リズム練習 rssMB=11.3 audioFrames=52920000
+[2026-12-29T07:11:40Z] AUTO_TRANSITION -> Call & Response (phraseTraining) at +1261.88s
+[2026-12-29T07:12:37Z] elapsed=1319.4s active=1319.4s block=Call & Response rssMB=12.4 audioFrames=55566000
+[2026-12-29T07:13:41Z] elapsed=1382.9s active=1382.9s block=Call & Response rssMB=12.4 audioFrames=58212000
+[2026-12-29T07:14:44Z] elapsed=1446.3s active=1446.3s block=Call & Response rssMB=11.5 audioFrames=60858000
+[2026-12-29T07:15:48Z] elapsed=1509.7s active=1509.7s block=Call & Response rssMB=11.5 audioFrames=63504000
+[2026-12-29T07:16:40Z] AUTO_TRANSITION -> フリー演奏 (freeImprov) at +1561.99s
+[2026-12-29T07:16:51Z] elapsed=1573.1s active=1573.1s block=フリー演奏 rssMB=11.7 audioFrames=66150000
+[2026-12-29T07:17:54Z] elapsed=1636.5s active=1636.5s block=フリー演奏 rssMB=11.6 audioFrames=68796000
+[2026-12-29T07:18:58Z] elapsed=1699.9s active=1699.9s block=フリー演奏 rssMB=11.5 audioFrames=71442000
+[2026-12-29T07:20:01Z] elapsed=1763.4s active=1763.4s block=フリー演奏 rssMB=11.5 audioFrames=74088000
+RESULT: FAIL (保存後照合エラー: 再読込後の全項目照合に失敗しました（チェックポイントを保持）)

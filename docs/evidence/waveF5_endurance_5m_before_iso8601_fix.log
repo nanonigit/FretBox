@@ -1,0 +1,13 @@
+=== FretBox F5-08 Real-Time Wall-Clock Endurance Log ===
+Preset: 5分クイック練習 (5 min)
+GitCommit: 14d7b50
+Build: FretBoxCore (arm64 macOS)
+StartWallUTC: 2026-12-29T06:50:38Z
+StartMonotonic: 416188.786
+[2026-12-29T06:51:40Z] elapsed=61.9s active=61.9s block=ポジション確認 rssMB=29.0 audioFrames=2646000
+[2026-12-29T06:52:08Z] AUTO_TRANSITION -> 制約付きアドリブ (freeImprov) at +90.21s
+[2026-12-29T06:52:41Z] elapsed=123.6s active=123.6s block=制約付きアドリブ rssMB=29.2 audioFrames=5292000
+[2026-12-29T06:53:39Z] AUTO_TRANSITION -> フリー演奏 (freeImprov) at +180.71s
+[2026-12-29T06:53:43Z] elapsed=185.3s active=185.3s block=フリー演奏 rssMB=24.3 audioFrames=7938000
+[2026-12-29T06:54:45Z] elapsed=247.0s active=247.0s block=フリー演奏 rssMB=24.3 audioFrames=10584000
+RESULT: FAIL (保存後照合エラー: 再読込後の全項目照合に失敗しました（チェックポイントを保持）)

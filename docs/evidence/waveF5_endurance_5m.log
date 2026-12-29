@@ -1,0 +1,20 @@
+=== FretBox F5-08 Real-Time Wall-Clock Endurance Log ===
+Preset: 5分クイック練習 (5 min)
+GitCommit: fb73751
+Build: FretBoxCore (arm64 macOS)
+StartWallUTC: 2026-12-29T09:09:55Z
+StartMonotonic: 424545.698
+[2026-12-29T09:10:57Z] elapsed=62.6s active=62.6s block=ポジション確認 rssMB=12.5 audioFrames=2646000
+[2026-12-29T09:11:25Z] AUTO_TRANSITION -> 制約付きアドリブ (freeImprov) at +90.37s
+[2026-12-29T09:12:00Z] elapsed=125.5s active=125.5s block=制約付きアドリブ rssMB=12.8 audioFrames=5292000
+[2026-12-29T09:12:56Z] AUTO_TRANSITION -> フリー演奏 (freeImprov) at +180.77s
+[2026-12-29T09:13:03Z] elapsed=188.1s active=188.1s block=フリー演奏 rssMB=12.8 audioFrames=7938000
+[2026-12-29T09:14:05Z] elapsed=250.7s active=250.7s block=フリー演奏 rssMB=12.6 audioFrames=10584000
+EndWallUTC: 2026-12-29T09:14:56Z
+WallElapsedSec: 300.93
+MonotonicActiveSec: 300.93 (Summary=300.93, SegmentSum=300.93)
+CompletedBlocks: ポジション確認 -> 制約付きアドリブ -> フリー演奏
+SavedRecordsCount: 1, CheckpointCleared: true
+AudioStopped: true, TotalAudioFramesRendered: 12700800
+PeakRSS_MB: 36.81
+RESULT: PASS

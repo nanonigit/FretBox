@@ -1,0 +1,25 @@
+=== FretBox F5-08 Real-Time Wall-Clock Endurance Log ===
+Preset: 15分基礎練習 (15 min)
+GitCommit: 14d7b50
+Build: FretBoxCore (arm64 macOS)
+StartWallUTC: 2026-12-29T06:50:38Z
+StartMonotonic: 416188.785
+[2026-12-29T06:51:40Z] elapsed=62.0s active=62.0s block=スケール rssMB=29.8 audioFrames=2646000
+[2026-12-29T06:52:41Z] elapsed=123.7s active=123.7s block=スケール rssMB=29.3 audioFrames=5292000
+[2026-12-29T06:53:38Z] AUTO_TRANSITION -> コードトーン (chordTone) at +180.26s
+[2026-12-29T06:53:43Z] elapsed=185.4s active=185.4s block=コードトーン rssMB=24.4 audioFrames=7938000
+[2026-12-29T06:54:45Z] elapsed=247.1s active=247.1s block=コードトーン rssMB=24.4 audioFrames=10584000
+[2026-12-29T06:55:47Z] elapsed=308.8s active=308.8s block=コードトーン rssMB=26.2 audioFrames=13230000
+[2026-12-29T06:56:38Z] AUTO_TRANSITION -> ガイドトーン (chordChanges) at +360.47s
+[2026-12-29T06:56:49Z] elapsed=370.8s active=370.8s block=ガイドトーン rssMB=24.7 audioFrames=15876000
+[2026-12-29T06:57:51Z] elapsed=433.4s active=433.4s block=ガイドトーン rssMB=24.8 audioFrames=18522000
+[2026-12-29T06:58:54Z] elapsed=496.3s active=496.3s block=ガイドトーン rssMB=21.3 audioFrames=21168000
+[2026-12-29T06:59:38Z] AUTO_TRANSITION -> Call & Response (phraseTraining) at +540.65s
+[2026-12-29T06:59:57Z] elapsed=559.1s active=559.1s block=Call & Response rssMB=22.2 audioFrames=23814000
+[2026-12-29T07:01:00Z] elapsed=622.3s active=622.3s block=Call & Response rssMB=22.5 audioFrames=26460000
+[2026-12-29T07:02:03Z] elapsed=685.4s active=685.4s block=Call & Response rssMB=16.9 audioFrames=29106000
+[2026-12-29T07:02:39Z] AUTO_TRANSITION -> フリー演奏 (freeImprov) at +720.72s
+[2026-12-29T07:03:07Z] elapsed=748.7s active=748.7s block=フリー演奏 rssMB=13.5 audioFrames=31752000
+[2026-12-29T07:04:10Z] elapsed=812.1s active=812.1s block=フリー演奏 rssMB=12.8 audioFrames=34398000
+[2026-12-29T07:05:13Z] elapsed=875.5s active=875.5s block=フリー演奏 rssMB=12.8 audioFrames=37044000
+RESULT: FAIL (保存後照合エラー: 再読込後の全項目照合に失敗しました（チェックポイントを保持）)

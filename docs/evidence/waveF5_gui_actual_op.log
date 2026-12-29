@@ -1,0 +1,10 @@
+=== F5-07 Release RC Isolated GUI Actual Operation Log ===
+Binary: /Users/naoki/.gemini/antigravity/scratch/FretBox/dist/FretBox-RC.app/Contents/MacOS/FretBox
+IsolatedHistoryDir: /var/folders/b0/c61d4nmx6j5c5gt_13zf4n740000gq/T/fretbox_f507_gui_ur33kbx8
+NormalLaunchWindowFound: True (wid=24016)
+Captured normal launch: /Users/naoki/.gemini/antigravity/scratch/FretBox/docs/evidence/waveF5_rc_normal_launch.png
+SystemEvents_FocusKey_ExitCode: 0
+Captured actual Focus Mode via real 'f' keystroke: /Users/naoki/.gemini/antigravity/scratch/FretBox/docs/evidence/waveF5_rc_actual_focus.png
+SystemEvents_PlayKeyChangeStopEsc_ExitCode: 0
+Captured after Esc return: /Users/naoki/.gemini/antigravity/scratch/FretBox/docs/evidence/waveF5_rc_actual_after_return.png
+IsolatedHistoryPersisted: true (bytes=2646)
