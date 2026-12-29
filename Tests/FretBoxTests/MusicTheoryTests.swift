@@ -1374,4 +1374,55 @@ struct MusicTheoryTests {
             #expect(task.difficulty >= 1 && task.difficulty <= 3)
         }
     }
+
+    // MARK: - Wave D.2 Tests (D04 5 C&R Types, D05 Multi-Constraint & Conflict Detection, D06 8 Rhythm Exercises)
+
+    @Test("Wave D.2: ConstraintEvaluator combines multiple constraints and detects 0-candidate conflicts")
+    func waveD2ConstraintsAndConflictDetection() {
+        let aMinorPentaPCs = Set(ScaleType.minorPentatonic.intervals.map { PitchClass.a.transposed(by: $0) })
+        let am7 = ChordBar(id: 0, root: .a, quality: .m7)
+
+        // Valid combination: noRoot + guideTonesOnly + fretRange(5...8) -> only C(♭3) and G(♭7) inside 5..8F
+        let res = ConstraintEvaluator.evaluate(
+            constraints: [.noRoot, .guideTonesOnly, .fretRange],
+            allowedStrings: [0, 1, 2, 3, 4, 5],
+            fretRange: 5...8,
+            scalePitchClasses: aMinorPentaPCs,
+            activeBar: am7,
+            instrument: .guitar
+        )
+        #expect(!res.isEmptyConflict)
+        #expect(res.allowedPitchClasses == Set<PitchClass>([.c, .g]))
+        #expect(!res.allowedPositions.isEmpty)
+        for pos in res.allowedPositions {
+            #expect(pos.fret >= 5 && pos.fret <= 8)
+            #expect(pos.pitchClass != .a)
+        }
+
+        // Conflict combination: selectedStrings([]) -> 0 candidates with explicit Japanese reason
+        let conflict = ConstraintEvaluator.evaluate(
+            constraints: [.selectedStrings],
+            allowedStrings: [],
+            fretRange: 0...22,
+            scalePitchClasses: aMinorPentaPCs,
+            activeBar: am7,
+            instrument: .guitar
+        )
+        #expect(conflict.isEmptyConflict)
+        #expect(conflict.allowedPositions.isEmpty)
+        #expect(conflict.conflictReason != nil)
+    }
+
+    @Test("Wave D.2: All 8 RhythmTraining exercises and 5 CallAndResponse types have valid grids and grooves")
+    func waveD2RhythmAndCallResponseTypes() {
+        #expect(CallAndResponseType.allCases.count == 5)
+        #expect(RhythmExerciseKind.allCases.count == 8)
+        for kind in RhythmExerciseKind.allCases {
+            #expect(!kind.visualGrid.isEmpty)
+            #expect(!kind.hitDurationsBeats.isEmpty)
+            #expect(!kind.guideText.isEmpty)
+        }
+        #expect(RhythmExerciseKind.swingFeel.recommendedGroove == .shuffle)
+        #expect(RhythmExerciseKind.sixteenthNotes.recommendedGroove == .straight)
+    }
 }

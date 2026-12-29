@@ -396,6 +396,9 @@ struct FretboardView: View {
                 let cx = (CGFloat(offset) + 0.5) * cellWidth
                 let cy = (CGFloat(sIdx) + 0.5) * rowHeight
                 let thisPos = FretPosition(stringIndex: sIdx, fret: fret, instrument: state.settings.instrument)
+                let constraintEval = state.activeConstraints.isEmpty ? nil : state.constraintEvaluation
+                let allowedByConstraint = constraintEval.map { $0.allowedPositions.contains(thisPos) } ?? true
+                let effectiveOpacity = allowedByConstraint ? outOfBoxOpacity : 0.12
 
                 // Wave C13: Strict visual hierarchy separating Primary Target / Secondary Candidates / Same-PC Other Positions
                 if showTargetOverlay {
@@ -446,7 +449,7 @@ struct FretboardView: View {
                                     .offset(x: 2, y: -2)
                             }
                         }
-                        .opacity(outOfBoxOpacity)
+                        .opacity(effectiveOpacity)
                         .position(x: cx, y: cy)
                 }
             }

@@ -187,6 +187,9 @@ final class AppState {
     var callAndResponseEnabled: Bool = false
     var callAndResponseConfig: CallAndResponseConfig = CallAndResponseConfig()
     var callAndResponseEngine: CallAndResponseEngine = CallAndResponseEngine()
+    var activeConstraints: Set<ImprovConstraint> = []
+    var constraintAllowedStrings: Set<Int> = [0, 1, 2]
+    var selectedRhythmExercise: RhythmExerciseKind = .eighthNotes
     var freeImprovShowTab: Bool = false
     var positionZoomEnabled: Bool = false
     var targetSelectionRule: TargetSelectionRule = .voiceLeading {
@@ -1149,6 +1152,33 @@ final class AppState {
             preferFlat: settings.key.prefersFlats,
             activeBox: activeConstraintBoxes.first ?? orderedPositionBoxes.first,
             instrument: settings.instrument
+        )
+    }
+
+    var constraintEvaluation: ConstraintEvaluationResult {
+        let box = activeConstraintBoxes.first ?? orderedPositionBoxes.first
+        let range = box.map { $0.startFret...$0.endFret } ?? 5...8
+        let scalePCs = activeContext.primaryPitchClasses.union(activeContext.secondaryPitchClasses)
+        return ConstraintEvaluator.evaluate(
+            constraints: activeConstraints,
+            allowedStrings: constraintAllowedStrings,
+            fretRange: range,
+            scalePitchClasses: scalePCs,
+            activeBar: activeBar,
+            instrument: settings.instrument
+        )
+    }
+
+    func auditionRhythmExercise() {
+        let rootMidi = (settings.instrument == .bass ? 40 : 57) + activeBar.root.rawValue
+        let beatSec = 60.0 / Double(max(settings.bpm, 40))
+        let notes = selectedRhythmExercise.hitDurationsBeats.map { dur in
+            (midi: rootMidi, durationSec: max(dur * beatSec, 0.08))
+        }
+        targetPreviewPlayer.play(
+            midiNotes: notes,
+            instrument: settings.instrument,
+            volume: Float(targetPreviewVolume / 100.0)
         )
     }
 

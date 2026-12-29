@@ -7,6 +7,8 @@ struct ModePracticeAreaView: View {
     @Environment(\.colorScheme) private var colorScheme
     @State private var showTaskDetailPopover: Bool = false
     @State private var showCallResponsePopover: Bool = false
+    @State private var showConstraintsPopover: Bool = false
+    @State private var showRhythmPopover: Bool = false
 
     private var theme: AppTheme { AppTheme(colorScheme: colorScheme) }
     private var textScale: CGFloat { state.settings.textSize.scale }
@@ -92,9 +94,80 @@ struct ModePracticeAreaView: View {
     // MARK: - 1. Free Improvisation (TAB collapsed by default)
 
     private var freeImprovContent: some View {
-        VStack(alignment: .leading, spacing: DS.Spacing.sm) {
+        let eval = state.constraintEvaluation
+        return VStack(alignment: .leading, spacing: DS.Spacing.sm) {
+            if eval.isEmptyConflict, let reason = eval.conflictReason {
+                HStack(spacing: DS.Spacing.sm) {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .foregroundStyle(DS.Palette.dangerCoral)
+                    Text(reason)
+                        .font(DS.Typography.caption(textScale, weight: .semibold))
+                        .foregroundStyle(theme.primaryText)
+                    Spacer()
+                    Button("制約を解除") {
+                        state.activeConstraints.removeAll()
+                    }
+                    .font(DS.Typography.caption(textScale, weight: .bold))
+                }
+                .padding(.horizontal, DS.Spacing.md)
+                .padding(.vertical, 6)
+                .background(RoundedRectangle(cornerRadius: DS.Radius.xs).fill(DS.Palette.dangerCoral.opacity(0.16)).overlay(RoundedRectangle(cornerRadius: DS.Radius.xs).stroke(DS.Palette.dangerCoral, lineWidth: 1)))
+            }
+
             HStack(spacing: DS.Spacing.sm) {
-                coachingBanner(state.currentCoachingPrompt)
+                coachingBanner(state.activeConstraints.isEmpty ? state.currentCoachingPrompt : "制約中: \(eval.activeSummary) — \(state.currentCoachingPrompt)")
+
+                // Wave D05: Constrained Improv Popover
+                Button {
+                    showConstraintsPopover.toggle()
+                } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: "slider.vertical.3")
+                            .font(.system(size: 10 * textScale, weight: .semibold))
+                        Text(state.activeConstraints.isEmpty ? "制約" : "制約(\(state.activeConstraints.count))")
+                            .font(DS.Typography.caption(textScale, weight: .bold))
+                    }
+                    .padding(.horizontal, DS.Spacing.sm)
+                    .frame(height: 30)
+                    .background(
+                        RoundedRectangle(cornerRadius: DS.Radius.xs)
+                            .fill(state.activeConstraints.isEmpty ? theme.controlBackground : theme.targetGold.opacity(0.22))
+                            .overlay(RoundedRectangle(cornerRadius: DS.Radius.xs).stroke(state.activeConstraints.isEmpty ? theme.controlBorder : theme.targetGold, lineWidth: 1))
+                    )
+                    .foregroundStyle(state.activeConstraints.isEmpty ? theme.primaryText : theme.targetGold)
+                }
+                .buttonStyle(.plain)
+                .fixedSize()
+                .popover(isPresented: $showConstraintsPopover, arrowEdge: .top) {
+                    constraintsPopover
+                        .preferredColorScheme(state.settings.themeMode.colorScheme)
+                }
+
+                // Wave D06: Rhythm Training Popover
+                Button {
+                    showRhythmPopover.toggle()
+                } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: "metronome")
+                            .font(.system(size: 10 * textScale, weight: .semibold))
+                        Text("リズム課題")
+                            .font(DS.Typography.caption(textScale, weight: .bold))
+                    }
+                    .padding(.horizontal, DS.Spacing.sm)
+                    .frame(height: 30)
+                    .background(
+                        RoundedRectangle(cornerRadius: DS.Radius.xs)
+                            .fill(theme.controlBackground)
+                            .overlay(RoundedRectangle(cornerRadius: DS.Radius.xs).stroke(theme.controlBorder, lineWidth: 1))
+                    )
+                    .foregroundStyle(theme.primaryText)
+                }
+                .buttonStyle(.plain)
+                .fixedSize()
+                .popover(isPresented: $showRhythmPopover, arrowEdge: .top) {
+                    rhythmTrainingPopover
+                        .preferredColorScheme(state.settings.themeMode.colorScheme)
+                }
 
                 Button {
                     withAnimation(.easeInOut(duration: DS.Duration.fast)) {
@@ -126,6 +199,97 @@ struct ModePracticeAreaView: View {
                 }
             }
         }
+    }
+
+    private var constraintsPopover: some View {
+        VStack(alignment: .leading, spacing: DS.Spacing.sm) {
+            HStack {
+                Text("制約付きアドリブ（複数組合せ可）")
+                    .font(DS.Typography.title(textScale, weight: .bold))
+                Spacer()
+                if !state.activeConstraints.isEmpty {
+                    Button("すべて解除") { state.activeConstraints.removeAll() }
+                        .font(DS.Typography.caption(textScale, weight: .bold))
+                        .foregroundStyle(DS.Palette.dangerCoral)
+                }
+            }
+            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 6) {
+                ForEach(ImprovConstraint.allCases) { c in
+                    let on = state.activeConstraints.contains(c)
+                    Button {
+                        if on { state.activeConstraints.remove(c) } else { state.activeConstraints.insert(c) }
+                    } label: {
+                        HStack {
+                            Image(systemName: on ? "checkmark.square.fill" : "square")
+                                .foregroundStyle(on ? theme.accentMint : theme.secondaryText)
+                            Text(c.displayName)
+                                .font(DS.Typography.caption(textScale, weight: on ? .bold : .medium))
+                                .foregroundStyle(theme.primaryText)
+                            Spacer()
+                        }
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 5)
+                        .background(RoundedRectangle(cornerRadius: 5).fill(on ? theme.quickSelectedBackground : theme.controlBackground))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+        .padding(DS.Spacing.md)
+        .frame(width: 380)
+    }
+
+    private var rhythmTrainingPopover: some View {
+        let ex = state.selectedRhythmExercise
+        return VStack(alignment: .leading, spacing: DS.Spacing.sm) {
+            HStack {
+                Text("リズムトレーニング（8課題）")
+                    .font(DS.Typography.title(textScale, weight: .bold))
+                Spacer()
+                Button {
+                    state.settings.grooveFeel = ex.recommendedGroove
+                    state.auditionRhythmExercise()
+                } label: {
+                    Label("お手本試聴", systemImage: "play.fill")
+                        .font(DS.Typography.caption(textScale, weight: .bold))
+                }
+            }
+
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 4), spacing: 5) {
+                ForEach(RhythmExerciseKind.allCases) { kind in
+                    let active = state.selectedRhythmExercise == kind
+                    Button {
+                        state.selectedRhythmExercise = kind
+                        state.settings.grooveFeel = kind.recommendedGroove
+                    } label: {
+                        Text(kind.displayName)
+                            .font(DS.Typography.caption(textScale, weight: active ? .bold : .medium))
+                            .frame(maxWidth: .infinity, minHeight: 24)
+                            .background(RoundedRectangle(cornerRadius: 5).fill(active ? theme.controlSelectedBackground : theme.controlBackground))
+                            .foregroundStyle(active ? theme.controlSelectedForeground : theme.primaryText)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+
+            // Visual Beat Grid
+            HStack(spacing: 4) {
+                ForEach(Array(ex.visualGrid.enumerated()), id: \.offset) { idx, mark in
+                    Text(mark)
+                        .font(.system(size: 13 * textScale, weight: .bold, design: .monospaced))
+                        .foregroundStyle(mark == "●" ? theme.accentMint : theme.secondaryText.opacity(0.45))
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 4)
+                        .background(RoundedRectangle(cornerRadius: 3).fill(idx % (ex.visualGrid.count / 4) == 0 ? theme.elevatedBackground : Color.clear))
+                }
+            }
+
+            Text(ex.guideText)
+                .font(DS.Typography.body(textScale))
+                .foregroundStyle(theme.secondaryText)
+        }
+        .padding(DS.Spacing.md)
+        .frame(width: 420)
     }
 
     // MARK: - 2. Chord Tone Mode (Root/3rd/5th/7th toggle + Current Chord Tones list)
