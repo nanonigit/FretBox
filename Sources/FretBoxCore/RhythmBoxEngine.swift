@@ -311,6 +311,7 @@ public struct RhythmPattern: Identifiable, Equatable, Sendable {
     public let genre: RhythmGenre
     public let variation: RhythmVariation
     public let name: String
+    public let shortDescription: String
     public let isTripletNative: Bool
     public let recommendedSwing: Double
     public let recommendedBPM: Int
@@ -407,57 +408,11 @@ public enum RhythmPatternLibrary {
         DrumEvent(positionBeats: Double(step) / 3.0, instrument: inst, velocity: vel, accent: accent, microtimingMs: ms)
     }
 
-    // Reusable musical Fill 1 (beats 2..4) and Fill 2 (full bar) builders customized per genre/variation
-    private static func stdFill1(snareAccent: Double = 0.88, tomShift: Int = 0) -> [DrumEvent] {
-        [
-            s(8, .snare, snareAccent, accent: true),
-            s(10, .highTom, 0.78),
-            s(12, tomShift == 0 ? .midTom : .snare, 0.84),
-            s(14, .floorTom, 0.90, accent: true),
-            s(15, .floorTom, 0.82)
-        ]
-    }
-
-    private static func stdFill2(syncopated: Bool = false) -> [DrumEvent] {
-        var evs = [
-            s(0, .kick, 0.95, accent: true), s(0, .closedHat, 0.65),
-            s(2, .snare, 0.72), s(4, .snare, 0.90, accent: true),
-            s(6, .kick, 0.82), s(8, .highTom, 0.84),
-            s(9, .highTom, 0.72), s(10, .midTom, 0.86),
-            s(11, .midTom, 0.74), s(12, .snare, 0.92, accent: true),
-            s(13, .floorTom, 0.86), s(14, .floorTom, 0.92),
-            s(15, .kick, 0.94, accent: true)
-        ]
-        if syncopated {
-            evs.append(s(7, .openHat, 0.70))
-        }
-        return evs
-    }
-
-    private static func tripletFill1() -> [DrumEvent] {
-        [
-            t(6, .snare, 0.86, accent: true),
-            t(8, .highTom, 0.78),
-            t(9, .midTom, 0.84),
-            t(10, .midTom, 0.72),
-            t(11, .floorTom, 0.90, accent: true)
-        ]
-    }
-
-    private static func tripletFill2() -> [DrumEvent] {
-        [
-            t(0, .kick, 0.92, accent: true), t(2, .ride, 0.62),
-            t(3, .snare, 0.88, accent: true), t(5, .snare, 0.65),
-            t(6, .highTom, 0.84), t(7, .highTom, 0.72), t(8, .midTom, 0.86),
-            t(9, .snare, 0.90, accent: true), t(10, .floorTom, 0.84), t(11, .floorTom, 0.92, accent: true)
-        ]
-    }
-
-    /// Initial 4-genre × 2-variation (8 patterns) + full 8-genre × 3-variation = 24 original patterns & 48 fills.
+    /// Full 8-genre × 3-variation = 24 original patterns & 48 rhythmically unique fills (zero duplicates).
     public static let allPatterns: [RhythmPattern] = [
-        // 1. 8 BEAT (A: Classic Pop, B: Syncopated Kick, C: Open-Hat Lift)
+        // 1. 8 BEAT (A: Classic Pop, B: Syncopated Kick, C: Ride Drive)
         RhythmPattern(
-            id: "eightBeat-A", genre: .eightBeat, variation: .a, name: "8 Beat Standard",
+            id: "eightBeat-A", genre: .eightBeat, variation: .a, name: "8 Beat Standard", shortDescription: "王道8ビート",
             isTripletNative: false, recommendedSwing: 0.0, recommendedBPM: 108,
             events: [
                 s(0, .kick, 0.95, accent: true), s(0, .closedHat, 0.62),
@@ -469,10 +424,20 @@ public enum RhythmPatternLibrary {
                 s(12, .snare, 0.90, accent: true), s(12, .closedHat, 0.58),
                 s(14, .closedHat, 0.42)
             ],
-            fill1: stdFill1(), fill2: stdFill2()
+            fill1: [
+                s(8, .snare, 0.88, accent: true), s(10, .highTom, 0.80),
+                s(12, .midTom, 0.84), s(14, .floorTom, 0.90, accent: true), s(15, .floorTom, 0.80)
+            ],
+            fill2: [
+                s(0, .kick, 0.94, accent: true), s(0, .closedHat, 0.62),
+                s(2, .snare, 0.72), s(4, .snare, 0.90, accent: true),
+                s(6, .kick, 0.82), s(8, .highTom, 0.84), s(10, .midTom, 0.86),
+                s(12, .snare, 0.92, accent: true), s(13, .midTom, 0.82),
+                s(14, .floorTom, 0.92), s(15, .kick, 0.94, accent: true)
+            ]
         ),
         RhythmPattern(
-            id: "eightBeat-B", genre: .eightBeat, variation: .b, name: "8 Beat Syncopated",
+            id: "eightBeat-B", genre: .eightBeat, variation: .b, name: "8 Beat Syncopated", shortDescription: "シンコペキック",
             isTripletNative: false, recommendedSwing: 0.0, recommendedBPM: 112,
             events: [
                 s(0, .kick, 0.95, accent: true), s(0, .closedHat, 0.62),
@@ -484,10 +449,19 @@ public enum RhythmPatternLibrary {
                 s(12, .snare, 0.90, accent: true), s(12, .closedHat, 0.58),
                 s(14, .closedHat, 0.42)
             ],
-            fill1: stdFill1(tomShift: 1), fill2: stdFill2(syncopated: true)
+            fill1: [
+                s(8, .kick, 0.84), s(9, .snare, 0.80), s(10, .snare, 0.86, accent: true),
+                s(12, .highTom, 0.84), s(14, .midTom, 0.86), s(15, .floorTom, 0.92, accent: true)
+            ],
+            fill2: [
+                s(0, .kick, 0.94, accent: true), s(2, .closedHat, 0.48), s(3, .kick, 0.80),
+                s(4, .snare, 0.90, accent: true), s(6, .openHat, 0.64), s(8, .snare, 0.84),
+                s(9, .highTom, 0.78), s(10, .kick, 0.84), s(11, .midTom, 0.82),
+                s(12, .snare, 0.92, accent: true), s(14, .floorTom, 0.90), s(15, .snare, 0.88)
+            ]
         ),
         RhythmPattern(
-            id: "eightBeat-C", genre: .eightBeat, variation: .c, name: "8 Beat Ride Drive",
+            id: "eightBeat-C", genre: .eightBeat, variation: .c, name: "8 Beat Ride Drive", shortDescription: "ライド推進",
             isTripletNative: false, recommendedSwing: 0.0, recommendedBPM: 116,
             events: [
                 s(0, .kick, 0.96, accent: true), s(0, .ride, 0.64),
@@ -499,23 +473,39 @@ public enum RhythmPatternLibrary {
                 s(12, .snare, 0.92, accent: true), s(12, .ride, 0.60),
                 s(14, .openHat, 0.52)
             ],
-            fill1: [s(8, .snare, 0.86), s(10, .snare, 0.80), s(12, .highTom, 0.84), s(13, .midTom, 0.82), s(14, .floorTom, 0.90)],
-            fill2: stdFill2(syncopated: true)
+            fill1: [
+                s(8, .ride, 0.64), s(8, .snare, 0.86), s(10, .snare, 0.82),
+                s(12, .highTom, 0.84), s(13, .midTom, 0.82), s(14, .floorTom, 0.92, accent: true)
+            ],
+            fill2: [
+                s(0, .kick, 0.96, accent: true), s(0, .ride, 0.66), s(2, .ride, 0.46),
+                s(4, .snare, 0.92, accent: true), s(6, .kick, 0.84), s(7, .snare, 0.78),
+                s(8, .highTom, 0.86), s(10, .highTom, 0.80), s(11, .midTom, 0.84),
+                s(12, .midTom, 0.86), s(13, .floorTom, 0.88), s(14, .floorTom, 0.92), s(15, .openHat, 0.68)
+            ]
         ),
 
         // 2. 16 BEAT (A: Crisp 16th Hat, B: Ghost-Note Pocket, C: Modern Pop Sync)
         RhythmPattern(
-            id: "sixteenBeat-A", genre: .sixteenBeat, variation: .a, name: "16 Beat Straight",
+            id: "sixteenBeat-A", genre: .sixteenBeat, variation: .a, name: "16 Beat Straight", shortDescription: "タイト16分",
             isTripletNative: false, recommendedSwing: 0.0, recommendedBPM: 96,
             events: (0..<16).map { s($0, .closedHat, ($0 % 4 == 0) ? 0.58 : (($0 % 2 == 0) ? 0.40 : 0.24)) } + [
                 s(0, .kick, 0.94, accent: true), s(4, .snare, 0.88, accent: true),
                 s(7, .kick, 0.74), s(10, .kick, 0.84), s(12, .snare, 0.90, accent: true)
             ],
-            fill1: [s(8, .snare, 0.84), s(9, .ghostSnare, 0.40), s(10, .highTom, 0.80), s(12, .midTom, 0.84), s(14, .floorTom, 0.88), s(15, .kick, 0.86)],
-            fill2: stdFill2(syncopated: true)
+            fill1: [
+                s(8, .snare, 0.84), s(9, .ghostSnare, 0.40), s(10, .highTom, 0.80),
+                s(12, .midTom, 0.84), s(14, .floorTom, 0.88), s(15, .kick, 0.86)
+            ],
+            fill2: [
+                s(0, .kick, 0.94, accent: true), s(1, .closedHat, 0.30), s(2, .closedHat, 0.42),
+                s(4, .snare, 0.88, accent: true), s(5, .ghostSnare, 0.36), s(6, .kick, 0.78), s(7, .snare, 0.74),
+                s(8, .highTom, 0.82), s(9, .snare, 0.72), s(10, .midTom, 0.84), s(11, .kick, 0.80),
+                s(12, .snare, 0.92, accent: true), s(13, .floorTom, 0.84), s(14, .floorTom, 0.90), s(15, .kick, 0.88)
+            ]
         ),
         RhythmPattern(
-            id: "sixteenBeat-B", genre: .sixteenBeat, variation: .b, name: "16 Beat Ghost Groove",
+            id: "sixteenBeat-B", genre: .sixteenBeat, variation: .b, name: "16 Beat Ghost Groove", shortDescription: "ゴースト主体",
             isTripletNative: false, recommendedSwing: 0.15, recommendedBPM: 92,
             events: (0..<16).map { s($0, .closedHat, ($0 % 4 == 0) ? 0.54 : 0.26) } + [
                 s(0, .kick, 0.94, accent: true), s(3, .kick, 0.76),
@@ -523,11 +513,19 @@ public enum RhythmPatternLibrary {
                 s(9, .ghostSnare, 0.32), s(10, .kick, 0.84),
                 s(12, .snare, 0.88, accent: true), s(15, .ghostSnare, 0.36)
             ],
-            fill1: [s(8, .ghostSnare, 0.42), s(10, .snare, 0.84), s(12, .highTom, 0.82), s(13, .midTom, 0.80), s(14, .floorTom, 0.88)],
-            fill2: stdFill2()
+            fill1: [
+                s(8, .ghostSnare, 0.42), s(9, .ghostSnare, 0.36), s(10, .snare, 0.86, accent: true),
+                s(12, .highTom, 0.82), s(13, .midTom, 0.80), s(14, .floorTom, 0.88)
+            ],
+            fill2: [
+                s(0, .kick, 0.92, accent: true), s(2, .ghostSnare, 0.36), s(3, .kick, 0.78),
+                s(4, .snare, 0.88, accent: true), s(6, .ghostSnare, 0.38), s(7, .ghostSnare, 0.34),
+                s(8, .kick, 0.84), s(9, .highTom, 0.78), s(10, .ghostSnare, 0.40), s(11, .midTom, 0.82),
+                s(12, .snare, 0.90, accent: true), s(14, .kick, 0.84), s(15, .floorTom, 0.90)
+            ]
         ),
         RhythmPattern(
-            id: "sixteenBeat-C", genre: .sixteenBeat, variation: .c, name: "16 Beat Open Accent",
+            id: "sixteenBeat-C", genre: .sixteenBeat, variation: .c, name: "16 Beat Open Accent", shortDescription: "オープンHH跳ね",
             isTripletNative: false, recommendedSwing: 0.0, recommendedBPM: 100,
             events: [
                 s(0, .kick, 0.95, accent: true), s(0, .closedHat, 0.58), s(1, .closedHat, 0.26), s(2, .openHat, 0.54),
@@ -535,12 +533,21 @@ public enum RhythmPatternLibrary {
                 s(8, .closedHat, 0.54), s(9, .ghostSnare, 0.34), s(10, .kick, 0.86), s(10, .openHat, 0.54),
                 s(12, .snare, 0.90, accent: true), s(12, .closedHat, 0.54), s(14, .kick, 0.76), s(15, .closedHat, 0.28)
             ],
-            fill1: stdFill1(tomShift: 1), fill2: stdFill2(syncopated: true)
+            fill1: [
+                s(8, .openHat, 0.62), s(10, .snare, 0.86, accent: true), s(11, .kick, 0.80),
+                s(12, .midTom, 0.84), s(13, .highTom, 0.80), s(14, .floorTom, 0.90), s(15, .openHat, 0.64)
+            ],
+            fill2: [
+                s(0, .kick, 0.95, accent: true), s(2, .openHat, 0.58), s(4, .snare, 0.90, accent: true),
+                s(6, .openHat, 0.58), s(7, .kick, 0.80), s(8, .snare, 0.82), s(9, .snare, 0.76),
+                s(10, .openHat, 0.62), s(11, .highTom, 0.82), s(12, .midTom, 0.86),
+                s(13, .floorTom, 0.86), s(14, .kick, 0.88), s(15, .snare, 0.92, accent: true)
+            ]
         ),
 
         // 3. ROCK (A: Driving 8th, B: Heavy Half-Time, C: Arena Tom Beat)
         RhythmPattern(
-            id: "rock-A", genre: .rock, variation: .a, name: "Rock Drive",
+            id: "rock-A", genre: .rock, variation: .a, name: "Rock Drive", shortDescription: "推進8ビート",
             isTripletNative: false, recommendedSwing: 0.0, recommendedBPM: 124,
             events: [
                 s(0, .kick, 1.0, accent: true), s(0, .closedHat, 0.72),
@@ -552,11 +559,19 @@ public enum RhythmPatternLibrary {
                 s(12, .snare, 0.98, accent: true), s(12, .closedHat, 0.68),
                 s(14, .openHat, 0.64)
             ],
-            fill1: [s(8, .snare, 0.94, accent: true), s(9, .snare, 0.76), s(10, .highTom, 0.88), s(12, .midTom, 0.90), s(14, .floorTom, 0.96, accent: true)],
-            fill2: stdFill2(syncopated: true)
+            fill1: [
+                s(8, .snare, 0.94, accent: true), s(9, .snare, 0.76), s(10, .highTom, 0.88),
+                s(12, .midTom, 0.90), s(14, .floorTom, 0.96, accent: true)
+            ],
+            fill2: [
+                s(0, .kick, 1.0, accent: true), s(0, .openHat, 0.66), s(2, .snare, 0.84),
+                s(4, .snare, 0.96, accent: true), s(5, .kick, 0.86), s(6, .snare, 0.88),
+                s(8, .highTom, 0.90), s(9, .highTom, 0.80), s(10, .midTom, 0.92), s(11, .midTom, 0.82),
+                s(12, .floorTom, 0.94), s(13, .floorTom, 0.86), s(14, .snare, 0.98, accent: true), s(15, .kick, 0.96)
+            ]
         ),
         RhythmPattern(
-            id: "rock-B", genre: .rock, variation: .b, name: "Rock Half-Time",
+            id: "rock-B", genre: .rock, variation: .b, name: "Rock Half-Time", shortDescription: "ヘヴィ・ハーフ",
             isTripletNative: false, recommendedSwing: 0.0, recommendedBPM: 132,
             events: [
                 s(0, .kick, 1.0, accent: true), s(0, .openHat, 0.66),
@@ -564,11 +579,19 @@ public enum RhythmPatternLibrary {
                 s(8, .snare, 1.0, accent: true), s(8, .openHat, 0.68),
                 s(12, .closedHat, 0.60), s(14, .kick, 0.88)
             ],
-            fill1: [s(8, .snare, 0.96, accent: true), s(10, .kick, 0.88), s(12, .highTom, 0.88), s(14, .floorTom, 0.96)],
-            fill2: stdFill2()
+            fill1: [
+                s(8, .snare, 0.98, accent: true), s(10, .kick, 0.90),
+                s(11, .kick, 0.84), s(12, .highTom, 0.90), s(14, .floorTom, 0.98, accent: true)
+            ],
+            fill2: [
+                s(0, .kick, 1.0, accent: true), s(3, .kick, 0.86), s(4, .floorTom, 0.88),
+                s(6, .kick, 0.90), s(8, .snare, 1.0, accent: true), s(9, .kick, 0.86),
+                s(10, .snare, 0.94), s(12, .midTom, 0.92), s(13, .floorTom, 0.92),
+                s(14, .kick, 0.94), s(15, .snare, 0.98, accent: true)
+            ]
         ),
         RhythmPattern(
-            id: "rock-C", genre: .rock, variation: .c, name: "Rock Floor Tom",
+            id: "rock-C", genre: .rock, variation: .c, name: "Rock Floor Tom", shortDescription: "フロアタム連打",
             isTripletNative: false, recommendedSwing: 0.0, recommendedBPM: 120,
             events: [
                 s(0, .kick, 0.98, accent: true), s(0, .floorTom, 0.72),
@@ -580,12 +603,21 @@ public enum RhythmPatternLibrary {
                 s(12, .snare, 0.98, accent: true), s(12, .floorTom, 0.68),
                 s(14, .floorTom, 0.60)
             ],
-            fill1: stdFill1(snareAccent: 0.95), fill2: stdFill2(syncopated: true)
+            fill1: [
+                s(8, .floorTom, 0.88), s(9, .midTom, 0.82), s(10, .floorTom, 0.90),
+                s(12, .snare, 0.96, accent: true), s(14, .snare, 0.94), s(15, .floorTom, 0.96)
+            ],
+            fill2: [
+                s(0, .kick, 0.98, accent: true), s(0, .floorTom, 0.84), s(2, .floorTom, 0.76),
+                s(4, .snare, 0.96, accent: true), s(6, .midTom, 0.84), s(7, .floorTom, 0.82),
+                s(8, .snare, 0.94), s(9, .floorTom, 0.84), s(10, .highTom, 0.88),
+                s(11, .midTom, 0.86), s(12, .floorTom, 0.92), s(14, .snare, 0.96, accent: true), s(15, .floorTom, 0.96)
+            ]
         ),
 
         // 4. BLUES / R&B (A: Classic Shuffle Blues, B: Laid-Back Neo-Soul R&B, C: Slow 12/8 Blues Feel)
         RhythmPattern(
-            id: "bluesRnB-A", genre: .bluesRnB, variation: .a, name: "Blues Shuffle",
+            id: "bluesRnB-A", genre: .bluesRnB, variation: .a, name: "Blues Shuffle", shortDescription: "定番シャッフル",
             isTripletNative: true, recommendedSwing: 0.67, recommendedBPM: 98,
             events: [
                 t(0, .kick, 0.94, accent: true), t(0, .ride, 0.62),
@@ -597,10 +629,18 @@ public enum RhythmPatternLibrary {
                 t(9, .snare, 0.90, accent: true), t(9, .ride, 0.58),
                 t(11, .ride, 0.46)
             ],
-            fill1: tripletFill1(), fill2: tripletFill2()
+            fill1: [
+                t(6, .snare, 0.86, accent: true), t(8, .highTom, 0.80),
+                t(9, .midTom, 0.84), t(10, .midTom, 0.74), t(11, .floorTom, 0.90, accent: true)
+            ],
+            fill2: [
+                t(0, .kick, 0.94, accent: true), t(2, .snare, 0.70), t(3, .snare, 0.88, accent: true),
+                t(5, .kick, 0.78), t(6, .snare, 0.86), t(7, .highTom, 0.78), t(8, .midTom, 0.84),
+                t(9, .snare, 0.92, accent: true), t(10, .floorTom, 0.86), t(11, .kick, 0.90, accent: true)
+            ]
         ),
         RhythmPattern(
-            id: "bluesRnB-B", genre: .bluesRnB, variation: .b, name: "Neo-Soul Laid-Back",
+            id: "bluesRnB-B", genre: .bluesRnB, variation: .b, name: "Neo-Soul Laid-Back", shortDescription: "後ノリR&B",
             isTripletNative: false, recommendedSwing: 0.28, recommendedBPM: 82,
             events: [
                 s(0, .kick, 0.92, accent: true), s(0, .closedHat, 0.48),
@@ -611,22 +651,39 @@ public enum RhythmPatternLibrary {
                 s(12, .snare, 0.84, accent: true, ms: 12.0), s(12, .closedHat, 0.46),
                 s(14, .openHat, 0.44)
             ],
-            fill1: [s(8, .ghostSnare, 0.42), s(10, .snare, 0.78, ms: 10), s(12, .highTom, 0.74), s(14, .floorTom, 0.82)],
-            fill2: stdFill2()
+            fill1: [
+                s(8, .ghostSnare, 0.42), s(10, .snare, 0.78, ms: 10),
+                s(12, .highTom, 0.74), s(14, .floorTom, 0.82)
+            ],
+            fill2: [
+                s(0, .kick, 0.90, accent: true), s(2, .closedHat, 0.38), s(4, .rimClick, 0.74, ms: 10),
+                s(6, .ghostSnare, 0.36), s(7, .kick, 0.76), s(8, .ghostSnare, 0.42),
+                s(10, .snare, 0.82, accent: true, ms: 12), s(11, .ghostSnare, 0.38),
+                s(12, .midTom, 0.78), s(14, .floorTom, 0.84), s(15, .openHat, 0.52)
+            ]
         ),
         RhythmPattern(
-            id: "bluesRnB-C", genre: .bluesRnB, variation: .c, name: "Slow Blues 12/8",
+            id: "bluesRnB-C", genre: .bluesRnB, variation: .c, name: "Slow Blues 12/8", shortDescription: "スロー12/8",
             isTripletNative: true, recommendedSwing: 0.67, recommendedBPM: 72,
             events: (0..<12).map { t($0, .ride, ($0 % 3 == 0) ? 0.56 : 0.34) } + [
                 t(0, .kick, 0.92, accent: true), t(3, .snare, 0.84, accent: true),
                 t(6, .kick, 0.84), t(8, .kick, 0.70), t(9, .snare, 0.88, accent: true)
             ],
-            fill1: tripletFill1(), fill2: tripletFill2()
+            fill1: [
+                t(6, .snare, 0.78), t(7, .ghostSnare, 0.42), t(8, .snare, 0.84),
+                t(9, .highTom, 0.80), t(10, .midTom, 0.82), t(11, .floorTom, 0.88, accent: true)
+            ],
+            fill2: [
+                t(0, .kick, 0.90, accent: true), t(1, .ride, 0.38), t(2, .ride, 0.40),
+                t(3, .snare, 0.86, accent: true), t(4, .ghostSnare, 0.36), t(5, .snare, 0.74),
+                t(6, .highTom, 0.82), t(7, .highTom, 0.72), t(8, .midTom, 0.84),
+                t(9, .midTom, 0.82), t(10, .floorTom, 0.86), t(11, .floorTom, 0.92, accent: true)
+            ]
         ),
 
         // 5. FUNK (A: Pocket 16th, B: Syncopated Slap Groove, C: Breakbeat Ghost)
         RhythmPattern(
-            id: "funk-A", genre: .funk, variation: .a, name: "Funk Pocket",
+            id: "funk-A", genre: .funk, variation: .a, name: "Funk Pocket", shortDescription: "ポケット16分",
             isTripletNative: false, recommendedSwing: 0.12, recommendedBPM: 104,
             events: (0..<16).map { s($0, .closedHat, ($0 % 4 == 0) ? 0.56 : (($0 % 2 == 0) ? 0.38 : 0.24)) } + [
                 s(0, .kick, 0.96, accent: true), s(4, .snare, 0.90, accent: true),
@@ -634,11 +691,19 @@ public enum RhythmPatternLibrary {
                 s(10, .kick, 0.88), s(12, .snare, 0.92, accent: true),
                 s(14, .openHat, 0.56)
             ],
-            fill1: [s(8, .ghostSnare, 0.44), s(10, .snare, 0.88), s(11, .kick, 0.82), s(12, .highTom, 0.86), s(14, .floorTom, 0.92)],
-            fill2: stdFill2(syncopated: true)
+            fill1: [
+                s(8, .ghostSnare, 0.44), s(10, .snare, 0.88), s(11, .kick, 0.82),
+                s(12, .highTom, 0.86), s(14, .floorTom, 0.92)
+            ],
+            fill2: [
+                s(0, .kick, 0.96, accent: true), s(2, .openHat, 0.56), s(3, .ghostSnare, 0.38),
+                s(4, .snare, 0.92, accent: true), s(6, .kick, 0.82), s(7, .ghostSnare, 0.40),
+                s(8, .snare, 0.88), s(10, .kick, 0.86), s(11, .highTom, 0.84),
+                s(12, .snare, 0.94, accent: true), s(13, .midTom, 0.84), s(14, .openHat, 0.62), s(15, .kick, 0.90)
+            ]
         ),
         RhythmPattern(
-            id: "funk-B", genre: .funk, variation: .b, name: "Funk Syncopated",
+            id: "funk-B", genre: .funk, variation: .b, name: "Funk Syncopated", shortDescription: "シンコペ・スラップ",
             isTripletNative: false, recommendedSwing: 0.08, recommendedBPM: 108,
             events: [
                 s(0, .kick, 0.96, accent: true), s(0, .closedHat, 0.58),
@@ -648,10 +713,19 @@ public enum RhythmPatternLibrary {
                 s(8, .closedHat, 0.54), s(10, .kick, 0.88), s(11, .kick, 0.80),
                 s(12, .snare, 0.92, accent: true), s(14, .ghostSnare, 0.42), s(15, .closedHat, 0.34)
             ],
-            fill1: stdFill1(tomShift: 1), fill2: stdFill2(syncopated: true)
+            fill1: [
+                s(8, .kick, 0.86), s(9, .ghostSnare, 0.40), s(10, .openHat, 0.60),
+                s(11, .snare, 0.86), s(12, .kick, 0.84), s(13, .snare, 0.90, accent: true), s(15, .floorTom, 0.90)
+            ],
+            fill2: [
+                s(0, .kick, 0.96, accent: true), s(3, .kick, 0.84), s(4, .snare, 0.92, accent: true),
+                s(6, .snare, 0.80), s(7, .openHat, 0.58), s(9, .kick, 0.84), s(10, .snare, 0.88),
+                s(11, .kick, 0.82), s(12, .highTom, 0.86), s(13, .midTom, 0.86),
+                s(14, .snare, 0.94, accent: true), s(15, .openHat, 0.64)
+            ]
         ),
         RhythmPattern(
-            id: "funk-C", genre: .funk, variation: .c, name: "Funk Ghost Break",
+            id: "funk-C", genre: .funk, variation: .c, name: "Funk Ghost Break", shortDescription: "ブレイクビート",
             isTripletNative: false, recommendedSwing: 0.16, recommendedBPM: 100,
             events: [
                 s(0, .kick, 0.96, accent: true), s(0, .closedHat, 0.56),
@@ -661,13 +735,21 @@ public enum RhythmPatternLibrary {
                 s(10, .kick, 0.88), s(12, .snare, 0.90, accent: true),
                 s(14, .kick, 0.80), s(15, .ghostSnare, 0.40)
             ],
-            fill1: [s(8, .snare, 0.86), s(10, .kick, 0.82), s(12, .snare, 0.92), s(13, .midTom, 0.84), s(14, .floorTom, 0.92)],
-            fill2: stdFill2(syncopated: true)
+            fill1: [
+                s(8, .snare, 0.86), s(10, .kick, 0.82), s(12, .snare, 0.92),
+                s(13, .midTom, 0.84), s(14, .floorTom, 0.92)
+            ],
+            fill2: [
+                s(0, .kick, 0.96, accent: true), s(2, .kick, 0.84), s(4, .snare, 0.92, accent: true),
+                s(5, .ghostSnare, 0.38), s(7, .snare, 0.84), s(8, .kick, 0.86), s(9, .ghostSnare, 0.42),
+                s(10, .snare, 0.90), s(11, .ghostSnare, 0.42), s(12, .snare, 0.94, accent: true),
+                s(13, .kick, 0.86), s(14, .midTom, 0.88), s(15, .floorTom, 0.92)
+            ]
         ),
 
         // 6. JAZZ (A: Classic Ride Swing, B: Comping Snare, C: Up-Tempo Bebop Ride)
         RhythmPattern(
-            id: "jazz-A", genre: .jazz, variation: .a, name: "Jazz Swing Ride",
+            id: "jazz-A", genre: .jazz, variation: .a, name: "Jazz Swing Ride", shortDescription: "定番ライド",
             isTripletNative: true, recommendedSwing: 0.67, recommendedBPM: 132,
             events: [
                 t(0, .ride, 0.68, accent: true), t(0, .kick, 0.42),
@@ -677,10 +759,19 @@ public enum RhythmPatternLibrary {
                 t(9, .ride, 0.64), t(9, .closedHat, 0.54, accent: true),
                 t(11, .ride, 0.50)
             ],
-            fill1: tripletFill1(), fill2: tripletFill2()
+            fill1: [
+                t(6, .ride, 0.60), t(7, .snare, 0.72), t(8, .snare, 0.78),
+                t(9, .closedHat, 0.54), t(10, .highTom, 0.76), t(11, .kick, 0.72)
+            ],
+            fill2: [
+                t(0, .ride, 0.68, accent: true), t(2, .snare, 0.68), t(3, .closedHat, 0.56),
+                t(4, .snare, 0.74), t(5, .kick, 0.66), t(6, .highTom, 0.78),
+                t(8, .snare, 0.82), t(9, .closedHat, 0.56), t(9, .midTom, 0.78),
+                t(11, .floorTom, 0.82, accent: true)
+            ]
         ),
         RhythmPattern(
-            id: "jazz-B", genre: .jazz, variation: .b, name: "Jazz Comping",
+            id: "jazz-B", genre: .jazz, variation: .b, name: "Jazz Comping", shortDescription: "スネア対話",
             isTripletNative: true, recommendedSwing: 0.67, recommendedBPM: 124,
             events: [
                 t(0, .ride, 0.66, accent: true), t(2, .snare, 0.46),
@@ -690,10 +781,18 @@ public enum RhythmPatternLibrary {
                 t(9, .ride, 0.62), t(9, .closedHat, 0.54, accent: true),
                 t(11, .ride, 0.50)
             ],
-            fill1: tripletFill1(), fill2: tripletFill2()
+            fill1: [
+                t(6, .snare, 0.76), t(8, .kick, 0.68), t(9, .closedHat, 0.54),
+                t(9, .snare, 0.80, accent: true), t(10, .midTom, 0.76), t(11, .snare, 0.82)
+            ],
+            fill2: [
+                t(0, .ride, 0.66, accent: true), t(2, .rimClick, 0.68), t(3, .closedHat, 0.54),
+                t(5, .snare, 0.78), t(6, .kick, 0.70), t(7, .snare, 0.74), t(8, .highTom, 0.78),
+                t(9, .closedHat, 0.56), t(10, .snare, 0.82), t(11, .kick, 0.78)
+            ]
         ),
         RhythmPattern(
-            id: "jazz-C", genre: .jazz, variation: .c, name: "Jazz Bebop Up",
+            id: "jazz-C", genre: .jazz, variation: .c, name: "Jazz Bebop Up", shortDescription: "アップビバップ",
             isTripletNative: true, recommendedSwing: 0.60, recommendedBPM: 168,
             events: [
                 t(0, .ride, 0.72, accent: true), t(0, .kick, 0.44),
@@ -703,34 +802,58 @@ public enum RhythmPatternLibrary {
                 t(9, .ride, 0.68), t(9, .closedHat, 0.58, accent: true),
                 t(11, .ride, 0.56), t(11, .kick, 0.50)
             ],
-            fill1: tripletFill1(), fill2: tripletFill2()
+            fill1: [
+                t(6, .highTom, 0.80), t(7, .snare, 0.74), t(8, .kick, 0.72),
+                t(9, .snare, 0.84, accent: true), t(11, .openHat, 0.66)
+            ],
+            fill2: [
+                t(0, .ride, 0.72, accent: true), t(1, .snare, 0.70), t(2, .kick, 0.68),
+                t(3, .closedHat, 0.58), t(3, .highTom, 0.80), t(5, .snare, 0.82),
+                t(6, .midTom, 0.82), t(8, .kick, 0.76), t(9, .closedHat, 0.58),
+                t(9, .floorTom, 0.84), t(10, .snare, 0.82), t(11, .openHat, 0.70)
+            ]
         ),
 
-        // 7. LATIN (A: Bossa Clave 3-2, B: Samba Groove, C: Afro-Latin Rim)
+        // 7. LATIN (A: Bossa Clave 3-2, B: Samba Groove, C: Latin Jazz Ride)
         RhythmPattern(
-            id: "latin-A", genre: .latin, variation: .a, name: "Bossa Nova 3-2",
+            id: "latin-A", genre: .latin, variation: .a, name: "Bossa Nova 3-2", shortDescription: "ボサ3-2クラーベ",
             isTripletNative: false, recommendedSwing: 0.0, recommendedBPM: 122,
             events: (0..<16).map { s($0, .closedHat, ($0 % 2 == 0) ? 0.34 : 0.22) } + [
                 s(0, .kick, 0.86, accent: true), s(0, .rimClick, 0.72),
                 s(3, .rimClick, 0.68), s(6, .kick, 0.76), s(6, .rimClick, 0.70),
                 s(8, .kick, 0.84), s(10, .rimClick, 0.70), s(14, .kick, 0.76), s(14, .rimClick, 0.66)
             ],
-            fill1: [s(8, .rimClick, 0.72), s(10, .highTom, 0.74), s(12, .midTom, 0.78), s(14, .floorTom, 0.82)],
-            fill2: stdFill2()
+            fill1: [
+                s(8, .rimClick, 0.74), s(10, .highTom, 0.74),
+                s(12, .midTom, 0.78), s(14, .floorTom, 0.82)
+            ],
+            fill2: [
+                s(0, .kick, 0.86, accent: true), s(0, .rimClick, 0.74), s(3, .rimClick, 0.70),
+                s(6, .highTom, 0.76), s(8, .kick, 0.82), s(9, .rimClick, 0.72),
+                s(10, .midTom, 0.78), s(12, .highTom, 0.80), s(14, .floorTom, 0.84), s(15, .rimClick, 0.76)
+            ]
         ),
         RhythmPattern(
-            id: "latin-B", genre: .latin, variation: .b, name: "Samba Pulse",
+            id: "latin-B", genre: .latin, variation: .b, name: "Samba Pulse", shortDescription: "サンバ・パルス",
             isTripletNative: false, recommendedSwing: 0.0, recommendedBPM: 136,
             events: (0..<16).map { s($0, .closedHat, ($0 % 4 == 2) ? 0.48 : 0.26) } + [
                 s(0, .kick, 0.88, accent: true), s(3, .kick, 0.74), s(4, .kick, 0.84),
                 s(7, .kick, 0.74), s(8, .kick, 0.88), s(11, .kick, 0.74), s(12, .kick, 0.84),
                 s(2, .rimClick, 0.72), s(6, .rimClick, 0.70), s(10, .rimClick, 0.72), s(14, .rimClick, 0.70)
             ],
-            fill1: [s(8, .highTom, 0.78), s(10, .midTom, 0.80), s(12, .snare, 0.84), s(14, .floorTom, 0.88)],
-            fill2: stdFill2(syncopated: true)
+            fill1: [
+                s(8, .highTom, 0.78), s(10, .midTom, 0.80),
+                s(12, .snare, 0.84), s(14, .floorTom, 0.88)
+            ],
+            fill2: [
+                s(0, .kick, 0.88, accent: true), s(2, .rimClick, 0.74), s(3, .kick, 0.76),
+                s(4, .highTom, 0.80), s(6, .snare, 0.82), s(7, .kick, 0.78),
+                s(8, .midTom, 0.82), s(10, .snare, 0.84), s(11, .kick, 0.80),
+                s(12, .highTom, 0.84), s(13, .midTom, 0.84), s(14, .floorTom, 0.88), s(15, .kick, 0.86)
+            ]
         ),
         RhythmPattern(
-            id: "latin-C", genre: .latin, variation: .c, name: "Latin Jazz Ride",
+            id: "latin-C", genre: .latin, variation: .c, name: "Latin Jazz Ride", shortDescription: "ラテン・ライド",
             isTripletNative: false, recommendedSwing: 0.0, recommendedBPM: 128,
             events: [
                 s(0, .ride, 0.62, accent: true), s(0, .kick, 0.82),
@@ -739,12 +862,21 @@ public enum RhythmPatternLibrary {
                 s(8, .ride, 0.60), s(10, .rimClick, 0.72), s(10, .ride, 0.46),
                 s(12, .ride, 0.56), s(14, .kick, 0.78), s(14, .rimClick, 0.68)
             ],
-            fill1: stdFill1(snareAccent: 0.80), fill2: stdFill2()
+            fill1: [
+                s(8, .ride, 0.62), s(9, .rimClick, 0.74), s(11, .highTom, 0.80),
+                s(12, .midTom, 0.82), s(14, .snare, 0.86, accent: true)
+            ],
+            fill2: [
+                s(0, .ride, 0.64, accent: true), s(0, .kick, 0.84), s(3, .rimClick, 0.74),
+                s(4, .highTom, 0.78), s(6, .rimClick, 0.72), s(7, .midTom, 0.80),
+                s(8, .ride, 0.62), s(10, .highTom, 0.82), s(11, .snare, 0.82),
+                s(12, .midTom, 0.84), s(13, .floorTom, 0.86), s(15, .kick, 0.88)
+            ]
         ),
 
-        // 8. SHUFFLE (A: Texas Shuffle, B: Half-Time Purdie-Style Feel, C: Boogie Shuffle)
+        // 8. SHUFFLE (A: Texas Shuffle, B: Half-Time Shuffle, C: Boogie Shuffle)
         RhythmPattern(
-            id: "shuffle-A", genre: .shuffle, variation: .a, name: "Texas Shuffle",
+            id: "shuffle-A", genre: .shuffle, variation: .a, name: "Texas Shuffle", shortDescription: "テキサス・跳ね",
             isTripletNative: true, recommendedSwing: 0.67, recommendedBPM: 118,
             events: [
                 t(0, .kick, 0.96, accent: true), t(0, .closedHat, 0.64),
@@ -756,10 +888,18 @@ public enum RhythmPatternLibrary {
                 t(9, .snare, 0.94, accent: true), t(9, .closedHat, 0.62),
                 t(11, .closedHat, 0.50)
             ],
-            fill1: tripletFill1(), fill2: tripletFill2()
+            fill1: [
+                t(6, .snare, 0.92, accent: true), t(7, .snare, 0.76), t(8, .snare, 0.86),
+                t(9, .highTom, 0.86), t(11, .floorTom, 0.94, accent: true)
+            ],
+            fill2: [
+                t(0, .kick, 0.96, accent: true), t(2, .closedHat, 0.52), t(3, .snare, 0.92, accent: true),
+                t(5, .snare, 0.80), t(6, .kick, 0.88), t(7, .snare, 0.82), t(8, .highTom, 0.86),
+                t(9, .midTom, 0.88), t(10, .floorTom, 0.90), t(11, .snare, 0.94, accent: true)
+            ]
         ),
         RhythmPattern(
-            id: "shuffle-B", genre: .shuffle, variation: .b, name: "Half-Time Shuffle",
+            id: "shuffle-B", genre: .shuffle, variation: .b, name: "Half-Time Shuffle", shortDescription: "ハーフ・ゴースト",
             isTripletNative: true, recommendedSwing: 0.67, recommendedBPM: 126,
             events: [
                 t(0, .kick, 0.96, accent: true), t(0, .closedHat, 0.62),
@@ -769,10 +909,19 @@ public enum RhythmPatternLibrary {
                 t(7, .ghostSnare, 0.32), t(8, .closedHat, 0.48),
                 t(9, .closedHat, 0.58), t(10, .ghostSnare, 0.34), t(11, .kick, 0.80)
             ],
-            fill1: tripletFill1(), fill2: tripletFill2()
+            fill1: [
+                t(6, .snare, 0.94, accent: true), t(7, .ghostSnare, 0.38), t(8, .kick, 0.82),
+                t(9, .midTom, 0.86), t(10, .ghostSnare, 0.38), t(11, .floorTom, 0.92, accent: true)
+            ],
+            fill2: [
+                t(0, .kick, 0.96, accent: true), t(1, .ghostSnare, 0.36), t(2, .closedHat, 0.50),
+                t(3, .openHat, 0.62), t(4, .ghostSnare, 0.38), t(5, .kick, 0.82),
+                t(6, .snare, 0.94, accent: true), t(8, .highTom, 0.84), t(9, .midTom, 0.86),
+                t(10, .kick, 0.84), t(11, .floorTom, 0.94, accent: true)
+            ]
         ),
         RhythmPattern(
-            id: "shuffle-C", genre: .shuffle, variation: .c, name: "Boogie Shuffle",
+            id: "shuffle-C", genre: .shuffle, variation: .c, name: "Boogie Shuffle", shortDescription: "ブギー・ドライヴ",
             isTripletNative: true, recommendedSwing: 0.67, recommendedBPM: 134,
             events: [
                 t(0, .kick, 0.94, accent: true), t(0, .ride, 0.66),
@@ -784,7 +933,15 @@ public enum RhythmPatternLibrary {
                 t(9, .snare, 0.94, accent: true), t(9, .ride, 0.62),
                 t(11, .ride, 0.52)
             ],
-            fill1: tripletFill1(), fill2: tripletFill2()
+            fill1: [
+                t(6, .kick, 0.90), t(7, .highTom, 0.84), t(8, .kick, 0.84),
+                t(9, .snare, 0.94, accent: true), t(10, .floorTom, 0.88), t(11, .kick, 0.90)
+            ],
+            fill2: [
+                t(0, .kick, 0.94, accent: true), t(2, .kick, 0.80), t(3, .snare, 0.92, accent: true),
+                t(5, .kick, 0.82), t(6, .highTom, 0.86), t(8, .midTom, 0.88),
+                t(9, .floorTom, 0.90), t(10, .kick, 0.86), t(11, .snare, 0.94, accent: true)
+            ]
         )
     ]
 
@@ -798,5 +955,141 @@ public enum RhythmPatternLibrary {
 
     public static func patterns(for genre: RhythmGenre) -> [RhythmPattern] {
         allPatterns.filter { $0.genre == genre }
+    }
+
+    // MARK: - G6-05: Automated Pattern & Fill Duplication Audit
+
+    public struct DuplicationAuditReport: Codable, Equatable, Sendable {
+        public let registeredBasePatterns: Int
+        public let registeredFill1: Int
+        public let registeredFill2: Int
+        public let registeredTotalFills: Int
+        public let baseExactDuplicateCount: Int
+        public let baseVelocityOnlyDuplicateCount: Int
+        public let baseUniqueRhythmicStructureCount: Int
+        public let fillExactDuplicateCount: Int
+        public let fillVelocityOnlyDuplicateCount: Int
+        public let fillUniqueRhythmicStructureCount: Int
+        public let duplicatePairs: [String]
+    }
+
+    private static func structureSignature(of events: [DrumEvent]) -> String {
+        events
+            .sorted { ($0.positionBeats, $0.instrument.rawValue) < ($1.positionBeats, $1.instrument.rawValue) }
+            .map { String(format: "%.3f:%@", $0.positionBeats, $0.instrument.rawValue) }
+            .joined(separator: "|")
+    }
+
+    private static func exactSignature(of events: [DrumEvent]) -> String {
+        events
+            .sorted { ($0.positionBeats, $0.instrument.rawValue, $0.velocity) < ($1.positionBeats, $1.instrument.rawValue, $1.velocity) }
+            .map { String(format: "%.3f:%@:%.2f:%d:%.1f", $0.positionBeats, $0.instrument.rawValue, $0.velocity, $0.accent ? 1 : 0, $0.microtimingMs) }
+            .joined(separator: "|")
+    }
+
+    /// Audits all 24 base patterns and 48 fills, separating exact duplicates, velocity-only duplicates, and unique rhythmic structures.
+    public static func auditDuplication() -> DuplicationAuditReport {
+        var baseExactSeen: [String: String] = [:]
+        var baseStructSeen: [String: String] = [:]
+        var baseExactDups = 0
+        var baseVelOnlyDups = 0
+        var duplicatePairs: [String] = []
+
+        for p in allPatterns {
+            let exact = exactSignature(of: p.events)
+            let structure = structureSignature(of: p.events)
+            if let prev = baseExactSeen[exact] {
+                baseExactDups += 1
+                duplicatePairs.append("base-exact: \(prev) == \(p.id)")
+            } else {
+                baseExactSeen[exact] = p.id
+                if let prev = baseStructSeen[structure] {
+                    baseVelOnlyDups += 1
+                    duplicatePairs.append("base-velocity-only: \(prev) == \(p.id)")
+                } else {
+                    baseStructSeen[structure] = p.id
+                }
+            }
+        }
+
+        var fillExactSeen: [String: String] = [:]
+        var fillStructSeen: [String: String] = [:]
+        var fillExactDups = 0
+        var fillVelOnlyDups = 0
+
+        for p in allPatterns {
+            for (label, evs) in [("\(p.id)-fill1", p.fill1), ("\(p.id)-fill2", p.fill2)] {
+                let exact = exactSignature(of: evs)
+                let structure = structureSignature(of: evs)
+                if let prev = fillExactSeen[exact] {
+                    fillExactDups += 1
+                    duplicatePairs.append("fill-exact: \(prev) == \(label)")
+                } else {
+                    fillExactSeen[exact] = label
+                    if let prev = fillStructSeen[structure] {
+                        fillVelOnlyDups += 1
+                        duplicatePairs.append("fill-velocity-only: \(prev) == \(label)")
+                    } else {
+                        fillStructSeen[structure] = label
+                    }
+                }
+            }
+        }
+
+        return DuplicationAuditReport(
+            registeredBasePatterns: allPatterns.count,
+            registeredFill1: allPatterns.count,
+            registeredFill2: allPatterns.count,
+            registeredTotalFills: allPatterns.count * 2,
+            baseExactDuplicateCount: baseExactDups,
+            baseVelocityOnlyDuplicateCount: baseVelOnlyDups,
+            baseUniqueRhythmicStructureCount: baseStructSeen.count,
+            fillExactDuplicateCount: fillExactDups,
+            fillVelocityOnlyDuplicateCount: fillVelOnlyDups,
+            fillUniqueRhythmicStructureCount: fillStructSeen.count,
+            duplicatePairs: duplicatePairs
+        )
+    }
+}
+
+// MARK: - G6-05: Lightweight 16-bit Stereo PCM WAV Writer for Audition Samples
+
+public enum PCM16WavWriter {
+    public static func encodeStereoWAV(left: [Float], right: [Float], sampleRate: Int = 44100) -> Data {
+        let frameCount = min(left.count, right.count)
+        let numChannels: UInt16 = 2
+        let bitsPerSample: UInt16 = 16
+        let byteRate = UInt32(sampleRate) * UInt32(numChannels) * UInt32(bitsPerSample / 8)
+        let blockAlign = numChannels * (bitsPerSample / 8)
+        let dataSize = UInt32(frameCount) * UInt32(blockAlign)
+        let chunkSize = 36 + dataSize
+
+        var data = Data(capacity: 44 + Int(dataSize))
+        func appendLE<T: FixedWidthInteger>(_ v: T) {
+            var le = v.littleEndian
+            withUnsafeBytes(of: &le) { data.append(contentsOf: $0) }
+        }
+
+        data.append(contentsOf: "RIFF".utf8)
+        appendLE(chunkSize)
+        data.append(contentsOf: "WAVE".utf8)
+        data.append(contentsOf: "fmt ".utf8)
+        appendLE(UInt32(16))
+        appendLE(UInt16(1)) // PCM
+        appendLE(numChannels)
+        appendLE(UInt32(sampleRate))
+        appendLE(byteRate)
+        appendLE(blockAlign)
+        appendLE(bitsPerSample)
+        data.append(contentsOf: "data".utf8)
+        appendLE(dataSize)
+
+        for i in 0..<frameCount {
+            let lClamped = max(-1.0, min(1.0, left[i]))
+            let rClamped = max(-1.0, min(1.0, right[i]))
+            appendLE(Int16((lClamped * 32767.0).rounded()))
+            appendLE(Int16((rClamped * 32767.0).rounded()))
+        }
+        return data
     }
 }

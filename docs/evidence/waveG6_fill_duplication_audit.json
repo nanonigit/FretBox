@@ -1,0 +1,15 @@
+{
+  "baseExactDuplicateCount" : 0,
+  "baseUniqueRhythmicStructureCount" : 24,
+  "baseVelocityOnlyDuplicateCount" : 0,
+  "duplicatePairs" : [
+
+  ],
+  "fillExactDuplicateCount" : 0,
+  "fillUniqueRhythmicStructureCount" : 48,
+  "fillVelocityOnlyDuplicateCount" : 0,
+  "registeredBasePatterns" : 24,
+  "registeredFill1" : 24,
+  "registeredFill2" : 24,
+  "registeredTotalFills" : 48
+}
