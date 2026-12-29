@@ -83,8 +83,10 @@ final class AppState {
     private static let pathDisplayKey = "com.nanonigit.FretBox.pathDisplayMode"
     private static let approachPatternKey = "com.nanonigit.FretBox.approachPattern"
     private static let targetPreviewVolKey = "com.nanonigit.FretBox.targetPreviewVolume"
+    private static let routinesStorageKey = "com.nanonigit.FretBox.practiceRoutines.v1"
 
     private var isRestoringState: Bool = false
+    private var routineTickTask: Task<Void, Never>? = nil
 
     private let audioEngine = BackingAudioEngine()
     private let lickPreviewPlayer = LickPreviewPlayer()
@@ -192,7 +194,14 @@ final class AppState {
     var selectedRhythmExercise: RhythmExerciseKind = .eighthNotes
     var autoDifficultyConfig: AutoDifficultyConfig = AutoDifficultyConfig()
     var autoDifficultyTracker: AutoDifficultyTracker = AutoDifficultyTracker()
-    var practiceRoutines: [PracticeRoutine] = PracticeRoutine.defaultRoutines
+    var practiceRoutines: [PracticeRoutine] = PracticeRoutine.defaultRoutines {
+        didSet {
+            guard !isRestoringState else { return }
+            if let data = try? JSONEncoder().encode(practiceRoutines) {
+                UserDefaults.standard.set(data, forKey: Self.routinesStorageKey)
+            }
+        }
+    }
     var activeRoutineRunner: PracticeRoutineRunner? = nil
     var lastRoutineSummary: PracticeRoutineSummary? = nil
     var showRoutinePopover: Bool = false
@@ -387,6 +396,11 @@ final class AppState {
         }
         if let vol = UserDefaults.standard.object(forKey: Self.targetPreviewVolKey) as? Double {
             self.targetPreviewVolume = vol
+        }
+        if let routineData = UserDefaults.standard.data(forKey: Self.routinesStorageKey),
+           let decodedRoutines = try? JSONDecoder().decode([PracticeRoutine].self, from: routineData),
+           !decodedRoutines.isEmpty {
+            self.practiceRoutines = decodedRoutines
         }
         if let savedCountIn = UserDefaults.standard.object(forKey: Self.countInKey) as? Bool {
             self.countInEnabled = savedCountIn
@@ -1262,7 +1276,7 @@ final class AppState {
     }
 
     func startPracticeRoutine(_ routine: PracticeRoutine) {
-        let runner = PracticeRoutineRunner(routine: routine)
+        let runner = PracticeRoutineRunner(routine: routine, startMonotonicSeconds: ProcessInfo.processInfo.systemUptime)
         activeRoutineRunner = runner
         lastRoutineSummary = nil
         showRoutinePopover = false
@@ -1273,11 +1287,40 @@ final class AppState {
         if !isPlaying {
             togglePlayback()
         }
+        startRoutineTickLoop()
+    }
+
+    private func startRoutineTickLoop() {
+        routineTickTask?.cancel()
+        routineTickTask = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(500))
+                guard !Task.isCancelled, let self else { break }
+                guard var runner = self.activeRoutineRunner else { break }
+                let phase: CallAndResponsePhase? = self.callAndResponseEnabled ? self.callAndResponseEngine.phase : nil
+                let event = runner.tick(nowMonotonicSeconds: ProcessInfo.processInfo.systemUptime, activePhase: phase)
+                self.activeRoutineRunner = runner
+                switch event {
+                case .none:
+                    break
+                case .advancedToBlock(let nextBlock):
+                    self.switchPracticeMode(nextBlock.mode)
+                    self.showToast("自動切替 → \(nextBlock.title)（\(nextBlock.mode.displayName)）")
+                case .completed:
+                    self.lastRoutineSummary = runner.makeSummary(selfRating: nil)
+                    self.activeRoutineRunner = nil
+                    if self.isPlaying { self.togglePlayback() }
+                    self.showRoutinePopover = true
+                    self.showToast("練習メニュー完走！")
+                    return
+                }
+            }
+        }
     }
 
     func toggleRoutinePause() {
         guard var runner = activeRoutineRunner else { return }
-        runner.togglePause()
+        runner.togglePause(nowMonotonicSeconds: ProcessInfo.processInfo.systemUptime)
         activeRoutineRunner = runner
         if runner.isPaused && isPlaying {
             togglePlayback()
@@ -1288,30 +1331,74 @@ final class AppState {
 
     func skipRoutineBlock() {
         guard var runner = activeRoutineRunner else { return }
-        if let nextBlock = runner.skipToNextBlock() {
+        if let nextBlock = runner.skipToNextBlock(nowMonotonicSeconds: ProcessInfo.processInfo.systemUptime) {
             activeRoutineRunner = runner
             switchPracticeMode(nextBlock.mode)
             showToast("次の練習: \(nextBlock.title)")
         } else {
-            lastRoutineSummary = runner.makeSummary()
+            routineTickTask?.cancel()
+            lastRoutineSummary = runner.makeSummary(selfRating: nil)
             activeRoutineRunner = nil
             if isPlaying { togglePlayback() }
+            showRoutinePopover = true
             showToast("練習メニュー完了！")
         }
     }
 
     func finishRoutineEarly() {
+        routineTickTask?.cancel()
         guard let runner = activeRoutineRunner else { return }
-        lastRoutineSummary = runner.makeSummary()
+        lastRoutineSummary = runner.makeSummary(selfRating: nil)
         activeRoutineRunner = nil
         if isPlaying { togglePlayback() }
         showRoutinePopover = true
     }
 
-    func setRoutineSelfRating(_ rating: Int) {
+    func setRoutineSelfRating(_ rating: Int?) {
         guard var s = lastRoutineSummary else { return }
-        s.selfRating = min(max(rating, 1), 5)
+        s.selfRating = rating.map { min(max($0, 1), 5) }
         lastRoutineSummary = s
+    }
+
+    // MARK: - FIX-06: Practice Routine Editor CRUD
+
+    func addRoutineBlock(to routineID: String) {
+        guard let idx = practiceRoutines.firstIndex(where: { $0.id == routineID }) else { return }
+        practiceRoutines[idx].blocks.append(
+            PracticeRoutineBlock(title: "新しい練習", mode: .freeImprov, durationMinutes: 2.0, focusNote: "テーマを決めて演奏")
+        )
+    }
+
+    func deleteRoutineBlock(routineID: String, blockID: UUID) {
+        guard let idx = practiceRoutines.firstIndex(where: { $0.id == routineID }),
+              practiceRoutines[idx].blocks.count > 1 else { return }
+        practiceRoutines[idx].blocks.removeAll { $0.id == blockID }
+    }
+
+    func moveRoutineBlock(routineID: String, fromIndex: Int, toIndex: Int) {
+        guard let idx = practiceRoutines.firstIndex(where: { $0.id == routineID }) else { return }
+        let blocks = practiceRoutines[idx].blocks
+        guard blocks.indices.contains(fromIndex), blocks.indices.contains(toIndex), fromIndex != toIndex else { return }
+        var updated = blocks
+        let item = updated.remove(at: fromIndex)
+        updated.insert(item, at: toIndex)
+        practiceRoutines[idx].blocks = updated
+    }
+
+    func duplicateRoutine(routineID: String) {
+        guard let src = practiceRoutines.first(where: { $0.id == routineID }) else { return }
+        let copy = PracticeRoutine(
+            id: "routine-custom-\(UUID().uuidString.prefix(8))",
+            name: "\(src.name) (コピー)",
+            blocks: src.blocks.map { PracticeRoutineBlock(title: $0.title, mode: $0.mode, durationMinutes: $0.durationMinutes, focusNote: $0.focusNote) }
+        )
+        practiceRoutines.append(copy)
+        showToast("メニューを複製しました: \(copy.name)")
+    }
+
+    func restoreDefaultRoutines() {
+        practiceRoutines = PracticeRoutine.defaultRoutines
+        showToast("練習メニューをデフォルトへ復元しました")
     }
 
     private func handleAudioBarBoundary(didWrapLoop: Bool) {

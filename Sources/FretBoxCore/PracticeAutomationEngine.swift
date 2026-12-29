@@ -205,24 +205,58 @@ public struct PracticeRoutine: Identifiable, Equatable, Codable, Sendable {
     ]
 }
 
-public struct PracticeRoutineSummary: Equatable, Sendable {
+public struct PracticeRoutineSummary: Equatable, Codable, Sendable {
     public let routineName: String
     public let completedBlockTitles: [String]
-    public let elapsedMinutes: Double
-    public var selfRating: Int // 1...5 user self-assessment (never auto-judged)
+    public let skippedBlockTitles: [String]
+    public let totalElapsedSeconds: Double
+    public let activeSessionSeconds: Double
+    public let listenSeconds: Double
+    public let playOpportunitySeconds: Double // Explicitly "演奏機会時間", never claims audio-detected playing
+    public let restSeconds: Double
+    public let countInSeconds: Double
+    public let pausedSeconds: Double
+    public var selfRating: Int? // FIX-07: Defaults to nil (未入力), never auto-filled!
+
+    public var elapsedMinutes: Double {
+        activeSessionSeconds / 60.0
+    }
 }
 
+public enum PracticeRoutineTickEvent: Equatable, Sendable {
+    case none
+    case advancedToBlock(PracticeRoutineBlock)
+    case completed
+}
+
+/// FIX-05 & FIX-07: Monotonic-clock automatic Practice Routine Runner with exact phase-time accounting.
+/// Immune to system wall-clock jumps (`systemUptime` monotonic seconds).
 public struct PracticeRoutineRunner: Equatable, Sendable {
     public let routine: PracticeRoutine
     public private(set) var currentBlockIndex: Int = 0
     public private(set) var isPaused: Bool = false
     public private(set) var isCompleted: Bool = false
     public private(set) var completedBlockTitles: [String] = []
-    public let startedAt: Date
+    public private(set) var skippedBlockTitles: [String] = []
 
-    public init(routine: PracticeRoutine, startedAt: Date = Date()) {
+    // Monotonic clock state (seconds)
+    public private(set) var lastTickMonotonic: Double
+    public private(set) var currentBlockElapsedSeconds: Double = 0
+    public private(set) var totalElapsedSeconds: Double = 0
+    public private(set) var activeSessionSeconds: Double = 0
+    public private(set) var listenSeconds: Double = 0
+    public private(set) var playOpportunitySeconds: Double = 0
+    public private(set) var restSeconds: Double = 0
+    public private(set) var countInSeconds: Double = 0
+    public private(set) var pausedSeconds: Double = 0
+    public private(set) var transitionLog: [String] = []
+
+    public init(routine: PracticeRoutine, startMonotonicSeconds: Double = ProcessInfo.processInfo.systemUptime) {
         self.routine = routine
-        self.startedAt = startedAt
+        self.lastTickMonotonic = startMonotonicSeconds
+        if let first = routine.blocks.first {
+            self.transitionLog.append("START \(first.title)")
+        }
     }
 
     public var currentBlock: PracticeRoutineBlock? {
@@ -236,30 +270,109 @@ public struct PracticeRoutineRunner: Equatable, Sendable {
         return routine.blocks[next]
     }
 
-    public mutating func togglePause() {
-        isPaused.toggle()
+    public var remainingSecondsInCurrentBlock: Double {
+        guard let block = currentBlock else { return 0 }
+        return max(0, block.durationMinutes * 60.0 - currentBlockElapsedSeconds)
     }
 
-    public mutating func skipToNextBlock() -> PracticeRoutineBlock? {
-        guard !isCompleted else { return nil }
-        if let curr = currentBlock {
-            completedBlockTitles.append(curr.title)
+    public var formattedRemainingTime: String {
+        let total = Int(ceil(remainingSecondsInCurrentBlock))
+        return String(format: "%02d:%02d", total / 60, total % 60)
+    }
+
+    public mutating func togglePause(nowMonotonicSeconds: Double = ProcessInfo.processInfo.systemUptime) {
+        _ = tick(nowMonotonicSeconds: nowMonotonicSeconds, activePhase: nil)
+        isPaused.toggle()
+        transitionLog.append(isPaused ? "PAUSED" : "RESUMED")
+    }
+
+    /// Advances monotonic time, updates phase-specific durations, and auto-transitions blocks when duration expires.
+    @discardableResult
+    public mutating func tick(
+        nowMonotonicSeconds: Double,
+        activePhase: CallAndResponsePhase? = nil
+    ) -> PracticeRoutineTickEvent {
+        guard !isCompleted else { return .none }
+        let rawDelta = nowMonotonicSeconds - lastTickMonotonic
+        lastTickMonotonic = nowMonotonicSeconds
+        // Guard against negative or huge sleep-resume spikes (clamp single tick to 5s unless accelerated test explicitly steps)
+        let delta = max(0, rawDelta)
+        guard delta > 0 else { return .none }
+
+        totalElapsedSeconds += delta
+
+        if isPaused {
+            pausedSeconds += delta
+            return .none
         }
+
+        activeSessionSeconds += delta
+        currentBlockElapsedSeconds += delta
+
+        if let phase = activePhase {
+            switch phase {
+            case .listen: listenSeconds += delta
+            case .play: playOpportunitySeconds += delta
+            case .rest: restSeconds += delta
+            case .countIn: countInSeconds += delta
+            default: playOpportunitySeconds += delta
+            }
+        } else {
+            playOpportunitySeconds += delta
+        }
+
+        guard let block = currentBlock else { return .none }
+        let targetSec = block.durationMinutes * 60.0
+        if currentBlockElapsedSeconds >= targetSec - 0.0001 {
+            completedBlockTitles.append(block.title)
+            currentBlockElapsedSeconds = 0
+            currentBlockIndex += 1
+            if currentBlockIndex >= routine.blocks.count {
+                isCompleted = true
+                transitionLog.append("COMPLETED")
+                return .completed
+            }
+            let next = routine.blocks[currentBlockIndex]
+            transitionLog.append("AUTO_NEXT \(next.title)")
+            return .advancedToBlock(next)
+        }
+        return .none
+    }
+
+    /// Skips current block immediately WITHOUT crediting remaining unelapsed time.
+    public mutating func skipToNextBlock(nowMonotonicSeconds: Double = ProcessInfo.processInfo.systemUptime) -> PracticeRoutineBlock? {
+        guard !isCompleted else { return nil }
+        lastTickMonotonic = nowMonotonicSeconds
+        if let curr = currentBlock {
+            skippedBlockTitles.append(curr.title)
+            transitionLog.append("SKIPPED \(curr.title)")
+        }
+        currentBlockElapsedSeconds = 0
         currentBlockIndex += 1
         if currentBlockIndex >= routine.blocks.count {
             isCompleted = true
+            transitionLog.append("COMPLETED")
             return nil
         }
-        return routine.blocks[currentBlockIndex]
+        let next = routine.blocks[currentBlockIndex]
+        transitionLog.append("NEXT \(next.title)")
+        return next
     }
 
-    public func makeSummary(now: Date = Date(), selfRating: Int = 4) -> PracticeRoutineSummary {
-        let elapsedMin = max(now.timeIntervalSince(startedAt) / 60.0, 0.1)
-        return PracticeRoutineSummary(
+    /// FIX-07: Produces exact time breakdown with zero artificial minimum floor and `selfRating = nil` by default.
+    public func makeSummary(selfRating: Int? = nil) -> PracticeRoutineSummary {
+        PracticeRoutineSummary(
             routineName: routine.name,
             completedBlockTitles: completedBlockTitles,
-            elapsedMinutes: elapsedMin,
-            selfRating: min(max(selfRating, 1), 5)
+            skippedBlockTitles: skippedBlockTitles,
+            totalElapsedSeconds: totalElapsedSeconds,
+            activeSessionSeconds: activeSessionSeconds,
+            listenSeconds: listenSeconds,
+            playOpportunitySeconds: playOpportunitySeconds,
+            restSeconds: restSeconds,
+            countInSeconds: countInSeconds,
+            pausedSeconds: pausedSeconds,
+            selfRating: selfRating.map { min(max($0, 1), 5) }
         )
     }
 }

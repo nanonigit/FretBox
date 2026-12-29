@@ -1484,23 +1484,120 @@ struct MusicTheoryTests {
         #expect(routines[1].totalMinutes == 15.0)
         #expect(routines[2].totalMinutes == 30.0)
 
-        var runner = PracticeRoutineRunner(routine: routines[0])
+        var runner = PracticeRoutineRunner(routine: routines[0], startMonotonicSeconds: 100.0)
         #expect(runner.currentBlock?.title == "ポジション確認")
-        runner.togglePause()
+        runner.togglePause(nowMonotonicSeconds: 110.0)
         #expect(runner.isPaused)
-        runner.togglePause()
+        runner.togglePause(nowMonotonicSeconds: 120.0)
         #expect(!runner.isPaused)
 
-        _ = runner.skipToNextBlock()
+        _ = runner.skipToNextBlock(nowMonotonicSeconds: 125.0)
         #expect(runner.currentBlock?.title == "制約付きアドリブ")
-        _ = runner.skipToNextBlock()
+        _ = runner.skipToNextBlock(nowMonotonicSeconds: 130.0)
         #expect(runner.currentBlock?.title == "フリー演奏")
-        let endBlock = runner.skipToNextBlock()
+        let endBlock = runner.skipToNextBlock(nowMonotonicSeconds: 135.0)
         #expect(endBlock == nil)
         #expect(runner.isCompleted)
         let summary = runner.makeSummary(selfRating: 5)
-        #expect(summary.completedBlockTitles.count == 3)
+        #expect(summary.skippedBlockTitles.count == 3)
+        #expect(summary.completedBlockTitles.isEmpty)
         #expect(summary.selfRating == 5)
+    }
+
+    @Test("FIX-05: Monotonic PracticeRoutineRunner auto-advances 5/15/30 min presets, ignores pause/skip time, and resists wall-clock jumps")
+    func fix05AutoRoutineProgressionAndMonotonicClock() {
+        let presets = PracticeRoutine.defaultRoutines
+        // Verify all 3 presets (5m, 15m, 30m) auto-complete without any user interaction
+        for preset in presets {
+            var t = 1000.0
+            var runner = PracticeRoutineRunner(routine: preset, startMonotonicSeconds: t)
+            var autoAdvancedModes: [PracticeMode] = [preset.blocks[0].mode]
+            let expectedSeconds = Int(preset.totalMinutes * 60.0)
+            for _ in 0..<(expectedSeconds + 2) {
+                t += 1.0
+                let ev = runner.tick(nowMonotonicSeconds: t, activePhase: nil)
+                if case .advancedToBlock(let blk) = ev {
+                    autoAdvancedModes.append(blk.mode)
+                }
+                if runner.isCompleted { break }
+            }
+            #expect(runner.isCompleted, "\(preset.name) must auto-complete")
+            #expect(runner.completedBlockTitles.count == preset.blocks.count)
+            #expect(runner.skippedBlockTitles.isEmpty)
+            #expect(autoAdvancedModes == preset.blocks.map(\.mode))
+            #expect(abs(runner.activeSessionSeconds - preset.totalMinutes * 60.0) <= 1.0)
+        }
+
+        // Verify pause does NOT credit activeSessionSeconds and skip does NOT credit unelapsed block duration
+        var r = PracticeRoutineRunner(routine: presets[0], startMonotonicSeconds: 0.0) // 1.5m = 90s first block
+        _ = r.tick(nowMonotonicSeconds: 30.0, activePhase: .listen)
+        r.togglePause(nowMonotonicSeconds: 30.0)
+        _ = r.tick(nowMonotonicSeconds: 90.0, activePhase: .listen) // 60s paused
+        #expect(abs(r.pausedSeconds - 60.0) < 0.01)
+        #expect(abs(r.activeSessionSeconds - 30.0) < 0.01)
+        r.togglePause(nowMonotonicSeconds: 90.0)
+        // Skip first block after only 30s active -> must NOT credit remaining 60s
+        _ = r.skipToNextBlock(nowMonotonicSeconds: 90.0)
+        #expect(r.skippedBlockTitles == ["ポジション確認"])
+        #expect(abs(r.activeSessionSeconds - 30.0) < 0.01)
+
+        // Monotonic guard: negative clock jump is safely ignored (0 delta)
+        _ = r.tick(nowMonotonicSeconds: 50.0, activePhase: .play)
+        #expect(abs(r.activeSessionSeconds - 30.0) < 0.01)
+    }
+
+    @Test("FIX-06: PracticeRoutine supports add/delete/reorder/rename/duplicate, Codable round-trip, and exact totalMinutes")
+    func fix06RoutineCodablePersistenceAndTotals() throws {
+        var custom = PracticeRoutine.defaultRoutines[0]
+        custom.name = "カスタム練習メニュー"
+        custom.blocks.append(PracticeRoutineBlock(title: "追加コードトーン", mode: .chordTone, durationMinutes: 2.5, focusNote: "3度・7度"))
+        #expect(custom.totalMinutes == 7.5)
+
+        // Reorder: move last block to index 0
+        let moved = custom.blocks.removeLast()
+        custom.blocks.insert(moved, at: 0)
+        #expect(custom.blocks[0].title == "追加コードトーン")
+
+        // Delete block at index 1
+        custom.blocks.remove(at: 1)
+        #expect(custom.totalMinutes == 6.0)
+
+        // Codable save & reload round-trip
+        let data = try JSONEncoder().encode([custom])
+        let decoded = try JSONDecoder().decode([PracticeRoutine].self, from: data)
+        #expect(decoded == [custom])
+        #expect(decoded[0].totalMinutes == 6.0)
+    }
+
+    @Test("FIX-07: PracticeRoutineSummary keeps selfRating nil by default, zero 0.1-min floor, and exact phase-time breakdown")
+    func fix07SummaryAccuracyAndUnsetSelfRating() {
+        let routine = PracticeRoutine.defaultRoutines[0]
+        // Untouched immediate finish -> 0.0s (NO fake 0.1-min floor!) and selfRating == nil
+        let untouched = PracticeRoutineRunner(routine: routine, startMonotonicSeconds: 0.0)
+        let emptySummary = untouched.makeSummary()
+        #expect(emptySummary.totalElapsedSeconds == 0.0)
+        #expect(emptySummary.activeSessionSeconds == 0.0)
+        #expect(emptySummary.elapsedMinutes == 0.0)
+        #expect(emptySummary.selfRating == nil)
+
+        // Phase-accurate accounting: 10s CountIn + 20s Listen + 30s Play + 15s Rest + 25s Paused
+        var runner = PracticeRoutineRunner(routine: routine, startMonotonicSeconds: 0.0)
+        _ = runner.tick(nowMonotonicSeconds: 10.0, activePhase: .countIn)
+        _ = runner.tick(nowMonotonicSeconds: 30.0, activePhase: .listen)
+        _ = runner.tick(nowMonotonicSeconds: 60.0, activePhase: .play)
+        _ = runner.tick(nowMonotonicSeconds: 75.0, activePhase: .rest)
+        runner.togglePause(nowMonotonicSeconds: 75.0)
+        _ = runner.tick(nowMonotonicSeconds: 100.0, activePhase: .paused)
+
+        let summary = runner.makeSummary()
+        #expect(summary.selfRating == nil)
+        #expect(abs(summary.countInSeconds - 10.0) < 0.01)
+        #expect(abs(summary.listenSeconds - 20.0) < 0.01)
+        #expect(abs(summary.playOpportunitySeconds - 30.0) < 0.01)
+        #expect(abs(summary.restSeconds - 15.0) < 0.01)
+        #expect(abs(summary.pausedSeconds - 25.0) < 0.01)
+        #expect(abs(summary.activeSessionSeconds - 75.0) < 0.01)
+        #expect(abs(summary.totalElapsedSeconds - 100.0) < 0.01)
     }
 
     // MARK: - Wave D.4 Independent Audit Tests (FIX-01 .. FIX-04)
