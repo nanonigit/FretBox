@@ -276,39 +276,57 @@ struct ContentView: View {
         )
     }
 
-    // MARK: - Wave D09: 1m-Legible Live Practice Status Banner (LISTEN / PLAY / REST / NEXT / BPM / Hint)
+    // MARK: - Wave D09 / FIX-09: 1m-Legible Live Practice Status Banner (Large LISTEN / PLAY / REST + Routine Countdown)
 
     private var livePracticeStatusBanner: some View {
         let phase = state.callAndResponseEngine.phase
         let isPlay = (phase == .play)
         let isListen = (phase == .listen)
-        let badgeColor: Color = isPlay ? theme.accentMint : (isListen ? theme.targetGold : theme.secondaryText)
+        let isRest = (phase == .rest)
+        let badgeColor: Color = isPlay ? theme.accentMint : (isListen ? theme.targetGold : (isRest ? Color.blue : theme.secondaryText))
         let remainingBeats = state.isPlaying && state.currentBeatIndex >= 0 ? (4 - state.currentBeatIndex) : 4
 
         return HStack(spacing: DS.Spacing.md) {
             if state.callAndResponseEnabled {
-                HStack(spacing: 6) {
-                    Image(systemName: isPlay ? "guitars.fill" : (isListen ? "ear.fill" : "pause.circle.fill"))
-                        .font(.system(size: 13 * textScale, weight: .bold))
+                HStack(spacing: 8) {
+                    Image(systemName: isPlay ? "guitars.fill" : (isListen ? "ear.fill" : (isRest ? "moon.zzz.fill" : "pause.circle.fill")))
+                        .font(.system(size: 18 * min(textScale, 1.15), weight: .heavy))
                     Text(phase.badgeText)
-                        .font(.system(size: 14 * textScale, weight: .heavy, design: .rounded))
+                        .font(.system(size: 20 * min(textScale, 1.15), weight: .black, design: .rounded))
+                        .tracking(0.8)
                 }
-                .padding(.horizontal, 10)
-                .padding(.vertical, 4)
-                .background(RoundedRectangle(cornerRadius: DS.Radius.xs).fill(badgeColor.opacity(0.22)).overlay(RoundedRectangle(cornerRadius: DS.Radius.xs).stroke(badgeColor, lineWidth: 1.6)))
+                .padding(.horizontal, 14)
+                .padding(.vertical, 5)
+                .background(
+                    RoundedRectangle(cornerRadius: DS.Radius.sm)
+                        .fill(badgeColor.opacity(0.24))
+                        .overlay(RoundedRectangle(cornerRadius: DS.Radius.sm).stroke(badgeColor, lineWidth: 2.0))
+                )
                 .foregroundStyle(badgeColor)
 
-                Text("残 \(state.callAndResponseEngine.barsRemainingInPhase)小節・\(remainingBeats)拍  |  \(state.callAndResponseEngine.currentCycle)周目  |  NEXT: \(state.callAndResponseEngine.nextPhaseLabel(config: state.callAndResponseConfig))")
-                    .font(DS.Typography.mono(textScale, size: 11.5, weight: .bold))
-                    .foregroundStyle(theme.primaryText)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("残 \(state.callAndResponseEngine.barsRemainingInPhase)小節・\(remainingBeats)拍  |  \(state.callAndResponseEngine.currentCycle)周目")
+                        .font(DS.Typography.mono(textScale, size: 13, weight: .heavy))
+                        .foregroundStyle(theme.primaryText)
+                    Text("NEXT: \(state.callAndResponseEngine.nextPhaseLabel(config: state.callAndResponseConfig))")
+                        .font(DS.Typography.mono(textScale, size: 11, weight: .bold))
+                        .foregroundStyle(badgeColor.opacity(0.95))
+                }
             }
 
             if let runner = state.activeRoutineRunner, let block = runner.currentBlock {
-                HStack(spacing: 6) {
+                HStack(spacing: 8) {
                     Image(systemName: "list.bullet.clipboard.fill")
+                        .font(.system(size: 14 * textScale, weight: .bold))
                         .foregroundStyle(theme.accentMint)
                     Text("\(runner.routine.name): \(block.title)")
                         .font(DS.Typography.label(textScale, weight: .bold))
+                        .foregroundStyle(theme.accentMint)
+                    Text(runner.formattedRemainingTime)
+                        .font(DS.Typography.mono(textScale, size: 15, weight: .heavy))
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 2)
+                        .background(RoundedRectangle(cornerRadius: 4).fill(theme.accentMint.opacity(0.18)))
                         .foregroundStyle(theme.accentMint)
                     if let next = runner.nextBlock {
                         Text("→ NEXT: \(next.title)")
@@ -327,7 +345,7 @@ struct ContentView: View {
             Spacer()
 
             Text("\(state.settings.bpm) BPM  ・  \(state.memoryHintLevel.shortLabel)")
-                .font(DS.Typography.mono(textScale, size: 11, weight: .semibold))
+                .font(DS.Typography.mono(textScale, size: 12, weight: .bold))
                 .foregroundStyle(theme.secondaryText)
 
             if state.activeRoutineRunner != nil {
@@ -336,11 +354,11 @@ struct ContentView: View {
             }
         }
         .padding(.horizontal, DS.Spacing.md)
-        .padding(.vertical, 6)
+        .padding(.vertical, 7)
         .background(
             RoundedRectangle(cornerRadius: DS.Radius.sm)
                 .fill(theme.elevatedBackground)
-                .overlay(RoundedRectangle(cornerRadius: DS.Radius.sm).stroke(badgeColor.opacity(0.55), lineWidth: 1.4))
+                .overlay(RoundedRectangle(cornerRadius: DS.Radius.sm).stroke(badgeColor.opacity(0.65), lineWidth: 1.6))
         )
     }
 
