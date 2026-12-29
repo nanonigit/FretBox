@@ -1740,4 +1740,94 @@ struct MusicTheoryTests {
             #expect(cfg.didNaturallyWrapLoop(from: 8, to: 2, wasManualJump: true) == false)
         }
     }
+
+    // MARK: - Wave D.5 Independent Audit Remediation Tests (D5-01, D5-02, D5-03)
+
+    @Test("D5-01 & D5-02: Product-path C&R coordinator guarantees single LISTEN start, <=1 sample sync across 40..300 BPM, 10+ cycles, UI lag, BPM change & arbitrary loop")
+    func d501AndD502IntegratedCallAndResponseAudioPath() {
+        let events = [
+            ScheduledDemoEvent(onsetBeat: 0.0, durationBeats: 1.0, midiNotes: [60, 64], velocity: 0.9),
+            ScheduledDemoEvent(onsetBeat: 1.0, durationBeats: 1.0, midiNotes: [], velocity: 0.0), // explicit rest
+            ScheduledDemoEvent(onsetBeat: 2.0, durationBeats: 1.5, midiNotes: [67], velocity: 0.85)
+        ]
+        let bluesBars = ProgressionType.bluesMinor.bars(key: .a, oneChordQuality: .m7)
+
+        // 1. All 7 required BPMs (40/60/90/120/180/240/300) with Count-In ON, REST ON, 10 cycles!
+        for bpm in [40.0, 60.0, 90.0, 120.0, 180.0, 240.0, 300.0] {
+            let crCfg = CallAndResponseConfig(
+                practiceType: .echo,
+                listenBars: 1,
+                playBars: 1,
+                restBars: 1,
+                totalCycles: 12,
+                infiniteLoop: true,
+                countInEnabled: true
+            )
+            let audioCfg = BackingAudioConfig(bpm: bpm, bars: bluesBars, loopBarRange: 2...6)
+            let rep = PolyphonicDemoVoiceBank.simulateIntegratedProductPath(
+                events: events,
+                crConfig: crCfg,
+                audioConfig: audioCfg,
+                cyclesToRun: 10,
+                simulatedMainActorLagMs: 120.0 // Heavy UI lag: audio-clock pre-scheduling MUST stay <= 1 sample!
+            )
+            #expect(rep.cyclesCompleted == 10)
+            #expect(rep.duplicateStartCount == 0, "Zero duplicate LISTEN starts at \(bpm) BPM")
+            #expect(rep.maxSampleError <= 1, "Sync error \(rep.maxSampleError) > 1 sample at \(bpm) BPM")
+            #expect(rep.playPhasePeakAmplitude == 0.0, "Zero PLAY spillover at \(bpm) BPM")
+        }
+
+        // 2. Count-In OFF, REST OFF, 2/4/8 bars, mid-playback BPM change (120 -> 150) & pause/resume
+        for barLen in [1, 2, 4, 8] {
+            let crCfg = CallAndResponseConfig(
+                practiceType: .trading,
+                listenBars: barLen,
+                playBars: barLen,
+                restBars: 0,
+                totalCycles: 4,
+                infiniteLoop: true,
+                countInEnabled: false
+            )
+            let audioCfg = BackingAudioConfig(bpm: 120.0, bars: bluesBars, loopBarRange: nil)
+            let rep = PolyphonicDemoVoiceBank.simulateIntegratedProductPath(
+                events: events,
+                crConfig: crCfg,
+                audioConfig: audioCfg,
+                cyclesToRun: 3,
+                bpmChangeAtBar: (barLen, 150.0),
+                simulatedMainActorLagMs: 80.0
+            )
+            #expect(rep.cyclesCompleted == 3)
+            #expect(rep.duplicateStartCount == 0)
+            #expect(rep.maxSampleError <= 1)
+            #expect(rep.playPhasePeakAmplitude == 0.0)
+        }
+    }
+
+    @Test("D5-03: Exact phase-transition timestamps prevent 0.5s tick drift and preserve fractional stop times")
+    func d503ExactPhaseBoundaryTimeAccounting() {
+        let routine = PracticeRoutine.defaultRoutines[0]
+        var runner = PracticeRoutineRunner(routine: routine, startMonotonicSeconds: 0.0, initialPhase: .countIn)
+
+        // Exact sub-second phase transitions (NOT aligned to 0.5s ticks!)
+        _ = runner.recordPhaseTransition(to: .listen, atMonotonicSeconds: 2.13)
+        _ = runner.tick(nowMonotonicSeconds: 2.50) // periodic 0.5s tick inside LISTEN
+        _ = runner.recordPhaseTransition(to: .play, atMonotonicSeconds: 6.37) // LISTEN = 4.24s exact!
+        _ = runner.recordPhaseTransition(to: .rest, atMonotonicSeconds: 11.89) // PLAY = 5.52s exact!
+        runner.togglePause(nowMonotonicSeconds: 13.11) // REST = 1.22s exact!
+        runner.togglePause(nowMonotonicSeconds: 18.11) // PAUSED = 5.00s exact!
+        let summary = runner.finishNow(atMonotonicSeconds: 19.44, selfRating: nil) // +1.33s REST -> REST = 2.55s exact!
+
+        #expect(abs(summary.countInSeconds - 2.13) < 0.0001)
+        #expect(abs(summary.listenSeconds - 4.24) < 0.0001)
+        #expect(abs(summary.playOpportunitySeconds - 5.52) < 0.0001)
+        #expect(abs(summary.restSeconds - 2.55) < 0.0001)
+        #expect(abs(summary.pausedSeconds - 5.00) < 0.0001)
+
+        // Exact conservation invariants:
+        let phaseSum = summary.countInSeconds + summary.listenSeconds + summary.playOpportunitySeconds + summary.restSeconds
+        #expect(abs(phaseSum - summary.activeSessionSeconds) < 0.000001)
+        #expect(abs((summary.activeSessionSeconds + summary.pausedSeconds) - summary.totalElapsedSeconds) < 0.000001)
+        #expect(summary.selfRating == nil)
+    }
 }

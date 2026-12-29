@@ -326,6 +326,7 @@ final class AppState {
 
     private var toastTask: Task<Void, Never>?
     private var pendingManualBarJump: Bool = false
+    private var callAndResponseCoordinator = CallAndResponseAudioCoordinator()
 
     init() {
         if let data = UserDefaults.standard.data(forKey: Self.storageKey),
@@ -1248,21 +1249,44 @@ final class AppState {
         if callAndResponseEnabled {
             callAndResponseEnabled = false
             callAndResponseEngine.reset()
+            callAndResponseCoordinator.reset()
             audioEngine.silenceDemo()
+            if var runner = activeRoutineRunner {
+                _ = runner.recordPhaseTransition(to: nil, atMonotonicSeconds: ProcessInfo.processInfo.systemUptime)
+                activeRoutineRunner = runner
+            }
             showToast("Call & Response を終了しました")
         } else {
             callAndResponseEnabled = true
             let ev = callAndResponseEngine.start(config: callAndResponseConfig)
+            if var runner = activeRoutineRunner {
+                _ = runner.recordPhaseTransition(to: ev.enteredPhase, atMonotonicSeconds: ProcessInfo.processInfo.systemUptime)
+                activeRoutineRunner = runner
+            }
             if !isPlaying {
                 togglePlayback()
             }
-            if ev.shouldTriggerDemo {
+            let directive = callAndResponseCoordinator.onStart(
+                engine: callAndResponseEngine,
+                event: ev,
+                config: callAndResponseConfig
+            )
+            applyCallAndResponseDirective(directive)
+            showToast("Call & Response 開始: \(callAndResponseConfig.practiceType.displayName)")
+        }
+    }
+
+    private func applyCallAndResponseDirective(_ directive: CallAndResponseAudioDirective) {
+        if directive.shouldSilenceNow {
+            audioEngine.silenceDemo()
+        }
+        if let sched = directive.schedule {
+            switch sched {
+            case .immediate:
                 triggerCallAndResponseDemo(onNextBarBoundary: false)
-            } else if ev.enteredPhase == .countIn {
-                // Pre-schedule LISTEN demo on the exact audio sample of beat 1 after Count-In! (FIX-03)
+            case .onNextBarBoundary:
                 triggerCallAndResponseDemo(onNextBarBoundary: true)
             }
-            showToast("Call & Response 開始: \(callAndResponseConfig.practiceType.displayName)")
         }
     }
 
@@ -1374,8 +1398,8 @@ final class AppState {
 
     func finishRoutineEarly() {
         routineTickTask?.cancel()
-        guard let runner = activeRoutineRunner else { return }
-        lastRoutineSummary = runner.makeSummary(selfRating: nil)
+        guard var runner = activeRoutineRunner else { return }
+        lastRoutineSummary = runner.finishNow(atMonotonicSeconds: ProcessInfo.processInfo.systemUptime, selfRating: nil)
         activeRoutineRunner = nil
         if isPlaying { togglePlayback() }
         showRoutinePopover = true
@@ -1438,20 +1462,24 @@ final class AppState {
             }
         }
 
-        // Wave D02: Call & Response phase transition strictly on audio bar boundaries
+        // Wave D02 + D5-01/D5-03: Call & Response phase transition strictly on audio bar boundaries (zero double-start)
         if callAndResponseEnabled {
-            if let ev = callAndResponseEngine.advanceBar(config: callAndResponseConfig) {
-                if ev.enteredPhase == .play || ev.enteredPhase == .rest || ev.enteredPhase == .completed {
-                    audioEngine.silenceDemo()
-                }
-                if ev.shouldTriggerDemo {
-                    triggerCallAndResponseDemo(onNextBarBoundary: false)
-                }
-                if ev.didCompleteSession {
-                    callAndResponseEnabled = false
-                    if isPlaying { togglePlayback() }
-                    showToast("Call & Response 全サイクル完了！")
-                }
+            let ev = callAndResponseEngine.advanceBar(config: callAndResponseConfig)
+            if let ev, var runner = activeRoutineRunner {
+                _ = runner.recordPhaseTransition(to: ev.enteredPhase, atMonotonicSeconds: ProcessInfo.processInfo.systemUptime)
+                activeRoutineRunner = runner
+            }
+            let directive = callAndResponseCoordinator.onBarBoundary(
+                engine: callAndResponseEngine,
+                event: ev,
+                config: callAndResponseConfig
+            )
+            applyCallAndResponseDirective(directive)
+            if ev?.didCompleteSession == true {
+                callAndResponseEnabled = false
+                callAndResponseCoordinator.reset()
+                if isPlaying { togglePlayback() }
+                showToast("Call & Response 全サイクル完了！")
             }
         }
 

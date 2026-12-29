@@ -260,6 +260,132 @@ public struct CallAndResponseEngine: Equatable, Sendable {
         default: return "—"
         }
     }
+
+    /// D5-01: Returns the upcoming LISTEN cycle number if the very next bar boundary will enter `.listen`.
+    public func upcomingListenCycleOnNextBar(config: CallAndResponseConfig) -> Int? {
+        guard barsRemainingInPhase == 1 else { return nil }
+        switch phase {
+        case .countIn:
+            return currentCycle
+        case .repeatTransition:
+            return currentCycle
+        case .play:
+            guard config.restBars == 0 else { return nil }
+            guard config.infiniteLoop || currentCycle < config.totalCycles else { return nil }
+            return currentCycle + 1
+        case .rest:
+            guard config.infiniteLoop || currentCycle < config.totalCycles else { return nil }
+            return currentCycle + 1
+        default:
+            return nil
+        }
+    }
+}
+
+/// D5-01 & D5-02: Shared product-path audio scheduling coordinator for Call & Response.
+/// Guarantees that every LISTEN cycle schedules and starts its demo EXACTLY ONCE,
+/// eliminating Count-In + LISTEN duplicate starts and removing MainActor latency from cycle 2+ onsets.
+public struct CallAndResponseAudioDirective: Equatable, Sendable {
+    public enum ScheduleMode: Equatable, Sendable {
+        case immediate(cycle: Int)
+        case onNextBarBoundary(cycle: Int)
+    }
+    public let shouldSilenceNow: Bool
+    public let schedule: ScheduleMode?
+
+    public static let none = CallAndResponseAudioDirective(shouldSilenceNow: false, schedule: nil)
+}
+
+public struct CallAndResponseAudioCoordinator: Equatable, Sendable {
+    public private(set) var preScheduledListenCycle: Int? = nil
+    public private(set) var startedListenCycles: [Int] = []
+
+    public init() {}
+
+    public mutating func reset() {
+        preScheduledListenCycle = nil
+        startedListenCycles = []
+    }
+
+    /// Called immediately after `CallAndResponseEngine.start(config:)`.
+    public mutating func onStart(
+        engine: CallAndResponseEngine,
+        event: CallAndResponseStepEvent,
+        config: CallAndResponseConfig
+    ) -> CallAndResponseAudioDirective {
+        reset()
+        if event.enteredPhase == .listen {
+            startedListenCycles.append(engine.currentCycle)
+            return CallAndResponseAudioDirective(shouldSilenceNow: false, schedule: .immediate(cycle: engine.currentCycle))
+        }
+        if let upcoming = engine.upcomingListenCycleOnNextBar(config: config) {
+            preScheduledListenCycle = upcoming
+            return CallAndResponseAudioDirective(shouldSilenceNow: false, schedule: .onNextBarBoundary(cycle: upcoming))
+        }
+        return .none
+    }
+
+    /// Called on every audio bar boundary AFTER `CallAndResponseEngine.advanceBar(config:)`.
+    public mutating func onBarBoundary(
+        engine: CallAndResponseEngine,
+        event: CallAndResponseStepEvent?,
+        config: CallAndResponseConfig
+    ) -> CallAndResponseAudioDirective {
+        var shouldSilence = false
+        var schedule: CallAndResponseAudioDirective.ScheduleMode? = nil
+
+        if let ev = event {
+            switch ev.enteredPhase {
+            case .play, .rest, .completed:
+                shouldSilence = true
+            case .listen:
+                // D5-01 CRITICAL: If this LISTEN cycle was already pre-scheduled on the audio clock,
+                // do NOT re-schedule on MainActor (prevents double-start & MainActor jitter).
+                if preScheduledListenCycle == engine.currentCycle {
+                    preScheduledListenCycle = nil
+                    startedListenCycles.append(engine.currentCycle)
+                } else if startedListenCycles.last != engine.currentCycle {
+                    startedListenCycles.append(engine.currentCycle)
+                    schedule = .immediate(cycle: engine.currentCycle)
+                }
+            default:
+                break
+            }
+        }
+
+        // Pre-schedule upcoming LISTEN cycle 1 bar ahead (e.g. last bar of PLAY or REST, including 1-bar PLAY/REST!)
+        if schedule == nil,
+           let upcoming = engine.upcomingListenCycleOnNextBar(config: config),
+           preScheduledListenCycle != upcoming {
+            preScheduledListenCycle = upcoming
+            schedule = .onNextBarBoundary(cycle: upcoming)
+        }
+
+        return CallAndResponseAudioDirective(shouldSilenceNow: shouldSilence, schedule: schedule)
+    }
+
+    /// Called when pausing playback mid-session.
+    public mutating func onPause() -> CallAndResponseAudioDirective {
+        preScheduledListenCycle = nil
+        return CallAndResponseAudioDirective(shouldSilenceNow: true, schedule: nil)
+    }
+
+    /// Called when resuming from pause.
+    public mutating func onResume(
+        engine: CallAndResponseEngine,
+        config: CallAndResponseConfig
+    ) -> CallAndResponseAudioDirective {
+        if engine.phase == .listen {
+            // Re-arm once for resumed LISTEN if silenced during pause
+            return CallAndResponseAudioDirective(shouldSilenceNow: false, schedule: .immediate(cycle: engine.currentCycle))
+        }
+        if let upcoming = engine.upcomingListenCycleOnNextBar(config: config),
+           preScheduledListenCycle != upcoming {
+            preScheduledListenCycle = upcoming
+            return CallAndResponseAudioDirective(shouldSilenceNow: false, schedule: .onNextBarBoundary(cycle: upcoming))
+        }
+        return .none
+    }
 }
 
 // MARK: - Wave D03: Structured Dynamic Practice Task (No Fake Scoring)

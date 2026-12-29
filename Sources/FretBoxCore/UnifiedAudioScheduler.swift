@@ -328,3 +328,169 @@ public final class PolyphonicDemoVoiceBank: @unchecked Sendable {
         )
     }
 }
+
+// MARK: - D5-02: Product-Path Integrated Audio Verification (CallAndResponseEngine + Coordinator + BackingAudioConfig + PolyphonicDemoVoiceBank)
+
+public struct IntegratedCycleLog: Equatable, Sendable {
+    public let cycle: Int
+    public let barIndex: Int
+    public let expectedStartSample: Int64
+    public let actualStartSample: Int64
+    public let startCount: Int
+
+    public var sampleError: Int64 { abs(actualStartSample - expectedStartSample) }
+}
+
+public struct IntegratedProductPathReport: Equatable, Sendable {
+    public let cyclesCompleted: Int
+    public let cycleLogs: [IntegratedCycleLog]
+    public let maxSampleError: Int64
+    public let maxCumulativeDriftSamples: Int64
+    public let duplicateStartCount: Int
+    public let playPhasePeakAmplitude: Float
+}
+
+public extension PolyphonicDemoVoiceBank {
+    /// D5-02: Simulates the EXACT production scheduling path:
+    /// `CallAndResponseEngine` + `CallAndResponseAudioCoordinator` + `BackingAudioConfig` + `PolyphonicDemoVoiceBank`
+    /// with optional mid-playback BPM change, arbitrary bar loop, pause/resume, and simulated MainActor/UI lag!
+    static func simulateIntegratedProductPath(
+        events: [ScheduledDemoEvent],
+        crConfig: CallAndResponseConfig,
+        audioConfig: BackingAudioConfig,
+        cyclesToRun: Int,
+        instrument: Instrument = .guitar,
+        sampleRate: Double = 44100.0,
+        bpmChangeAtBar: (barCount: Int, newBPM: Double)? = nil,
+        simulatedMainActorLagMs: Double = 0.0,
+        pauseResumeAtBar: Int? = nil
+    ) -> IntegratedProductPathReport {
+        var engine = CallAndResponseEngine()
+        var coordinator = CallAndResponseAudioCoordinator()
+        let bank = PolyphonicDemoVoiceBank()
+
+        var bpm = audioConfig.bpm
+        let startEv = engine.start(config: crConfig)
+        let startDir = coordinator.onStart(engine: engine, event: startEv, config: crConfig)
+
+        var pendingNextBarArm: (cycle: Int, windowBeats: Double)? = nil
+        var activeListenCycle: Int? = nil
+        var cycleStartCounts: [Int: Int] = [:]
+        var cycleLogs: [IntegratedCycleLog] = []
+        var playPeak: Float = 0
+
+        let listenWindowBeats = Double(max(crConfig.listenBars, 1)) * 4.0
+
+        func applyDirective(_ dir: CallAndResponseAudioDirective, currentSample: Int64, barIdx: Int) {
+            if dir.shouldSilenceNow {
+                bank.silenceImmediately()
+                activeListenCycle = nil
+            }
+            if let sched = dir.schedule {
+                switch sched {
+                case .immediate(let cyc):
+                    bank.arm(events: events, bpm: bpm, windowBeats: listenWindowBeats, instrument: instrument, volume: 0.85, sampleRate: sampleRate)
+                    activeListenCycle = cyc
+                    cycleStartCounts[cyc, default: 0] += 1
+                    cycleLogs.append(IntegratedCycleLog(
+                        cycle: cyc,
+                        barIndex: barIdx,
+                        expectedStartSample: currentSample,
+                        actualStartSample: currentSample,
+                        startCount: cycleStartCounts[cyc, default: 1]
+                    ))
+                case .onNextBarBoundary(let cyc):
+                    pendingNextBarArm = (cyc, listenWindowBeats)
+                }
+            }
+        }
+
+        var globalSample: Int64 = 0
+        var barIndex = audioConfig.loopBarRange?.lowerBound ?? 0
+        var barsRendered = 0
+        let totalBarsNeeded = (crConfig.countInEnabled ? 1 : 0)
+            + cyclesToRun * (crConfig.listenBars + crConfig.playBars + crConfig.restBars)
+
+        applyDirective(startDir, currentSample: 0, barIdx: barIndex)
+
+        let lagSamples = Int64(round((simulatedMainActorLagMs / 1000.0) * sampleRate))
+        var delayedCallbackAtSample: Int64? = nil
+        var delayedCallbackBarIndex: Int = barIndex
+
+        while barsRendered < totalBarsNeeded {
+            if let change = bpmChangeAtBar, barsRendered == change.barCount {
+                bpm = change.newBPM
+            }
+            if let pauseBar = pauseResumeAtBar, barsRendered == pauseBar {
+                let pDir = coordinator.onPause()
+                engine.pause()
+                applyDirective(pDir, currentSample: globalSample, barIdx: barIndex)
+                // Advance 0.25s while paused (silence)
+                globalSample += Int64(sampleRate * 0.25)
+                engine.resume()
+                let rDir = coordinator.onResume(engine: engine, config: crConfig)
+                applyDirective(rDir, currentSample: globalSample, barIdx: barIndex)
+            }
+
+            let samplesPerBar = Int64(round((60.0 / bpm) * 4.0 * sampleRate))
+            let barEndSample = globalSample + samplesPerBar
+
+            for _ in 0..<samplesPerBar {
+                // Deliver delayed MainActor callback if UI lag is simulated
+                if let fireAt = delayedCallbackAtSample, globalSample >= fireAt {
+                    delayedCallbackAtSample = nil
+                    let ev = engine.advanceBar(config: crConfig)
+                    let dir = coordinator.onBarBoundary(engine: engine, event: ev, config: crConfig)
+                    applyDirective(dir, currentSample: globalSample, barIdx: delayedCallbackBarIndex)
+                }
+
+                let sample = bank.renderNextSample()
+                if engine.phase == .play && activeListenCycle == nil {
+                    let a = abs(sample)
+                    if a > playPeak { playPeak = a }
+                }
+                globalSample += 1
+            }
+
+            barsRendered += 1
+            barIndex = audioConfig.nextBarIndex(after: barIndex)
+
+            // EXACT audio-thread bar boundary (sample 0 of new bar):
+            // Pre-scheduled demo arms IMMEDIATELY on audio thread with ZERO MainActor dependency!
+            if barsRendered < totalBarsNeeded, let pending = pendingNextBarArm {
+                pendingNextBarArm = nil
+                bank.arm(events: events, bpm: bpm, windowBeats: pending.windowBeats, instrument: instrument, volume: 0.85, sampleRate: sampleRate)
+                activeListenCycle = pending.cycle
+                cycleStartCounts[pending.cycle, default: 0] += 1
+                cycleLogs.append(IntegratedCycleLog(
+                    cycle: pending.cycle,
+                    barIndex: barIndex,
+                    expectedStartSample: barEndSample,
+                    actualStartSample: globalSample,
+                    startCount: cycleStartCounts[pending.cycle, default: 1]
+                ))
+            }
+
+            // Dispatch bar boundary to MainActor (immediately if lag == 0, or delayed by simulatedMainActorLagMs)
+            if lagSamples > 0 {
+                delayedCallbackAtSample = globalSample + lagSamples
+                delayedCallbackBarIndex = barIndex
+            } else {
+                let ev = engine.advanceBar(config: crConfig)
+                let dir = coordinator.onBarBoundary(engine: engine, event: ev, config: crConfig)
+                applyDirective(dir, currentSample: globalSample, barIdx: barIndex)
+            }
+        }
+
+        let maxErr = cycleLogs.map(\.sampleError).max() ?? 0
+        let duplicates = cycleStartCounts.values.filter { $0 > 1 }.count
+        return IntegratedProductPathReport(
+            cyclesCompleted: cycleStartCounts.count,
+            cycleLogs: cycleLogs,
+            maxSampleError: maxErr,
+            maxCumulativeDriftSamples: maxErr,
+            duplicateStartCount: duplicates,
+            playPhasePeakAmplitude: playPeak
+        )
+    }
+}

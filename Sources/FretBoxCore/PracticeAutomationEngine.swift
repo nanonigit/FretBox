@@ -241,6 +241,7 @@ public struct PracticeRoutineRunner: Equatable, Sendable {
 
     // Monotonic clock state (seconds)
     public private(set) var lastTickMonotonic: Double
+    public private(set) var currentPhase: CallAndResponsePhase? = nil
     public private(set) var currentBlockElapsedSeconds: Double = 0
     public private(set) var totalElapsedSeconds: Double = 0
     public private(set) var activeSessionSeconds: Double = 0
@@ -251,9 +252,14 @@ public struct PracticeRoutineRunner: Equatable, Sendable {
     public private(set) var pausedSeconds: Double = 0
     public private(set) var transitionLog: [String] = []
 
-    public init(routine: PracticeRoutine, startMonotonicSeconds: Double = ProcessInfo.processInfo.systemUptime) {
+    public init(
+        routine: PracticeRoutine,
+        startMonotonicSeconds: Double = ProcessInfo.processInfo.systemUptime,
+        initialPhase: CallAndResponsePhase? = nil
+    ) {
         self.routine = routine
         self.lastTickMonotonic = startMonotonicSeconds
+        self.currentPhase = initialPhase
         if let first = routine.blocks.first {
             self.transitionLog.append("START \(first.title)")
         }
@@ -280,10 +286,33 @@ public struct PracticeRoutineRunner: Equatable, Sendable {
         return String(format: "%02d:%02d", total / 60, total % 60)
     }
 
+    /// D5-03: Flushes elapsed time right up to the exact phase transition timestamp
+    /// so phase boundaries (LISTEN / PLAY / REST / COUNT IN) never suffer 0.5s tick quantization error.
+    @discardableResult
+    public mutating func recordPhaseTransition(
+        to newPhase: CallAndResponsePhase?,
+        atMonotonicSeconds nowMonotonicSeconds: Double = ProcessInfo.processInfo.systemUptime
+    ) -> PracticeRoutineTickEvent {
+        let ev = tick(nowMonotonicSeconds: nowMonotonicSeconds, activePhase: currentPhase)
+        currentPhase = newPhase
+        return ev
+    }
+
     public mutating func togglePause(nowMonotonicSeconds: Double = ProcessInfo.processInfo.systemUptime) {
-        _ = tick(nowMonotonicSeconds: nowMonotonicSeconds, activePhase: nil)
+        _ = tick(nowMonotonicSeconds: nowMonotonicSeconds, activePhase: currentPhase)
         isPaused.toggle()
         transitionLog.append(isPaused ? "PAUSED" : "RESUMED")
+    }
+
+    /// D5-03: Flushes exact fractional seconds up to manual stop timestamp before generating summary.
+    public mutating func finishNow(
+        atMonotonicSeconds nowMonotonicSeconds: Double = ProcessInfo.processInfo.systemUptime,
+        selfRating: Int? = nil
+    ) -> PracticeRoutineSummary {
+        _ = tick(nowMonotonicSeconds: nowMonotonicSeconds, activePhase: currentPhase)
+        isCompleted = true
+        transitionLog.append("FINISHED")
+        return makeSummary(selfRating: selfRating)
     }
 
     /// Advances monotonic time, updates phase-specific durations, and auto-transitions blocks when duration expires.
@@ -294,10 +323,12 @@ public struct PracticeRoutineRunner: Equatable, Sendable {
     ) -> PracticeRoutineTickEvent {
         guard !isCompleted else { return .none }
         let rawDelta = nowMonotonicSeconds - lastTickMonotonic
+        if rawDelta <= 0 {
+            // Monotonic guard: never double-count or go backwards
+            return .none
+        }
         lastTickMonotonic = nowMonotonicSeconds
-        // Guard against negative or huge sleep-resume spikes (clamp single tick to 5s unless accelerated test explicitly steps)
-        let delta = max(0, rawDelta)
-        guard delta > 0 else { return .none }
+        let delta = rawDelta
 
         totalElapsedSeconds += delta
 
@@ -309,7 +340,8 @@ public struct PracticeRoutineRunner: Equatable, Sendable {
         activeSessionSeconds += delta
         currentBlockElapsedSeconds += delta
 
-        if let phase = activePhase {
+        let effectivePhase = activePhase ?? currentPhase
+        if let phase = effectivePhase {
             switch phase {
             case .listen: listenSeconds += delta
             case .play: playOpportunitySeconds += delta
@@ -339,10 +371,11 @@ public struct PracticeRoutineRunner: Equatable, Sendable {
         return .none
     }
 
-    /// Skips current block immediately WITHOUT crediting remaining unelapsed time.
+    /// Skips current block immediately WITHOUT crediting remaining unelapsed time (retains active time elapsed so far).
     public mutating func skipToNextBlock(nowMonotonicSeconds: Double = ProcessInfo.processInfo.systemUptime) -> PracticeRoutineBlock? {
         guard !isCompleted else { return nil }
-        lastTickMonotonic = nowMonotonicSeconds
+        _ = tick(nowMonotonicSeconds: nowMonotonicSeconds, activePhase: currentPhase)
+        guard !isCompleted else { return nil }
         if let curr = currentBlock {
             skippedBlockTitles.append(curr.title)
             transitionLog.append("SKIPPED \(curr.title)")
