@@ -7,6 +7,9 @@ struct ProgressionTimelineView: View {
     @Bindable var state: AppState
     var emphasizeChords: Bool = false
     @Environment(\.colorScheme) private var colorScheme
+    @State private var showLoopPopover: Bool = false
+    @State private var customLoopStart: Int = 1
+    @State private var customLoopEnd: Int = 4
 
     private var theme: AppTheme { AppTheme(colorScheme: colorScheme) }
     private var textScale: CGFloat { state.settings.textSize.scale }
@@ -215,31 +218,16 @@ struct ProgressionTimelineView: View {
             }
 
             if state.settings.progression.isMultiBar {
-                // Wave C15: Arbitrary Bar-Range Loop Menu (independent of phrase preview loop)
-                Menu {
-                    Button("全体ループ（解除）") { state.setLoopBarRange(nil) }
-                    Divider()
-                    Button("現在小節のみ（1小節ループ）") {
-                        state.setLoopBarRange(state.currentBarIndex...state.currentBarIndex)
+                // FIX-08: Arbitrary Start/End Bar-Range Loop Popover (supports any range e.g. 3-7, 4-6, 8-11, 12-only)
+                Button {
+                    if let r = state.loopBarRange {
+                        customLoopStart = r.lowerBound + 1
+                        customLoopEnd = r.upperBound + 1
+                    } else {
+                        customLoopStart = state.currentBarIndex + 1
+                        customLoopEnd = min(state.currentBarIndex + 4, state.bars.count)
                     }
-                    if state.bars.count >= 2 {
-                        Button("現在から2小節ループ") {
-                            let end = min(state.currentBarIndex + 1, state.bars.count - 1)
-                            state.setLoopBarRange(state.currentBarIndex...end)
-                        }
-                    }
-                    if state.bars.count >= 4 {
-                        Button("現在から4小節ループ") {
-                            let end = min(state.currentBarIndex + 3, state.bars.count - 1)
-                            state.setLoopBarRange(state.currentBarIndex...end)
-                        }
-                    }
-                    if state.bars.count >= 12 {
-                        Divider()
-                        Button("1〜4小節（ブルース前半）") { state.setLoopBarRange(0...3) }
-                        Button("5〜8小節（IV7区間）") { state.setLoopBarRange(4...7) }
-                        Button("9〜12小節（ターンアラウンド）") { state.setLoopBarRange(8...11) }
-                    }
+                    showLoopPopover.toggle()
                 } label: {
                     let loopText: String = {
                         if let r = state.loopBarRange {
@@ -258,9 +246,11 @@ struct ProgressionTimelineView: View {
                         )
                         .foregroundStyle(state.loopBarRange != nil ? theme.targetGold : theme.primaryText)
                 }
-                .menuStyle(.borderlessButton)
-                .fixedSize()
-                .help("指定小節区間だけを繰り返し練習（フレーズ試聴ループとは独立）")
+                .buttonStyle(.plain)
+                .popover(isPresented: $showLoopPopover, arrowEdge: .bottom) {
+                    arbitraryLoopPopover
+                }
+                .help("開始小節・終了小節を自由に指定して区間ループ（フレーズ試聴ループとは独立）")
 
                 HStack(spacing: 2) {
                     ForEach(ChordBarDisplayStyle.allCases) { style in
@@ -334,6 +324,117 @@ struct ProgressionTimelineView: View {
             .opacity(isOutOfLoop ? 0.42 : 1.0)
         }
         .buttonStyle(.plain)
+    }
+
+    private var arbitraryLoopPopover: some View {
+        let total = max(state.bars.count, 1)
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text("任意小節区間ループ")
+                    .font(.system(size: 12.5, weight: .bold))
+                Spacer()
+                if state.loopBarRange != nil {
+                    Button("解除") {
+                        state.setLoopBarRange(nil)
+                        showLoopPopover = false
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                }
+            }
+
+            HStack(spacing: 8) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("開始小節").font(.system(size: 10)).foregroundStyle(.secondary)
+                    Picker("", selection: Binding(
+                        get: { min(max(customLoopStart, 1), total) },
+                        set: { newStart in
+                            customLoopStart = newStart
+                            if customLoopEnd < newStart { customLoopEnd = newStart }
+                        }
+                    )) {
+                        ForEach(1...total, id: \.self) { n in
+                            Text("\(n)小節目").tag(n)
+                        }
+                    }
+                    .labelsHidden()
+                    .frame(width: 96)
+                }
+
+                Text("〜").font(.system(size: 12, weight: .bold)).padding(.top, 12)
+
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("終了小節").font(.system(size: 10)).foregroundStyle(.secondary)
+                    Picker("", selection: Binding(
+                        get: { min(max(customLoopEnd, customLoopStart), total) },
+                        set: { newEnd in
+                            customLoopEnd = max(newEnd, customLoopStart)
+                        }
+                    )) {
+                        ForEach(min(max(customLoopStart, 1), total)...total, id: \.self) { n in
+                            Text("\(n)小節目").tag(n)
+                        }
+                    }
+                    .labelsHidden()
+                    .frame(width: 96)
+                }
+            }
+
+            Button {
+                let lo = max(0, min(customLoopStart - 1, total - 1))
+                let hi = max(lo, min(customLoopEnd - 1, total - 1))
+                state.setLoopBarRange(lo...hi)
+                showLoopPopover = false
+            } label: {
+                Text("\(customLoopStart)〜\(customLoopEnd)小節をループ適用")
+                    .font(.system(size: 11.5, weight: .bold))
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.borderedProminent)
+            .controlSize(.small)
+
+            Divider()
+
+            Text("クイック選択")
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundStyle(.secondary)
+
+            HStack(spacing: 5) {
+                Button("現在1小節") {
+                    state.setLoopBarRange(state.currentBarIndex...state.currentBarIndex)
+                    showLoopPopover = false
+                }
+                if total >= 2 {
+                    Button("2小節") {
+                        let end = min(state.currentBarIndex + 1, total - 1)
+                        state.setLoopBarRange(state.currentBarIndex...end)
+                        showLoopPopover = false
+                    }
+                }
+                if total >= 4 {
+                    Button("4小節") {
+                        let end = min(state.currentBarIndex + 3, total - 1)
+                        state.setLoopBarRange(state.currentBarIndex...end)
+                        showLoopPopover = false
+                    }
+                }
+            }
+            .buttonStyle(.bordered)
+            .controlSize(.mini)
+
+            if total >= 12 {
+                HStack(spacing: 5) {
+                    Button("1–4") { state.setLoopBarRange(0...3); showLoopPopover = false }
+                    Button("3–7") { state.setLoopBarRange(2...6); showLoopPopover = false }
+                    Button("5–8") { state.setLoopBarRange(4...7); showLoopPopover = false }
+                    Button("9–12") { state.setLoopBarRange(8...11); showLoopPopover = false }
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.mini)
+            }
+        }
+        .padding(12)
+        .frame(width: 264)
     }
 
     private func barLabel(_ bar: ChordBar) -> String {

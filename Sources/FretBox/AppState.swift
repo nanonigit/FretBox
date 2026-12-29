@@ -325,6 +325,7 @@ final class AppState {
     var audioErrorMessage: String? = nil
 
     private var toastTask: Task<Void, Never>?
+    private var pendingManualBarJump: Bool = false
 
     init() {
         if let data = UserDefaults.standard.data(forKey: Self.storageKey),
@@ -468,10 +469,26 @@ final class AppState {
         if ProcessInfo.processInfo.arguments.contains("--verify-zoom") {
             self.positionZoomEnabled = true
         }
+        if ProcessInfo.processInfo.arguments.contains("--verify-loop-3-7") {
+            self.settings.progression = .bluesMinor
+            self.loopBarRange = 2...6 // 3〜7小節
+            self.currentBarIndex = 2
+            self.practiceMode = .chordChanges
+        }
+        if ProcessInfo.processInfo.arguments.contains("--verify-routine-summary") {
+            var runner = PracticeRoutineRunner(routine: self.practiceRoutines[0], startMonotonicSeconds: 0.0)
+            _ = runner.tick(nowMonotonicSeconds: 10.0, activePhase: .countIn)
+            _ = runner.tick(nowMonotonicSeconds: 45.0, activePhase: .listen)
+            _ = runner.tick(nowMonotonicSeconds: 95.0, activePhase: .play)
+            _ = runner.tick(nowMonotonicSeconds: 115.0, activePhase: .rest)
+            self.lastRoutineSummary = runner.makeSummary(selfRating: nil) // 未入力
+            self.showRoutinePopover = true
+        }
         if ProcessInfo.processInfo.arguments.contains("--verify-cr") {
             self.practiceMode = .phraseTraining
             self.callAndResponseEnabled = true
             _ = self.callAndResponseEngine.start(config: self.callAndResponseConfig)
+            _ = self.callAndResponseEngine.advanceBar(config: self.callAndResponseConfig) // Enter LISTEN for clear screenshot
         }
         if ProcessInfo.processInfo.arguments.contains("--verify-routine") {
             self.showRoutinePopover = true
@@ -496,7 +513,15 @@ final class AppState {
                 guard let self, self.isPlaying else { return }
                 let prevBar = self.currentBarIndex
                 let isNewBar = (beatIndex == 0 && self.currentBeatIndex != 0)
-                let didWrapLoop = isNewBar && (barIndex <= prevBar)
+                let wasManual = self.pendingManualBarJump
+                if isNewBar {
+                    self.pendingManualBarJump = false
+                }
+                let didWrapLoop = isNewBar && self.currentAudioConfig.didNaturallyWrapLoop(
+                    from: prevBar,
+                    to: barIndex,
+                    wasManualJump: wasManual
+                )
                 self.currentBarIndex = barIndex
                 self.currentBeatIndex = beatIndex
                 if isNewBar {
@@ -826,6 +851,7 @@ final class AppState {
     func selectBar(_ index: Int) {
         let all = bars
         guard all.indices.contains(index) else { return }
+        pendingManualBarJump = true
         currentBarIndex = index
         if isPlaying {
             audioEngine.jumpToBar(index)
@@ -1028,6 +1054,7 @@ final class AppState {
         let maxIdx = max(bars.count - 1, 0)
         let lo = max(0, min(range.lowerBound, maxIdx))
         let hi = max(lo, min(range.upperBound, maxIdx))
+        pendingManualBarJump = true
         loopBarRange = lo...hi
         currentBarIndex = lo
         audioEngine.jumpToBar(lo)
@@ -1539,12 +1566,15 @@ final class AppState {
         }
     }
 
-    private func syncAudioConfig() {
+    var currentAudioConfig: BackingAudioConfig {
         let currentBars = bars
-        if currentBarIndex >= currentBars.count {
-            currentBarIndex = 0
+        let safeRange: ClosedRange<Int>? = loopBarRange.flatMap { r in
+            guard !currentBars.isEmpty else { return nil }
+            let lo = max(0, min(r.lowerBound, currentBars.count - 1))
+            let hi = max(lo, min(r.upperBound, currentBars.count - 1))
+            return lo...hi
         }
-        let config = BackingAudioConfig(
+        return BackingAudioConfig(
             bpm: Double(settings.bpm),
             bars: currentBars,
             organEnabled: settings.organEnabled,
@@ -1563,8 +1593,23 @@ final class AppState {
             backingStyle: backingStyle,
             keyboardTone: keyboardTone,
             drumFillEnabled: drumFillEnabled,
-            loopBarRange: loopBarRange
+            loopBarRange: safeRange
         )
-        audioEngine.updateConfig(config)
+    }
+
+    private func syncAudioConfig() {
+        let currentBars = bars
+        if currentBarIndex >= currentBars.count {
+            currentBarIndex = 0
+        }
+        if let r = loopBarRange, r.upperBound >= currentBars.count {
+            if currentBars.count <= 1 {
+                loopBarRange = nil
+            } else {
+                let lo = min(r.lowerBound, currentBars.count - 1)
+                loopBarRange = lo...(currentBars.count - 1)
+            }
+        }
+        audioEngine.updateConfig(currentAudioConfig)
     }
 }

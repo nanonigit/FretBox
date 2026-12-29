@@ -1713,4 +1713,31 @@ struct MusicTheoryTests {
             #expect(hitCount == gridHitCount, "\(kind) event hit count \(hitCount) != visualGrid \(gridHitCount)")
         }
     }
+
+    @Test("FIX-08: Arbitrary start/end bar loops (3-7, 4-6, 8-11, 12-only) wrap accurately and manual bar jumps NEVER miscount as loop wrap")
+    func fix08ArbitraryBarRangeLoopAndManualJumpGuard() {
+        let bluesBars = ProgressionType.bluesMinor.bars(key: .a, oneChordQuality: .m7)
+        #expect(bluesBars.count == 12)
+
+        // Test arbitrary non-power-of-two ranges: 3-7 (2...6), 4-6 (3...5), 8-11 (7...10), 12-only (11...11)
+        let ranges: [ClosedRange<Int>] = [2...6, 3...5, 7...10, 11...11]
+        for r in ranges {
+            let cfg = BackingAudioConfig(bars: bluesBars, loopBarRange: r)
+            // Stepping through the entire range wraps cleanly from upperBound -> lowerBound
+            var cur = r.lowerBound
+            for _ in r.lowerBound..<r.upperBound {
+                let nxt = cfg.nextBarIndex(after: cur)
+                #expect(nxt == cur + 1)
+                #expect(!cfg.didNaturallyWrapLoop(from: cur, to: nxt, wasManualJump: false))
+                cur = nxt
+            }
+            let wrapped = cfg.nextBarIndex(after: cur)
+            #expect(wrapped == r.lowerBound)
+            #expect(cfg.didNaturallyWrapLoop(from: cur, to: wrapped, wasManualJump: false) == true)
+
+            // CRITICAL FIX-08: Manual bar jump MUST NEVER count as natural loop wrap!
+            #expect(cfg.didNaturallyWrapLoop(from: cur, to: wrapped, wasManualJump: true) == false)
+            #expect(cfg.didNaturallyWrapLoop(from: 8, to: 2, wasManualJump: true) == false)
+        }
+    }
 }

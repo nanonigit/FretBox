@@ -511,7 +511,7 @@ public struct BackingAudioConfig: Equatable, Sendable {
         self.loopBarRange = loopBarRange
     }
 
-    /// Computes the next bar index respecting an optional arbitrary bar-range loop (Wave C15).
+    /// Computes the next bar index respecting an optional arbitrary bar-range loop (Wave C15 / FIX-08).
     public func nextBarIndex(after barIndex: Int) -> Int {
         guard !bars.isEmpty else { return 0 }
         if let range = loopBarRange {
@@ -523,6 +523,22 @@ public struct BackingAudioConfig: Equatable, Sendable {
             return barIndex + 1
         }
         return (barIndex + 1) % bars.count
+    }
+
+    /// FIX-08: True ONLY when playback naturally wrapped from the loop end bar to the loop start bar.
+    /// Manual bar clicks (`wasManualJump == true`) are never miscounted as loop completions.
+    public func didNaturallyWrapLoop(from prevBar: Int, to nextBar: Int, wasManualJump: Bool) -> Bool {
+        guard !wasManualJump, !bars.isEmpty else { return false }
+        let lo: Int
+        let hi: Int
+        if let range = loopBarRange {
+            lo = max(0, min(range.lowerBound, bars.count - 1))
+            hi = max(lo, min(range.upperBound, bars.count - 1))
+        } else {
+            lo = 0
+            hi = bars.count - 1
+        }
+        return prevBar == hi && nextBar == lo
     }
 
     public static func midiToFrequency(_ midi: Int) -> Double {
