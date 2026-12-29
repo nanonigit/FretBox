@@ -1273,4 +1273,105 @@ struct MusicTheoryTests {
         let tail = Array(gSamples.suffix(64))
         #expect(rms(tail) < 0.03)
     }
+
+    // MARK: - Wave D.1 Tests (D01 Memory Auto Step-Down, D02 Call & Response Bar Sync, D03 Structured Tasks)
+
+    @Test("Wave D.1: MemoryTrainingTracker steps down Lv.1 -> Lv.5 strictly on bar boundaries")
+    func waveD1MemoryAutoStepDown() {
+        let cfg = MemoryTrainingConfig(startLevel: .allScale, autoStepDownEveryBars: 2, showChordProgression: false)
+        var tracker = MemoryTrainingTracker(startLevel: cfg.startLevel)
+        #expect(tracker.currentLevel == .allScale)
+
+        #expect(tracker.advanceBar(config: cfg) == false) // bar 1
+        #expect(tracker.advanceBar(config: cfg) == true)  // bar 2 -> Lv.2
+        #expect(tracker.currentLevel == .chordTones)
+
+        _ = tracker.advanceBar(config: cfg); _ = tracker.advanceBar(config: cfg) // -> Lv.3
+        #expect(tracker.currentLevel == .guideTones)
+        _ = tracker.advanceBar(config: cfg); _ = tracker.advanceBar(config: cfg) // -> Lv.4
+        #expect(tracker.currentLevel == .rootsOnly)
+        _ = tracker.advanceBar(config: cfg); _ = tracker.advanceBar(config: cfg) // -> Lv.5
+        #expect(tracker.currentLevel == .blank)
+        // Stays clamped at Lv.5
+        #expect(tracker.advanceBar(config: cfg) == false)
+        #expect(tracker.advanceBar(config: cfg) == false)
+        #expect(tracker.currentLevel == .blank)
+    }
+
+    @Test("Wave D.1: CallAndResponseEngine transitions CountIn -> Listen -> Play -> Rest -> Repeat -> Completed strictly on bar boundaries")
+    func waveD1CallAndResponseStateMachine() {
+        let cfg = CallAndResponseConfig(
+            practiceType: .echo,
+            listenBars: 2,
+            playBars: 2,
+            restBars: 1,
+            totalCycles: 2,
+            infiniteLoop: false,
+            countInEnabled: true
+        )
+        var engine = CallAndResponseEngine()
+        let startEv = engine.start(config: cfg)
+        #expect(startEv.enteredPhase == .countIn)
+        #expect(!startEv.shouldTriggerDemo)
+
+        // End of Count-In bar -> Listen (triggers demo!)
+        let toListen = engine.advanceBar(config: cfg)
+        #expect(toListen?.enteredPhase == .listen)
+        #expect(toListen?.shouldTriggerDemo == true)
+        #expect(engine.barsRemainingInPhase == 2)
+
+        // Bar 1 of Listen -> stays in Listen
+        #expect(engine.advanceBar(config: cfg) == nil)
+        #expect(engine.phase == .listen)
+
+        // Bar 2 of Listen -> Play
+        let toPlay = engine.advanceBar(config: cfg)
+        #expect(toPlay?.enteredPhase == .play)
+        #expect(toPlay?.shouldTriggerDemo == false)
+
+        // Pause & Resume preserves phase
+        engine.pause()
+        #expect(engine.phase == .paused)
+        engine.resume()
+        #expect(engine.phase == .play)
+
+        // 2 bars of Play -> Rest
+        #expect(engine.advanceBar(config: cfg) == nil)
+        let toRest = engine.advanceBar(config: cfg)
+        #expect(toRest?.enteredPhase == .rest)
+
+        // 1 bar of Rest -> Cycle 2 Listen
+        let cycle2 = engine.advanceBar(config: cfg)
+        #expect(cycle2?.enteredPhase == .listen)
+        #expect(cycle2?.didCompleteCycle == true)
+        #expect(cycle2?.didCompleteSession == false)
+        #expect(engine.currentCycle == 2)
+
+        // Finish Cycle 2: 2 Listen + 2 Play + 1 Rest -> Completed
+        _ = engine.advanceBar(config: cfg); _ = engine.advanceBar(config: cfg)
+        _ = engine.advanceBar(config: cfg); _ = engine.advanceBar(config: cfg)
+        let done = engine.advanceBar(config: cfg)
+        #expect(done?.enteredPhase == .completed)
+        #expect(done?.didCompleteSession == true)
+    }
+
+    @Test("Wave D.1: StructuredPracticeTask generates complete actionable tasks for all 6 modes")
+    func waveD1StructuredPracticeTasks() {
+        let am7 = ChordBar(id: 0, root: .a, quality: .m7)
+        let d7 = ChordBar(id: 1, root: .d, quality: .dom7)
+        for mode in PracticeMode.allCases {
+            let task = StructuredPracticeTask.generate(
+                mode: mode,
+                activeBar: am7,
+                nextBar: d7,
+                scale: .dorian,
+                preferFlat: false,
+                activeBox: PositionBox(startFret: 5, endFret: 8),
+                instrument: .guitar
+            )
+            #expect(!task.title.isEmpty && !task.goal.isEmpty && !task.howToPlay.isEmpty && !task.theoryExplanation.isEmpty)
+            #expect(task.recommendedBPM >= 40 && task.recommendedBPM <= 240)
+            #expect(task.difficulty >= 1 && task.difficulty <= 3)
+        }
+    }
 }

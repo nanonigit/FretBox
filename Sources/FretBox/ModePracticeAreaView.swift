@@ -5,6 +5,8 @@ import SwiftUI
 struct ModePracticeAreaView: View {
     @Bindable var state: AppState
     @Environment(\.colorScheme) private var colorScheme
+    @State private var showTaskDetailPopover: Bool = false
+    @State private var showCallResponsePopover: Bool = false
 
     private var theme: AppTheme { AppTheme(colorScheme: colorScheme) }
     private var textScale: CGFloat { state.settings.textSize.scale }
@@ -52,6 +54,28 @@ struct ModePracticeAreaView: View {
                 .foregroundStyle(theme.primaryText)
                 .lineLimit(2)
             Spacer(minLength: 4)
+
+            if !state.isMemoryAnswerRedacted {
+                Button {
+                    showTaskDetailPopover.toggle()
+                } label: {
+                    HStack(spacing: 3) {
+                        Image(systemName: "doc.text.magnifyingglass")
+                            .font(.system(size: 10 * textScale, weight: .semibold))
+                        Text("課題詳細")
+                            .font(.system(size: 10 * textScale, weight: .bold))
+                    }
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 3)
+                    .background(RoundedRectangle(cornerRadius: 4).fill(theme.controlBackground).overlay(RoundedRectangle(cornerRadius: 4).stroke(theme.controlBorder, lineWidth: 1)))
+                    .foregroundStyle(theme.secondaryText)
+                }
+                .buttonStyle(.plain)
+                .popover(isPresented: $showTaskDetailPopover, arrowEdge: .top) {
+                    structuredTaskPopover
+                        .preferredColorScheme(state.settings.themeMode.colorScheme)
+                }
+            }
         }
         .padding(.horizontal, DS.Spacing.md)
         .padding(.vertical, 7)
@@ -218,17 +242,59 @@ struct ModePracticeAreaView: View {
                 }
                 .buttonStyle(.plain)
 
-                Text(state.currentCoachingPrompt)
+                Button {
+                    state.toggleCallAndResponse()
+                } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: state.callAndResponseEnabled ? "stop.circle.fill" : "waveform.and.mic")
+                            .font(.system(size: 10.5 * textScale, weight: .bold))
+                        Text(state.callAndResponseEnabled ? "C&R 停止 (\(state.callAndResponseEngine.phase.badgeText))" : "Call & Response")
+                            .font(DS.Typography.caption(textScale, weight: .bold))
+                    }
+                    .padding(.horizontal, 9)
+                    .frame(height: 24)
+                    .background(
+                        RoundedRectangle(cornerRadius: DS.Radius.xs)
+                            .fill(state.callAndResponseEnabled ? theme.targetGold.opacity(0.24) : theme.controlBackground)
+                            .overlay(RoundedRectangle(cornerRadius: DS.Radius.xs).stroke(state.callAndResponseEnabled ? theme.targetGold : theme.controlBorder, lineWidth: 1))
+                    )
+                    .foregroundStyle(state.callAndResponseEnabled ? theme.targetGold : theme.primaryText)
+                }
+                .buttonStyle(.plain)
+
+                Button {
+                    showCallResponsePopover.toggle()
+                } label: {
+                    Image(systemName: "slider.horizontal.3")
+                        .font(.system(size: 10.5 * textScale, weight: .semibold))
+                        .frame(width: 24, height: 24)
+                        .background(RoundedRectangle(cornerRadius: DS.Radius.xs).fill(theme.controlBackground).overlay(RoundedRectangle(cornerRadius: DS.Radius.xs).stroke(theme.controlBorder, lineWidth: 1)))
+                        .foregroundStyle(theme.secondaryText)
+                }
+                .buttonStyle(.plain)
+                .help("Call & Response 設定（タイプ・小節数・回数・カウントイン）")
+                .popover(isPresented: $showCallResponsePopover, arrowEdge: .top) {
+                    callAndResponseSettingsPopover
+                        .preferredColorScheme(state.settings.themeMode.colorScheme)
+                }
+
+                Text(state.callAndResponseEnabled
+                     ? "\(state.callAndResponseEngine.phase.japaneseGuide)（残\(state.callAndResponseEngine.barsRemainingInPhase)小節 / \(state.callAndResponseConfig.practiceType.displayName)）"
+                     : state.currentCoachingPrompt)
                     .font(DS.Typography.caption(textScale))
-                    .foregroundStyle(theme.secondaryText)
+                    .foregroundStyle(state.callAndResponseEnabled ? theme.targetGold : theme.secondaryText)
                     .lineLimit(1)
                     .truncationMode(.tail)
 
                 Spacer()
             }
 
-            ScrollView(.vertical, showsIndicators: true) {
-                PhraseSectionView(state: state)
+            if !state.callAndResponseEnabled || state.callAndResponseConfig.showTab {
+                ScrollView(.vertical, showsIndicators: true) {
+                    PhraseSectionView(state: state)
+                }
+            } else {
+                coachingBanner(state.callAndResponseConfig.practiceType.instruction, accent: theme.targetGold)
             }
         }
     }
@@ -348,6 +414,20 @@ struct ModePracticeAreaView: View {
 
                 Spacer(minLength: 6)
 
+                // Wave D01: Auto step-down bars + Chord progression visibility toggle
+                Picker("", selection: $state.memoryConfig.autoStepDownEveryBars) {
+                    Text("手動").tag(0)
+                    Text("2小節ごと削減").tag(2)
+                    Text("4小節ごと削減").tag(4)
+                    Text("8小節ごと削減").tag(8)
+                }
+                .labelsHidden()
+                .frame(width: 112)
+
+                Toggle("進行表示", isOn: $state.memoryConfig.showChordProgression)
+                    .toggleStyle(.checkbox)
+                    .font(DS.Typography.caption(textScale))
+
                 Button {
                     state.memoryRevealAnswer.toggle()
                 } label: {
@@ -374,6 +454,91 @@ struct ModePracticeAreaView: View {
 
             coachingBanner(state.currentCoachingPrompt, accent: theme.accentMint)
         }
+    }
+
+    private var structuredTaskPopover: some View {
+        let task = state.currentStructuredTask
+        return VStack(alignment: .leading, spacing: DS.Spacing.sm) {
+            HStack {
+                Text(task.title)
+                    .font(DS.Typography.title(textScale, weight: .bold))
+                    .foregroundStyle(theme.primaryText)
+                Spacer()
+                Text("推奨 \(task.recommendedBPM) BPM ・ \(task.bars)小節")
+                    .font(DS.Typography.mono(textScale, size: 10, weight: .semibold))
+                    .foregroundStyle(theme.accentMint)
+            }
+            Divider()
+            labeledRow("目的", task.goal)
+            labeledRow("演奏方法", task.howToPlay)
+            labeledRow("ヒント", task.hint)
+            labeledRow("音楽理論", task.theoryExplanation)
+        }
+        .padding(DS.Spacing.md)
+        .frame(width: 380)
+    }
+
+    private func labeledRow(_ label: String, _ text: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(label)
+                .font(DS.Typography.caption(textScale, weight: .bold))
+                .foregroundStyle(theme.targetGold)
+            Text(text)
+                .font(DS.Typography.body(textScale))
+                .foregroundStyle(theme.primaryText)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private var callAndResponseSettingsPopover: some View {
+        VStack(alignment: .leading, spacing: DS.Spacing.sm) {
+            Text("Call & Response 設定（小節境界同期）")
+                .font(DS.Typography.title(textScale, weight: .bold))
+                .foregroundStyle(theme.primaryText)
+
+            Picker("練習タイプ", selection: Binding(
+                get: { state.callAndResponseConfig.practiceType },
+                set: {
+                    state.callAndResponseConfig.practiceType = $0
+                    state.callAndResponseConfig.showTab = $0.defaultShowTab
+                }
+            )) {
+                ForEach(CallAndResponseType.allCases) { t in
+                    Text(t.displayName).tag(t)
+                }
+            }
+
+            HStack {
+                Picker("お手本", selection: $state.callAndResponseConfig.listenBars) {
+                    ForEach([1, 2, 4, 8], id: \.self) { b in Text("\(b)小節").tag(b) }
+                }
+                Picker("演奏", selection: $state.callAndResponseConfig.playBars) {
+                    ForEach([1, 2, 4, 8], id: \.self) { b in Text("\(b)小節").tag(b) }
+                }
+                Picker("休憩", selection: $state.callAndResponseConfig.restBars) {
+                    ForEach([0, 1, 2, 4], id: \.self) { b in Text("\(b)小節").tag(b) }
+                }
+            }
+
+            HStack {
+                Toggle("無限ループ", isOn: $state.callAndResponseConfig.infiniteLoop)
+                Toggle("カウントイン", isOn: $state.callAndResponseConfig.countInEnabled)
+                Toggle("TAB表示", isOn: $state.callAndResponseConfig.showTab)
+            }
+            .toggleStyle(.checkbox)
+            .font(DS.Typography.caption(textScale))
+
+            HStack {
+                Text("お手本音量")
+                    .font(DS.Typography.caption(textScale))
+                Slider(value: $state.callAndResponseConfig.demoVolume, in: 0...100, step: 1)
+                    .tint(theme.targetGold)
+                Text("\(Int(state.callAndResponseConfig.demoVolume))")
+                    .font(DS.Typography.mono(textScale, size: 10.5))
+            }
+        }
+        .padding(DS.Spacing.md)
+        .frame(width: 380)
     }
 
     private func degreeName(for interval: Int) -> String {

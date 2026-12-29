@@ -182,6 +182,11 @@ final class AppState {
         }
     }
     var memoryRevealAnswer: Bool = false
+    var memoryConfig: MemoryTrainingConfig = MemoryTrainingConfig()
+    var memoryTracker: MemoryTrainingTracker = MemoryTrainingTracker(startLevel: .rootsOnly)
+    var callAndResponseEnabled: Bool = false
+    var callAndResponseConfig: CallAndResponseConfig = CallAndResponseConfig()
+    var callAndResponseEngine: CallAndResponseEngine = CallAndResponseEngine()
     var freeImprovShowTab: Bool = false
     var positionZoomEnabled: Bool = false
     var targetSelectionRule: TargetSelectionRule = .voiceLeading {
@@ -454,8 +459,12 @@ final class AppState {
         audioEngine.setOnBeat { [weak self] barIndex, beatIndex in
             Task { @MainActor [weak self] in
                 guard let self, self.isPlaying else { return }
+                let isNewBar = (beatIndex == 0 && self.currentBeatIndex != 0)
                 self.currentBarIndex = barIndex
                 self.currentBeatIndex = beatIndex
+                if isNewBar {
+                    self.handleAudioBarBoundary()
+                }
             }
         }
         syncAudioConfig()
@@ -1123,6 +1132,91 @@ final class AppState {
         let toStep = steps[nextIdx]
         let delta = toStep.position.midiNote - fromStep.position.midiNote
         return (fromStep, toStep, VoiceMotionKind.classify(semitoneDelta: delta), delta)
+    }
+
+    // MARK: - Wave D.1: Memory Zero-Leakage, Call & Response Bar Sync & Structured Task
+
+    var isMemoryAnswerRedacted: Bool {
+        practiceMode == .memoryTraining && memoryHintLevel == .blank && !memoryRevealAnswer
+    }
+
+    var currentStructuredTask: StructuredPracticeTask {
+        StructuredPracticeTask.generate(
+            mode: practiceMode,
+            activeBar: activeBar,
+            nextBar: nextBar,
+            scale: settings.selectedScale,
+            preferFlat: settings.key.prefersFlats,
+            activeBox: activeConstraintBoxes.first ?? orderedPositionBoxes.first,
+            instrument: settings.instrument
+        )
+    }
+
+    func toggleCallAndResponse() {
+        if callAndResponseEnabled {
+            callAndResponseEnabled = false
+            callAndResponseEngine.reset()
+            showToast("Call & Response を終了しました")
+        } else {
+            callAndResponseEnabled = true
+            let ev = callAndResponseEngine.start(config: callAndResponseConfig)
+            if !isPlaying {
+                togglePlayback()
+            }
+            if ev.shouldTriggerDemo {
+                triggerCallAndResponseDemo()
+            }
+            showToast("Call & Response 開始: \(callAndResponseConfig.practiceType.displayName)")
+        }
+    }
+
+    private func triggerCallAndResponseDemo() {
+        let advice = currentAdvice
+        guard !advice.items.isEmpty else { return }
+        let safeIdx = ((phraseTipIndex % advice.items.count) + advice.items.count) % advice.items.count
+        let item = advice.items[safeIdx]
+        let steps = item.resolvedSteps(
+            root: activeContext.root,
+            instrument: settings.instrument,
+            constrainedBoxes: activeConstraintBoxes
+        ) ?? item.resolvedSteps(root: activeContext.root, instrument: settings.instrument)
+        guard !steps.isEmpty else { return }
+        let beatSec = 60.0 / Double(max(settings.bpm, 40))
+        let notes: [(midi: Int, durationSec: Double)] = steps.compactMap { step -> (midi: Int, durationSec: Double)? in
+            guard let first = step.notes.first else { return nil }
+            return (midi: first.midiNote, durationSec: max(step.rhythm.beats * beatSec, 0.10))
+        }
+        guard !notes.isEmpty else { return }
+        targetPreviewPlayer.play(
+            midiNotes: notes,
+            instrument: settings.instrument,
+            volume: Float(callAndResponseConfig.demoVolume / 100.0)
+        )
+    }
+
+    private func handleAudioBarBoundary() {
+        // Wave D01: Progressive Memory auto step-down strictly on audio bar boundaries
+        if practiceMode == .memoryTraining && !memoryRevealAnswer && memoryConfig.autoStepDownEveryBars > 0 {
+            memoryTracker.currentLevel = memoryHintLevel
+            if memoryTracker.advanceBar(config: memoryConfig) {
+                memoryHintLevel = memoryTracker.currentLevel
+                showToast("暗記ヒント自動削減 → \(memoryHintLevel.shortLabel)")
+            }
+        }
+
+        // Wave D02: Call & Response phase transition strictly on audio bar boundaries
+        if callAndResponseEnabled {
+            if let ev = callAndResponseEngine.advanceBar(config: callAndResponseConfig) {
+                if ev.shouldTriggerDemo {
+                    triggerCallAndResponseDemo()
+                }
+                if ev.didCompleteSession {
+                    callAndResponseEnabled = false
+                    if isPlaying { togglePlayback() }
+                    showToast("Call & Response 全サイクル完了！")
+                }
+            }
+        }
     }
 
     func auditionReferenceNote() {

@@ -211,11 +211,13 @@ struct ContentView: View {
                         SessionBarView(state: state)
                     }
 
-                    // Region 3: Priority-1 Large Chord + Interactive Timeline
-                    ProgressionTimelineView(
-                        state: state,
-                        emphasizeChords: state.practiceMode == .chordChanges || state.practiceMode == .freeImprov
-                    )
+                    // Region 3: Priority-1 Large Chord + Interactive Timeline (respects Memory Training showChordProgression toggle per D01)
+                    if state.practiceMode != .memoryTraining || state.memoryConfig.showChordProgression {
+                        ProgressionTimelineView(
+                            state: state,
+                            emphasizeChords: state.practiceMode == .chordChanges || state.practiceMode == .freeImprov
+                        )
+                    }
 
                     // Region 4 & 5: Dynamic space allocation per practice mode (Wave B09)
                     let tabTakesPriority = (state.practiceMode == .phraseTraining)
@@ -273,91 +275,102 @@ struct ContentView: View {
 
     private var fretboardCenterpieceCard: some View {
         VStack(alignment: .leading, spacing: DS.Spacing.xs) {
-            // Compact Fretboard Legend + Quick Display Mode Strip
-            HStack(spacing: DS.Spacing.md) {
-                HStack(spacing: 5) {
-                    RoundedRectangle(cornerRadius: 3)
-                        .fill(theme.rootFillActive)
-                        .frame(width: 10, height: 10)
-                    Text("ルート")
-                        .font(DS.Typography.caption(textScale, weight: .semibold))
-                        .foregroundStyle(theme.accentMint)
-                }
-
-                HStack(spacing: 5) {
-                    Circle()
-                        .fill(theme.chordFillActive)
-                        .frame(width: 10, height: 10)
-                    Text("コードトーン")
-                        .font(DS.Typography.caption(textScale, weight: .semibold))
-                        .foregroundStyle(theme.primaryText)
-                }
-
-                HStack(spacing: 5) {
-                    Circle()
-                        .stroke(theme.scaleStrokeActive, lineWidth: 1.5)
-                        .frame(width: 10, height: 10)
-                    Text(state.legendDescription)
-                        .font(DS.Typography.caption(textScale, weight: .semibold))
-                        .foregroundStyle(theme.secondaryText)
-                        .lineLimit(1)
-                }
-
-                if state.practiceMode == .chordChanges {
-                    HStack(spacing: 4) {
-                        ZStack {
-                            Circle().stroke(theme.targetGold, lineWidth: 1.6).frame(width: 11, height: 11)
-                            Circle().stroke(theme.targetGold.opacity(0.8), lineWidth: 1).frame(width: 6, height: 6)
-                        }
-                        Text("ターゲット")
-                            .font(DS.Typography.caption(textScale, weight: .bold))
-                            .foregroundStyle(theme.targetGold)
-                    }
-                    HStack(spacing: 4) {
-                        Rectangle()
-                            .fill(DS.Palette.overlayCyan)
-                            .frame(width: 6, height: 6)
-                            .rotationEffect(.degrees(45))
-                        Text("共通音")
+            // Compact Fretboard Legend + Quick Display Mode Strip (Redacted in Memory Lv.5 Blank per D01!)
+            if !state.isMemoryAnswerRedacted {
+                HStack(spacing: DS.Spacing.md) {
+                    HStack(spacing: 5) {
+                        RoundedRectangle(cornerRadius: 3)
+                            .fill(theme.rootFillActive)
+                            .frame(width: 10, height: 10)
+                        Text("ルート")
                             .font(DS.Typography.caption(textScale, weight: .semibold))
-                            .foregroundStyle(DS.Palette.overlayCyan)
+                            .foregroundStyle(theme.accentMint)
                     }
-                }
 
-                if state.settings.overlayEnabled {
-                    let guide = state.settings.selectedScale.overlayGuide(for: state.settings.overlayScale)
-                    Text("+\(state.settings.overlayScale.shortName) (\(guide.addedDegrees))")
-                        .font(DS.Typography.caption(textScale, weight: .semibold))
-                        .foregroundStyle(theme.isDark ? DS.Palette.overlayCyan : Color(hex: 0x055C73))
-                        .lineLimit(1)
-                        .help(guide.character)
-                }
+                    HStack(spacing: 5) {
+                        Circle()
+                            .fill(theme.chordFillActive)
+                            .frame(width: 10, height: 10)
+                        Text("コードトーン")
+                            .font(DS.Typography.caption(textScale, weight: .semibold))
+                            .foregroundStyle(theme.primaryText)
+                    }
 
-                Spacer(minLength: 4)
+                    HStack(spacing: 5) {
+                        Circle()
+                            .stroke(theme.scaleStrokeActive, lineWidth: 1.5)
+                            .frame(width: 10, height: 10)
+                        Text(state.legendDescription)
+                            .font(DS.Typography.caption(textScale, weight: .semibold))
+                            .foregroundStyle(theme.secondaryText)
+                            .lineLimit(1)
+                    }
 
-                // Quick Display Mode selector (Both / Scale / Chord Tones)
-                HStack(spacing: 2) {
-                    ForEach(FretboardDisplayMode.allCases) { mode in
-                        let selected = state.settings.displayMode == mode
-                        Button {
-                            state.settings.displayMode = mode
-                        } label: {
-                            Text(mode.displayName)
-                                .font(.system(size: 10 * textScale, weight: selected ? .bold : .medium))
-                                .padding(.horizontal, 7)
-                                .frame(height: 20)
-                                .background(
-                                    RoundedRectangle(cornerRadius: 4)
-                                        .fill(selected ? theme.controlSelectedBackground : theme.controlBackground)
-                                        .overlay(
-                                            RoundedRectangle(cornerRadius: 4)
-                                                .stroke(selected ? theme.accentMint : theme.controlBorder, lineWidth: DS.Border.hairline)
-                                        )
-                                )
-                                .foregroundStyle(selected ? theme.controlSelectedForeground : theme.primaryText)
+                    if state.practiceMode == .chordChanges {
+                        HStack(spacing: 4) {
+                            ZStack {
+                                Circle().stroke(theme.targetGold, lineWidth: 1.6).frame(width: 11, height: 11)
+                                Circle().stroke(theme.targetGold.opacity(0.8), lineWidth: 1).frame(width: 6, height: 6)
+                            }
+                            Text("ターゲット")
+                                .font(DS.Typography.caption(textScale, weight: .bold))
+                                .foregroundStyle(theme.targetGold)
                         }
-                        .buttonStyle(.plain)
+                        HStack(spacing: 4) {
+                            Rectangle()
+                                .fill(DS.Palette.overlayCyan)
+                                .frame(width: 6, height: 6)
+                                .rotationEffect(.degrees(45))
+                            Text("共通音")
+                                .font(DS.Typography.caption(textScale, weight: .semibold))
+                                .foregroundStyle(DS.Palette.overlayCyan)
+                        }
                     }
+
+                    if state.settings.overlayEnabled {
+                        let guide = state.settings.selectedScale.overlayGuide(for: state.settings.overlayScale)
+                        Text("+\(state.settings.overlayScale.shortName) (\(guide.addedDegrees))")
+                            .font(DS.Typography.caption(textScale, weight: .semibold))
+                            .foregroundStyle(theme.isDark ? DS.Palette.overlayCyan : Color(hex: 0x055C73))
+                            .lineLimit(1)
+                            .help(guide.character)
+                    }
+
+                    Spacer(minLength: 4)
+
+                    // Quick Display Mode selector (Both / Scale / Chord Tones)
+                    HStack(spacing: 2) {
+                        ForEach(FretboardDisplayMode.allCases) { mode in
+                            let selected = state.settings.displayMode == mode
+                            Button {
+                                state.settings.displayMode = mode
+                            } label: {
+                                Text(mode.displayName)
+                                    .font(.system(size: 10 * textScale, weight: selected ? .bold : .medium))
+                                    .padding(.horizontal, 7)
+                                    .frame(height: 20)
+                                    .background(
+                                        RoundedRectangle(cornerRadius: 4)
+                                            .fill(selected ? theme.controlSelectedBackground : theme.controlBackground)
+                                            .overlay(
+                                                RoundedRectangle(cornerRadius: 4)
+                                                    .stroke(selected ? theme.accentMint : theme.controlBorder, lineWidth: DS.Border.hairline)
+                                            )
+                                    )
+                                    .foregroundStyle(selected ? theme.controlSelectedForeground : theme.primaryText)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+            } else {
+                HStack {
+                    Image(systemName: "eye.slash.fill")
+                        .foregroundStyle(theme.accentMint)
+                    Text("暗記モード Lv.5 — 視覚ヒント完全非表示（耳と記憶だけで演奏）")
+                        .font(DS.Typography.caption(textScale, weight: .bold))
+                        .foregroundStyle(theme.secondaryText)
+                    Spacer()
                 }
             }
 
