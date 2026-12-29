@@ -87,7 +87,9 @@ final class AppState {
     private static let routinesStorageKey = "com.nanonigit.FretBox.practiceRoutines.v1"
 
     private var isRestoringState: Bool = false
+    private var isBatchUpdatingSettings: Bool = false
     private var routineTickTask: Task<Void, Never>? = nil
+    private var standaloneCheckpointTask: Task<Void, Never>? = nil
 
     private let audioEngine = BackingAudioEngine()
     private let lickPreviewPlayer = LickPreviewPlayer()
@@ -107,6 +109,7 @@ final class AppState {
             }
             persistSettings()
             syncAudioConfig()
+            notifySegmentStateChanged()
         }
     }
 
@@ -170,6 +173,7 @@ final class AppState {
         didSet {
             guard !isRestoringState else { return }
             UserDefaults.standard.set(practiceMode.rawValue, forKey: Self.practiceModeKey)
+            notifySegmentStateChanged()
         }
     }
     var chordToneFilter: ChordToneDegreeFilter = .all {
@@ -182,6 +186,7 @@ final class AppState {
         didSet {
             guard !isRestoringState else { return }
             UserDefaults.standard.set(memoryHintLevel.rawValue, forKey: Self.memoryHintLevelKey)
+            notifySegmentStateChanged()
         }
     }
     var memoryRevealAnswer: Bool = false
@@ -212,6 +217,7 @@ final class AppState {
         didSet {
             guard !isRestoringState else { return }
             UserDefaults.standard.set(targetSelectionRule.rawValue, forKey: Self.targetRuleKey)
+            notifySegmentStateChanged()
         }
     }
     var targetTimingMode: TargetTimingMode = .always {
@@ -301,26 +307,16 @@ final class AppState {
     private var savedShowSettingsBeforeFocus: Bool = false
     var showShortcutSheet: Bool = false
     var showHistoryDashboard: Bool = false
-    // Wave F01 / F.4: Crash-Safe Local Practice History Store (supports isolated --history-dir for verification)
+    // Wave F01 / F.4 / F.5: Crash-Safe Local Practice History Store & 3-Step Segment Recorder
     let historyStore: PracticeHistoryStore
     var practiceHistory: [PracticeSessionRecord] = []
     var historyStoreError: String? = nil
     var lastSavedHistorySessionID: UUID? = nil
-    private var activeSessionID: UUID? = nil
-    private var activeSessionStartedAt: Date? = nil
-    private var activeSessionStartUptime: Double? = nil
+    var segmentRecorder = PracticeSessionSegmentRecorder()
     private var activeSessionStartBPM: Int = 108
     private var activeSessionLoopCount: Int = 0
-    private var activeSessionSegments: [PracticeSegment] = []
-    private var currentSegmentStartedAt: Date? = nil
-    private var currentSegmentStartUptime: Double? = nil
-    private var currentSegmentMode: PracticeMode = .freeImprov
-    private var currentSegmentKey: PitchClass = .a
-    private var currentSegmentScale: ScaleType = .minorPentatonic
-    private var currentSegmentProgression: ProgressionType = .oneChord
-    private var currentSegmentInstrument: Instrument = .guitar
-    private var currentSegmentBPM: Int = 108
     private var checkpointCounter: Int = 0
+    private var pendingUnsavedRecords: [PracticeSessionRecord] = []
     var openBrowserOnFavorites: Bool = false
     var selectedGenreFilter: PhraseGenre? = nil
     var selectedBarCountFilter: Int? = nil {
@@ -461,6 +457,7 @@ final class AppState {
         if let savedTipIdx = UserDefaults.standard.object(forKey: Self.phraseTipIndexKey) as? Int {
             self.phraseTipIndex = max(0, savedTipIdx)
         }
+        #if DEBUG
         if ProcessInfo.processInfo.arguments.contains("--open-inspector") {
             self.showSettings = true
         }
@@ -558,9 +555,10 @@ final class AppState {
             self.settings.selectedScale = .major
             self.chordChangesSubTab = tabVal
         }
+        #endif
         isRestoringState = false
 
-        // Wave F01 / F4-01 / F4-02: Checked load & throwing checkpoint recovery (zero silent data loss)
+        // Wave F01 / F4-01 / F4-02 / F5-04: Checked load & stale-safe checkpoint recovery
         reloadPracticeHistoryChecked()
         do {
             if let recovered = try historyStore.recoverCheckpointIfNeededChecked() {
@@ -570,9 +568,11 @@ final class AppState {
         } catch {
             self.historyStoreError = error.localizedDescription
         }
+        #if DEBUG
         if ProcessInfo.processInfo.arguments.contains("--verify-history") {
             self.showHistoryDashboard = true
         }
+        #endif
         NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification, object: nil, queue: .main) { [weak self] _ in
             Task { @MainActor [weak self] in
                 self?.finalizeSessionOnTermination()
@@ -700,6 +700,7 @@ final class AppState {
             try audioEngine.start(fromBar: currentBarIndex)
             isPlaying = true
             beginHistorySessionIfNeeded()
+            startStandaloneCheckpointLoopIfNeeded()
         } catch {
             isPlaying = false
             audioErrorMessage = "オーディオの再生を開始できませんでした: \(error.localizedDescription)"
@@ -710,6 +711,8 @@ final class AppState {
         audioEngine.stop()
         isPlaying = false
         currentBeatIndex = -1
+        standaloneCheckpointTask?.cancel()
+        standaloneCheckpointTask = nil
         // F4-05: If not inside a managed routine, finalize standalone backing/C&R session (>= 5s active)
         if activeRoutineRunner == nil {
             finalizeStandaloneSessionIfEligible(status: .completed)
@@ -1180,45 +1183,50 @@ final class AppState {
 
     func switchPracticeMode(_ mode: PracticeMode) {
         targetPreviewPlayer.stop()
-        rotateActiveSegmentIfNeeded()
-        practiceMode = mode
-        memoryRevealAnswer = false
-        switch mode {
-        case .freeImprov:
-            break
-        case .chordTone:
-            if settings.displayMode == .scaleOnly {
-                settings.displayMode = .both
+        // F5-01 & F5-02: Batch mode + related side-effect updates so Step 1 (close OLD) -> Step 2 (mutate) -> Step 3 (open NEW)
+        // happens ONCE with the exact same monotonic boundary timestamp!
+        performBatchSettingsUpdate {
+            practiceMode = mode
+            memoryRevealAnswer = false
+            switch mode {
+            case .freeImprov:
+                break
+            case .chordTone:
+                if settings.displayMode == .scaleOnly {
+                    settings.displayMode = .both
+                }
+            case .phraseTraining:
+                break
+            case .positionTraining:
+                if settings.positionBoxes.isEmpty {
+                    addPositionBox(startFret: 5, endFret: 8)
+                } else if boxSelectionMode == .allPositions, let first = orderedPositionBoxes.first {
+                    selectBoxMode(.single(first.id))
+                }
+            case .chordChanges:
+                if !settings.progression.isMultiBar {
+                    settings.progression = .iiVIMajor
+                    currentBarIndex = 0
+                }
+            case .memoryTraining:
+                break
             }
-        case .phraseTraining:
-            break
-        case .positionTraining:
-            if settings.positionBoxes.isEmpty {
-                addPositionBox(startFret: 5, endFret: 8)
-            } else if boxSelectionMode == .allPositions, let first = orderedPositionBoxes.first {
-                selectBoxMode(.single(first.id))
-            }
-        case .chordChanges:
-            if !settings.progression.isMultiBar {
-                settings.progression = .iiVIMajor
-                currentBarIndex = 0
-            }
-        case .memoryTraining:
-            break
         }
     }
 
     func applyQuickStartPreset(_ preset: PracticePreset, startPlayback: Bool = true) {
-        settings.key = preset.key
-        settings.selectedScale = preset.scale
-        settings.progression = preset.progression
-        settings.oneChordQuality = preset.oneChordQuality
-        settings.bpm = preset.bpm
-        settings.overlayEnabled = false
-        currentBarIndex = 0
-        selectBackingStyle(preset.backingStyle)
-        keyboardTone = preset.keyboardTone
-        switchPracticeMode(preset.mode)
+        performBatchSettingsUpdate {
+            settings.key = preset.key
+            settings.selectedScale = preset.scale
+            settings.progression = preset.progression
+            settings.oneChordQuality = preset.oneChordQuality
+            settings.bpm = preset.bpm
+            settings.overlayEnabled = false
+            currentBarIndex = 0
+            selectBackingStyle(preset.backingStyle)
+            keyboardTone = preset.keyboardTone
+            switchPracticeMode(preset.mode)
+        }
         lastPresetID = preset.id
         showQuickStartPopover = false
         showToast("開始: \(preset.title)（\(preset.bpm) BPM）")
@@ -1559,18 +1567,21 @@ final class AppState {
 
     func toggleRoutinePause() {
         guard var runner = activeRoutineRunner else { return }
-        runner.togglePause(nowMonotonicSeconds: ProcessInfo.processInfo.systemUptime)
+        let now = Date()
+        let up = ProcessInfo.processInfo.systemUptime
+        runner.togglePause(nowMonotonicSeconds: up)
         activeRoutineRunner = runner
-        if runner.isPaused && isPlaying {
-            togglePlayback()
-        } else if !runner.isPaused && !isPlaying {
-            togglePlayback()
+        if runner.isPaused {
+            segmentRecorder.pause(at: now, uptime: up)
+            if isPlaying { togglePlayback() }
+        } else {
+            segmentRecorder.resume(with: currentSegmentState(), at: now, uptime: up)
+            if !isPlaying { togglePlayback() }
         }
     }
 
     func skipRoutineBlock() {
         guard var runner = activeRoutineRunner else { return }
-        rotateActiveSegmentIfNeeded()
         if let nextBlock = runner.skipToNextBlock(nowMonotonicSeconds: ProcessInfo.processInfo.systemUptime) {
             activeRoutineRunner = runner
             switchPracticeMode(nextBlock.mode)
@@ -1590,7 +1601,6 @@ final class AppState {
     func finishRoutineEarly() {
         routineTickTask?.cancel()
         guard var runner = activeRoutineRunner else { return }
-        rotateActiveSegmentIfNeeded()
         let summary = runner.finishNow(atMonotonicSeconds: ProcessInfo.processInfo.systemUptime, selfRating: nil)
         lastRoutineSummary = summary
         finalizeHistorySession(from: summary, status: .endedEarly)
@@ -1672,70 +1682,95 @@ final class AppState {
         )
     }
 
+    private func currentSegmentState() -> PracticeSegmentState {
+        PracticeSegmentState(
+            instrument: settings.instrument,
+            practiceMode: practiceMode,
+            key: settings.key,
+            scale: settings.selectedScale,
+            progression: settings.progression,
+            bpm: settings.bpm,
+            positionDescription: currentPositionDescription(),
+            hintLevel: memoryHintLevel,
+            targetRule: targetSelectionRule
+        )
+    }
+
+    func performBatchSettingsUpdate(_ body: () -> Void) {
+        let wasBatching = isBatchUpdatingSettings
+        isBatchUpdatingSettings = true
+        body()
+        isBatchUpdatingSettings = wasBatching
+        if !wasBatching {
+            notifySegmentStateChanged()
+        }
+    }
+
+    func notifySegmentStateChanged(
+        at now: Date = Date(),
+        uptime: Double = ProcessInfo.processInfo.systemUptime
+    ) {
+        guard !isRestoringState, !isBatchUpdatingSettings, segmentRecorder.isActive else { return }
+        segmentRecorder.transitionState(to: currentSegmentState(), at: now, uptime: uptime)
+    }
+
     private func beginHistorySessionIfNeeded() {
-        guard activeSessionID == nil else { return }
+        guard !segmentRecorder.isActive else { return }
         beginHistorySessionTracking()
     }
 
     private func beginHistorySessionTracking() {
-        activeSessionID = UUID()
-        let now = Date()
-        let up = ProcessInfo.processInfo.systemUptime
-        activeSessionStartedAt = now
-        activeSessionStartUptime = up
+        // Retry any previously failed unsaved records before starting a new session so nothing is lost (F5-05)
+        flushPendingUnsavedRecords()
         activeSessionStartBPM = settings.bpm
         activeSessionLoopCount = 0
         checkpointCounter = 0
-        activeSessionSegments = []
-        openNewSegment(at: now, uptime: up)
+        segmentRecorder.startSession(
+            id: UUID(),
+            state: currentSegmentState(),
+            at: Date(),
+            uptime: ProcessInfo.processInfo.systemUptime
+        )
     }
 
-    private func openNewSegment(at now: Date, uptime: Double) {
-        currentSegmentStartedAt = now
-        currentSegmentStartUptime = uptime
-        currentSegmentMode = practiceMode
-        currentSegmentKey = settings.key
-        currentSegmentScale = settings.selectedScale
-        currentSegmentProgression = settings.progression
-        currentSegmentInstrument = settings.instrument
-        currentSegmentBPM = settings.bpm
-    }
-
-    func rotateActiveSegmentIfNeeded() {
-        guard activeSessionID != nil,
-              let segStart = currentSegmentStartedAt,
-              let segUp = currentSegmentStartUptime else { return }
-        let now = Date()
-        let up = ProcessInfo.processInfo.systemUptime
-        let elapsed = max(0, up - segUp)
-        if elapsed >= 0.5 && !(activeRoutineRunner?.isPaused ?? false) {
-            activeSessionSegments.append(PracticeSegment(
-                startedAt: segStart,
-                endedAt: now,
-                activeSeconds: elapsed,
-                instrument: currentSegmentInstrument,
-                practiceMode: currentSegmentMode,
-                key: currentSegmentKey,
-                scale: currentSegmentScale,
-                progression: currentSegmentProgression,
-                bpm: currentSegmentBPM,
-                positionDescription: currentPositionDescription(),
-                hintLevel: memoryHintLevel,
-                targetRule: targetSelectionRule
-            ))
+    private func startStandaloneCheckpointLoopIfNeeded() {
+        guard activeRoutineRunner == nil else { return }
+        standaloneCheckpointTask?.cancel()
+        standaloneCheckpointTask = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(15))
+                guard !Task.isCancelled, let self, self.isPlaying, self.activeRoutineRunner == nil else { break }
+                self.saveStandaloneHistoryCheckpoint()
+            }
         }
-        openNewSegment(at: now, uptime: up)
+    }
+
+    private func flushPendingUnsavedRecords() {
+        guard !pendingUnsavedRecords.isEmpty else { return }
+        var remaining: [PracticeSessionRecord] = []
+        for rec in pendingUnsavedRecords {
+            do {
+                practiceHistory = try historyStore.finalizeWithCheckpointVerification(rec)
+                lastSavedHistorySessionID = rec.id
+                historyStoreError = nil
+            } catch {
+                remaining.append(rec)
+                historyStoreError = error.localizedDescription
+            }
+        }
+        pendingUnsavedRecords = remaining
     }
 
     private func buildSessionRecord(
         from summary: PracticeRoutineSummary,
-        status: SessionCompletionStatus
+        status: SessionCompletionStatus,
+        segments: [PracticeSegment],
+        now: Date
     ) -> PracticeSessionRecord {
-        let segs = activeSessionSegments.isEmpty ? nil : activeSessionSegments
-        return PracticeSessionRecord(
-            id: activeSessionID ?? UUID(),
-            startedAt: activeSessionStartedAt ?? Date().addingTimeInterval(-summary.totalElapsedSeconds),
-            endedAt: Date(),
+        PracticeSessionRecord(
+            id: segmentRecorder.sessionID ?? UUID(),
+            startedAt: segmentRecorder.sessionStartedAt ?? now.addingTimeInterval(-summary.totalElapsedSeconds),
+            endedAt: now,
             timeZoneIdentifier: TimeZone.current.identifier,
             instrument: settings.instrument,
             practiceMode: practiceMode,
@@ -1760,13 +1795,16 @@ final class AppState {
             selfRating: summary.selfRating,
             memo: nil,
             completionStatus: status,
-            segments: segs,
+            segments: segments.isEmpty ? nil : segments,
             resumeSnapshot: captureResumeSnapshot()
         )
     }
 
     private func saveActiveHistoryCheckpoint(from runner: PracticeRoutineRunner) {
-        let rec = buildSessionRecord(from: runner.makeSummary(selfRating: nil), status: .endedEarly)
+        let now = Date()
+        let up = ProcessInfo.processInfo.systemUptime
+        let inProgressSegs = segmentRecorder.snapshotSegmentsIncludingInProgress(at: now, uptime: up)
+        let rec = buildSessionRecord(from: runner.makeSummary(selfRating: nil), status: .endedEarly, segments: inProgressSegs, now: now)
         do {
             try historyStore.saveCheckpoint(rec)
         } catch {
@@ -1774,42 +1812,16 @@ final class AppState {
         }
     }
 
-    private func finalizeHistorySession(from summary: PracticeRoutineSummary, status: SessionCompletionStatus) {
-        rotateActiveSegmentIfNeeded()
-        let rec = buildSessionRecord(from: summary, status: status)
-        do {
-            practiceHistory = try historyStore.finalizeWithCheckpointVerification(rec)
-            lastSavedHistorySessionID = rec.id
-            historyStoreError = nil
-            activeSessionID = nil
-            activeSessionStartedAt = nil
-            activeSessionStartUptime = nil
-            activeSessionSegments = []
-        } catch {
-            // F4-02: Preserve checkpoint & session ID on save failure so retry succeeds without duplicates!
-            historyStoreError = error.localizedDescription
-            showToast("履歴の保存に失敗しました（チェックポイントを保持）")
-        }
-    }
-
-    private func finalizeStandaloneSessionIfEligible(status: SessionCompletionStatus) {
-        guard let sid = activeSessionID,
-              let startedAt = activeSessionStartedAt,
-              let startUp = activeSessionStartUptime else { return }
-        let activeSec = max(0, ProcessInfo.processInfo.systemUptime - startUp)
-        // Explicit rule (F4-05): ignore accidental < 5s tone checks; persist real practice sessions >= 5s
-        guard activeSec >= 5.0 else {
-            activeSessionID = nil
-            activeSessionStartedAt = nil
-            activeSessionStartUptime = nil
-            activeSessionSegments = []
-            return
-        }
-        rotateActiveSegmentIfNeeded()
+    private func saveStandaloneHistoryCheckpoint() {
+        guard let sid = segmentRecorder.sessionID, let startedAt = segmentRecorder.sessionStartedAt else { return }
+        let now = Date()
+        let up = ProcessInfo.processInfo.systemUptime
+        let totals = segmentRecorder.currentTotals(uptime: up)
+        let segs = segmentRecorder.snapshotSegmentsIncludingInProgress(at: now, uptime: up)
         let rec = PracticeSessionRecord(
             id: sid,
             startedAt: startedAt,
-            endedAt: Date(),
+            endedAt: now,
             timeZoneIdentifier: TimeZone.current.identifier,
             instrument: settings.instrument,
             practiceMode: practiceMode,
@@ -1824,24 +1836,91 @@ final class AppState {
             hintLevel: memoryHintLevel,
             taskTitle: currentStructuredTask.title,
             loopCount: activeSessionLoopCount,
-            totalElapsedSeconds: activeSec,
-            activeSessionSeconds: activeSec,
-            playOpportunitySeconds: activeSec,
+            totalElapsedSeconds: totals.total,
+            activeSessionSeconds: totals.active,
+            playOpportunitySeconds: totals.active,
+            pausedSeconds: totals.paused,
+            selfRating: nil,
+            memo: nil,
+            completionStatus: .endedEarly,
+            segments: segs.isEmpty ? nil : segs,
+            resumeSnapshot: captureResumeSnapshot()
+        )
+        do {
+            try historyStore.saveCheckpoint(rec)
+        } catch {
+            historyStoreError = error.localizedDescription
+        }
+    }
+
+    private func finalizeHistorySession(from summary: PracticeRoutineSummary, status: SessionCompletionStatus) {
+        let now = Date()
+        let up = ProcessInfo.processInfo.systemUptime
+        let finished = segmentRecorder.finish(at: now, uptime: up)
+        let rec = buildSessionRecord(from: summary, status: status, segments: finished.segments, now: now)
+        do {
+            practiceHistory = try historyStore.finalizeWithCheckpointVerification(rec)
+            lastSavedHistorySessionID = rec.id
+            historyStoreError = nil
+        } catch {
+            // F4-02 & F5-05: Keep checkpoint & retain unsaved record so starting a new session NEVER drops it!
+            if !pendingUnsavedRecords.contains(where: { $0.id == rec.id }) {
+                pendingUnsavedRecords.append(rec)
+            }
+            historyStoreError = error.localizedDescription
+            showToast("履歴の保存に失敗しました（チェックポイントを保持）")
+        }
+    }
+
+    private func finalizeStandaloneSessionIfEligible(status: SessionCompletionStatus) {
+        guard let sid = segmentRecorder.sessionID,
+              let startedAt = segmentRecorder.sessionStartedAt else { return }
+        let now = Date()
+        let up = ProcessInfo.processInfo.systemUptime
+        let totals = segmentRecorder.currentTotals(uptime: up)
+        // Explicit rule (F4-05): ignore accidental < 5s tone checks; persist real practice sessions >= 5s
+        guard totals.active >= 5.0 else {
+            segmentRecorder.reset()
+            historyStore.clearCheckpoint()
+            return
+        }
+        let finished = segmentRecorder.finish(at: now, uptime: up)
+        let rec = PracticeSessionRecord(
+            id: sid,
+            startedAt: startedAt,
+            endedAt: now,
+            timeZoneIdentifier: TimeZone.current.identifier,
+            instrument: settings.instrument,
+            practiceMode: practiceMode,
+            routineName: nil,
+            key: settings.key,
+            scale: settings.selectedScale,
+            progression: settings.progression,
+            startBPM: activeSessionStartBPM,
+            endBPM: settings.bpm,
+            positionDescription: currentPositionDescription(),
+            targetRule: targetSelectionRule,
+            hintLevel: memoryHintLevel,
+            taskTitle: currentStructuredTask.title,
+            loopCount: activeSessionLoopCount,
+            totalElapsedSeconds: finished.totalElapsedSeconds,
+            activeSessionSeconds: finished.activeSeconds,
+            playOpportunitySeconds: finished.activeSeconds,
+            pausedSeconds: finished.pausedSeconds,
             selfRating: nil,
             memo: nil,
             completionStatus: status,
-            segments: activeSessionSegments.isEmpty ? nil : activeSessionSegments,
+            segments: finished.segments.isEmpty ? nil : finished.segments,
             resumeSnapshot: captureResumeSnapshot()
         )
         do {
             practiceHistory = try historyStore.finalizeWithCheckpointVerification(rec)
             lastSavedHistorySessionID = rec.id
             historyStoreError = nil
-            activeSessionID = nil
-            activeSessionStartedAt = nil
-            activeSessionStartUptime = nil
-            activeSessionSegments = []
         } catch {
+            if !pendingUnsavedRecords.contains(where: { $0.id == rec.id }) {
+                pendingUnsavedRecords.append(rec)
+            }
             historyStoreError = error.localizedDescription
         }
     }

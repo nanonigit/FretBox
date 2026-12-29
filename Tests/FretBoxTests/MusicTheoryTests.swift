@@ -2442,4 +2442,155 @@ struct MusicTheoryTests {
         #expect(allInLoop)
         engine.stopOfflineRender()
     }
+
+    // MARK: - Wave F.5 P0 Regression Tests (F5-01 .. F5-06)
+
+    @Test("F5-04: Stale 15s checkpoint NEVER overwrites finalized 1800s session with rating/memo/segments even if checkpoint deletion fails")
+    func f504StaleCheckpointNeverOverwritesFinalizedSession() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("FretBox_F504_\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let store = PracticeHistoryStore(directoryURL: dir)
+
+        let sessionID = UUID()
+        let start = Date()
+
+        // 1. Create stale 15-second checkpoint
+        let stale15s = PracticeSessionRecord(
+            id: sessionID,
+            startedAt: start,
+            endedAt: start.addingTimeInterval(15),
+            instrument: .guitar,
+            practiceMode: .freeImprov,
+            key: .a,
+            scale: .minorPentatonic,
+            progression: .bluesMinor,
+            startBPM: 100,
+            endBPM: 100,
+            positionDescription: "5–8F",
+            targetRule: .voiceLeading,
+            hintLevel: .allScale,
+            taskTitle: "Stale 15s",
+            totalElapsedSeconds: 15,
+            activeSessionSeconds: 15,
+            selfRating: nil,
+            memo: nil,
+            completionStatus: .endedEarly
+        )
+        try store.saveCheckpoint(stale15s)
+
+        // 2. Save finalized 1800-second session with rating, memo, and segments for SAME ID
+        let seg = PracticeSegment(startedAt: start, endedAt: start.addingTimeInterval(1800), activeSeconds: 1800, instrument: .guitar, practiceMode: .chordChanges, key: .g, scale: .major, progression: .iiVIMajor, bpm: 120, positionDescription: "5–8F", hintLevel: .chordTones, targetRule: .voiceLeading)
+        let finalized1800s = PracticeSessionRecord(
+            id: sessionID,
+            startedAt: start,
+            endedAt: start.addingTimeInterval(1800),
+            instrument: .guitar,
+            practiceMode: .chordChanges,
+            key: .g,
+            scale: .major,
+            progression: .iiVIMajor,
+            startBPM: 100,
+            endBPM: 120,
+            positionDescription: "5–8F",
+            targetRule: .voiceLeading,
+            hintLevel: .chordTones,
+            taskTitle: "Finalized 1800s",
+            totalElapsedSeconds: 1800,
+            activeSessionSeconds: 1800,
+            selfRating: 5,
+            memo: "30分完走メモ",
+            completionStatus: .completed,
+            segments: [seg]
+        )
+        _ = try store.saveOrUpdate(finalized1800s)
+
+        // 3. Re-plant stale 15s checkpoint (simulating checkpoint deletion failure!)
+        try store.saveCheckpoint(stale15s)
+        #expect(store.hasCheckpointFile)
+
+        // 4. Simulate app restart recovery #1 & #2 (idempotency)
+        _ = try store.recoverCheckpointIfNeededChecked()
+        _ = try store.recoverCheckpointIfNeededChecked()
+
+        // 5. Finalized 1800s record MUST remain completely intact!
+        let loaded = store.loadSessions()
+        #expect(loaded.count == 1, "Zero duplicate records")
+        #expect(loaded[0].activeSessionSeconds == 1800.0, "Must NOT revert to 15s stale checkpoint!")
+        #expect(loaded[0].completionStatus == .completed)
+        #expect(loaded[0].selfRating == 5)
+        #expect(loaded[0].memo == "30分完走メモ")
+        #expect(loaded[0].segments?.count == 1)
+    }
+
+    @Test("F5-01, F5-02, F5-03 & F5-05: 3-step segment recorder handles 30m 3-mode, 12-key x 60s, sub-0.5s rapid switches, pause/resume (60+120+60) & in-progress checkpoints")
+    func f501ToF505SegmentRecorderAndPauseIntegrity() throws {
+        var utc = Calendar(identifier: .gregorian)
+        utc.timeZone = TimeZone(identifier: "UTC")!
+        let t0 = utc.date(from: DateComponents(year: 2026, month: 8, day: 1, hour: 10, minute: 0))!
+
+        func makeState(mode: PracticeMode = .freeImprov, key: PitchClass = .a, bpm: Int = 100) -> PracticeSegmentState {
+            PracticeSegmentState(
+                instrument: .guitar,
+                practiceMode: mode,
+                key: key,
+                scale: .minorPentatonic,
+                progression: .bluesMinor,
+                bpm: bpm,
+                positionDescription: "5–8F",
+                hintLevel: .allScale,
+                targetRule: .voiceLeading
+            )
+        }
+
+        // 1. F5-01: 30-minute 3-mode session (FreeImprov 600s -> ChordTone 600s -> PhraseTraining 600s)
+        var rec30 = PracticeSessionSegmentRecorder()
+        rec30.startSession(state: makeState(mode: .freeImprov), at: t0, uptime: 0.0)
+        rec30.transitionState(to: makeState(mode: .chordTone), at: t0.addingTimeInterval(600), uptime: 600.0)
+        rec30.transitionState(to: makeState(mode: .phraseTraining), at: t0.addingTimeInterval(1200), uptime: 1200.0)
+        let fin30 = rec30.finish(at: t0.addingTimeInterval(1800), uptime: 1800.0)
+        #expect(fin30.segments.count == 3)
+        #expect(abs(fin30.activeSeconds - 1800.0) < 0.001)
+        let session30 = PracticeSessionRecord(startedAt: t0, endedAt: t0.addingTimeInterval(1800), instrument: .guitar, practiceMode: .phraseTraining, key: .a, scale: .minorPentatonic, progression: .bluesMinor, startBPM: 100, endBPM: 100, positionDescription: "5–8F", targetRule: .voiceLeading, hintLevel: .allScale, taskTitle: "F5-01", totalElapsedSeconds: 1800, activeSessionSeconds: 1800, segments: fin30.segments)
+        let stats30 = PracticeHistoryAnalytics.summarize(sessions: [session30], calendar: utc)
+        #expect(abs((stats30.secondsByMode[.freeImprov] ?? 0) - 600.0) < 0.001)
+        #expect(abs((stats30.secondsByMode[.chordTone] ?? 0) - 600.0) < 0.001)
+        #expect(abs((stats30.secondsByMode[.phraseTraining] ?? 0) - 600.0) < 0.001)
+
+        // 2. F5-02: 12 keys x 60s = 720s + rapid sub-0.5s BPM tweaks lose ZERO milliseconds!
+        var rec12 = PracticeSessionSegmentRecorder()
+        let keys = PitchClass.allCases
+        rec12.startSession(state: makeState(mode: .chordChanges, key: keys[0]), at: t0, uptime: 0.0)
+        for idx in 1..<keys.count {
+            let sec = Double(idx) * 60.0
+            rec12.transitionState(to: makeState(mode: .chordChanges, key: keys[idx]), at: t0.addingTimeInterval(sec), uptime: sec)
+        }
+        // Rapid 0.2s BPM tweak inside the final key -> must NOT drop 0.2s!
+        rec12.transitionState(to: makeState(mode: .chordChanges, key: keys[11], bpm: 105), at: t0.addingTimeInterval(719.8), uptime: 719.8)
+        let fin12 = rec12.finish(at: t0.addingTimeInterval(720.0), uptime: 720.0)
+        #expect(abs(fin12.activeSeconds - 720.0) < 0.001)
+        let segSum12 = fin12.segments.reduce(0.0) { $0 + $1.activeSeconds }
+        #expect(abs(segSum12 - 720.0) < 0.001, "Zero lost sub-0.5s time!")
+        let session12 = PracticeSessionRecord(startedAt: t0, endedAt: t0.addingTimeInterval(720), instrument: .guitar, practiceMode: .chordChanges, key: keys[11], scale: .minorPentatonic, progression: .bluesMinor, startBPM: 100, endBPM: 105, positionDescription: "5–8F", targetRule: .voiceLeading, hintLevel: .allScale, taskTitle: "F5-02", totalElapsedSeconds: 720, activeSessionSeconds: 720, segments: fin12.segments)
+        let stats12 = PracticeHistoryAnalytics.summarize(sessions: [session12], calendar: utc)
+        for entry in stats12.keyCoverage {
+            #expect(abs(entry.totalActiveSeconds - 60.0) < 0.001)
+        }
+
+        // 3. F5-03: 60s practice -> 120s pause (with mode & key changes during pause!) -> 60s practice
+        var recPause = PracticeSessionSegmentRecorder()
+        recPause.startSession(state: makeState(mode: .freeImprov, key: .a), at: t0, uptime: 0.0)
+        recPause.pause(at: t0.addingTimeInterval(60), uptime: 60.0)
+        // Changes during pause MUST NOT emit active segments!
+        recPause.transitionState(to: makeState(mode: .chordTone, key: .c), at: t0.addingTimeInterval(100), uptime: 100.0)
+        recPause.resume(with: makeState(mode: .chordTone, key: .c), at: t0.addingTimeInterval(180), uptime: 180.0)
+        // F5-05: In-progress checkpoint snapshot mid-segment includes running segment!
+        let midSnap = recPause.snapshotSegmentsIncludingInProgress(at: t0.addingTimeInterval(210), uptime: 210.0)
+        #expect(midSnap.count == 2)
+        #expect(abs(midSnap.reduce(0.0) { $0 + $1.activeSeconds } - 90.0) < 0.001)
+        let finPause = recPause.finish(at: t0.addingTimeInterval(240), uptime: 240.0)
+        #expect(abs(finPause.totalElapsedSeconds - 240.0) < 0.001)
+        #expect(abs(finPause.activeSeconds - 120.0) < 0.001)
+        #expect(abs(finPause.pausedSeconds - 120.0) < 0.001)
+        #expect(abs(finPause.segments.reduce(0.0) { $0 + $1.activeSeconds } - 120.0) < 0.001)
+    }
 }

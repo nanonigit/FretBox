@@ -1,0 +1,21 @@
+Building for debugging...
+[1 / 17]
+[2 / 12]
+[3 / 8] FretBoxTests-product
+[4 / 12]
+[5 / 12]
+[7 / 12] FretBoxTests-product
+[11 / 14] FretBoxTests-product
+[13 / 17] FretBoxTests-product
+[15 / 17] FretBoxTests-product
+Build complete! (10.48秒)
+◇ Test run started.
+↳ Testing Library Version: 2503
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite "Music Theory Tests" started.
+◇ Test "F5-04: Stale 15s checkpoint NEVER overwrites finalized 1800s session with rating/memo/segments even if checkpoint deletion fails" started.
+◇ Test "F5-01, F5-02, F5-03 & F5-05: 3-step segment recorder handles 30m 3-mode, 12-key x 60s, sub-0.5s rapid switches, pause/resume (60+120+60) & in-progress checkpoints" started.
+✔ Test "F5-01, F5-02, F5-03 & F5-05: 3-step segment recorder handles 30m 3-mode, 12-key x 60s, sub-0.5s rapid switches, pause/resume (60+120+60) & in-progress checkpoints" passed after 0.003 seconds.
+✔ Test "F5-04: Stale 15s checkpoint NEVER overwrites finalized 1800s session with rating/memo/segments even if checkpoint deletion fails" passed after 0.011 seconds.
+✔ Suite "Music Theory Tests" passed after 0.011 seconds.
+✔ Test run with 2 tests in 1 suite passed after 0.011 seconds.

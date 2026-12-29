@@ -368,14 +368,20 @@ public final class PracticeHistoryStore: @unchecked Sendable {
         }
     }
 
-    /// F4-01: Creates generational backup of valid existing history before overwriting (retains latest 5).
-    private func createGenerationalBackupIfValid() {
+    /// F4-01 / F5-05: Creates generational backup of valid existing history before overwriting (throws on failure, never silently swallows).
+    private func createGenerationalBackupIfValid() throws {
         guard FileManager.default.fileExists(atPath: historyFileURL.path),
               case .valid = loadSessionsChecked() else { return }
-        try? FileManager.default.createDirectory(at: backupDirectoryURL, withIntermediateDirectories: true)
-        let ts = Int(Date().timeIntervalSince1970 * 1000)
-        let bakURL = backupDirectoryURL.appendingPathComponent("practice_history_\(ts).bak.json")
-        try? FileManager.default.copyItem(at: historyFileURL, to: bakURL)
+        do {
+            try FileManager.default.createDirectory(at: backupDirectoryURL, withIntermediateDirectories: true)
+            let ts = Int(Date().timeIntervalSince1970 * 1000)
+            let bakURL = backupDirectoryURL.appendingPathComponent("practice_history_\(ts).bak.json")
+            if !FileManager.default.fileExists(atPath: bakURL.path) {
+                try FileManager.default.copyItem(at: historyFileURL, to: bakURL)
+            }
+        } catch {
+            throw HistoryStoreError.writeFailed("世代バックアップ作成失敗: \(error.localizedDescription)")
+        }
 
         // Trim older backups beyond 5 generations
         let backups = listGenerationalBackups()
@@ -393,15 +399,35 @@ public final class PracticeHistoryStore: @unchecked Sendable {
             options: [.skipsHiddenFiles]
         ) else { return [] }
         return urls
-            .filter { $0.pathExtension == "json" }
+            .filter { $0.pathExtension == "json" && $0.lastPathComponent.hasPrefix("practice_history_") }
             .sorted { $0.lastPathComponent > $1.lastPathComponent }
     }
 
-    /// Idempotent save: refuses to overwrite unreadable/corrupted/unsupported files (F4-01).
+    /// F5-04: Returns true if `candidate` is an older/less-complete checkpoint compared to an already-saved record for the same ID.
+    private func isStaleComparedToExisting(_ candidate: PracticeSessionRecord, existing: PracticeSessionRecord) -> Bool {
+        if candidate.completionStatus == .recoveredFromCrash {
+            if existing.completionStatus == .completed || existing.completionStatus == .endedEarly {
+                return true
+            }
+            if existing.activeSessionSeconds >= candidate.activeSessionSeconds {
+                return true
+            }
+            if existing.endedAt >= candidate.endedAt {
+                return true
+            }
+        }
+        return false
+    }
+
+    /// Idempotent save: refuses to overwrite unreadable/corrupted/unsupported files (F4-01)
+    /// and refuses to downgrade a finalized session with a stale recovered checkpoint (F5-04).
     @discardableResult
     public func saveOrUpdate(_ session: PracticeSessionRecord) throws -> [PracticeSessionRecord] {
         var all = try loadWritableSessionsOrThrow()
         if let idx = all.firstIndex(where: { $0.id == session.id }) {
+            if isStaleComparedToExisting(session, existing: all[idx]) {
+                return all
+            }
             all[idx] = session
         } else {
             all.append(session)
@@ -411,9 +437,9 @@ public final class PracticeHistoryStore: @unchecked Sendable {
         return all
     }
 
-    /// F4-02: Strict 5-step checkpoint commit protocol:
-    /// 1. Validate -> 2. Atomic Persist -> 3. Reload & Verify Match -> 4. Confirm -> 5. Delete Checkpoint.
-    /// If ANY step fails, checkpoint is PRESERVED and error is thrown (zero silent swallowing).
+    /// F4-02 & F5-05: Strict 5-step checkpoint commit protocol with FULL field reload verification:
+    /// 1. Validate -> 2. Atomic Persist -> 3. Reload & Verify ALL fields (segments, snapshot, phase times, rating, memo, status)
+    /// -> 4. Confirm -> 5. Checked Checkpoint Delete (no `try?` swallowing).
     @discardableResult
     public func finalizeWithCheckpointVerification(_ session: PracticeSessionRecord) throws -> [PracticeSessionRecord] {
         // Step 1: Validate
@@ -422,19 +448,33 @@ public final class PracticeHistoryStore: @unchecked Sendable {
         }
         // Step 2: Persist atomically (refuses to overwrite corrupt/unsupported store)
         let savedList = try saveOrUpdate(session)
-        // Step 3: Reload from disk and verify saved record matches
+        // Step 3: Reload from disk and verify ALL fields match! (F5-05)
         let reloadedResult = loadSessionsChecked()
         guard let reloaded = reloadedResult.sessions,
               let matched = reloaded.first(where: { $0.id == session.id }),
               matched.id == session.id,
+              matched.practiceMode == session.practiceMode,
+              matched.key == session.key,
+              matched.startBPM == session.startBPM,
+              matched.endBPM == session.endBPM,
               abs(matched.activeSessionSeconds - session.activeSessionSeconds) < 0.01,
+              abs(matched.totalElapsedSeconds - session.totalElapsedSeconds) < 0.01,
+              abs(matched.listenSeconds - session.listenSeconds) < 0.01,
+              abs(matched.playOpportunitySeconds - session.playOpportunitySeconds) < 0.01,
+              abs(matched.restSeconds - session.restSeconds) < 0.01,
+              abs(matched.countInSeconds - session.countInSeconds) < 0.01,
+              abs(matched.pausedSeconds - session.pausedSeconds) < 0.01,
               matched.selfRating == session.selfRating,
               matched.memo == session.memo,
-              matched.completionStatus == session.completionStatus else {
-            throw HistoryStoreError.verificationFailed("再読込後のレコード照合に失敗しました（チェックポイントを保持）")
+              matched.completionStatus == session.completionStatus,
+              matched.segments == session.segments,
+              matched.resumeSnapshot == session.resumeSnapshot else {
+            throw HistoryStoreError.verificationFailed("再読込後の全項目照合に失敗しました（チェックポイントを保持）")
         }
-        // Step 4 & 5: Confirmed -> safely delete checkpoint
-        clearCheckpoint()
+        // Step 4 & 5: Confirmed -> checked delete of checkpoint (F5-04: detects deletion failure)
+        if hasCheckpointFile {
+            try clearCheckpointChecked()
+        }
         return savedList
     }
 
@@ -449,11 +489,33 @@ public final class PracticeHistoryStore: @unchecked Sendable {
         }
     }
 
-    public func clearCheckpoint() {
-        try? FileManager.default.removeItem(at: checkpointFileURL)
+    /// F5-04: Throwing checkpoint removal so deletion failures are never silently swallowed.
+    public func clearCheckpointChecked() throws {
+        guard FileManager.default.fileExists(atPath: checkpointFileURL.path) else { return }
+        do {
+            try FileManager.default.removeItem(at: checkpointFileURL)
+        } catch {
+            throw HistoryStoreError.writeFailed("チェックポイント削除失敗: \(error.localizedDescription)")
+        }
     }
 
-    /// F4-02: Throwing checkpoint recovery — NEVER deletes checkpoint if persistence fails!
+    public func clearCheckpoint() {
+        try? clearCheckpointChecked()
+    }
+
+    /// F5-04: Quarantines a stale checkpoint into `backups/stale_checkpoint_*.json` and removes the active checkpoint file.
+    private func quarantineStaleCheckpoint() {
+        guard FileManager.default.fileExists(atPath: checkpointFileURL.path) else { return }
+        try? FileManager.default.createDirectory(at: backupDirectoryURL, withIntermediateDirectories: true)
+        let ts = Int(Date().timeIntervalSince1970 * 1000)
+        let dst = backupDirectoryURL.appendingPathComponent("stale_checkpoint_\(ts).json")
+        if (try? FileManager.default.moveItem(at: checkpointFileURL, to: dst)) == nil {
+            try? FileManager.default.removeItem(at: checkpointFileURL)
+        }
+    }
+
+    /// F4-02 & F5-04: Idempotent, stale-safe checkpoint recovery.
+    /// NEVER overwrites a finalized session (`.completed` / `.endedEarly`) or longer session for the same ID!
     @discardableResult
     public func recoverCheckpointIfNeededChecked() throws -> PracticeSessionRecord? {
         guard FileManager.default.fileExists(atPath: checkpointFileURL.path) else {
@@ -472,6 +534,15 @@ public final class PracticeHistoryStore: @unchecked Sendable {
             throw HistoryStoreError.corruptedJSON("チェックポイント破損: \(error.localizedDescription)")
         }
         recovered.completionStatus = .recoveredFromCrash
+
+        // F5-04 CRITICAL: Check existing history BEFORE writing; finalized/longer record ALWAYS wins!
+        let existingList = try loadWritableSessionsOrThrow()
+        if let existing = existingList.first(where: { $0.id == recovered.id }),
+           isStaleComparedToExisting(recovered, existing: existing) {
+            quarantineStaleCheckpoint()
+            return nil
+        }
+
         _ = try finalizeWithCheckpointVerification(recovered)
         return recovered
     }
@@ -491,7 +562,7 @@ public final class PracticeHistoryStore: @unchecked Sendable {
     }
 
     public func deleteAllSessions() throws {
-        createGenerationalBackupIfValid()
+        try createGenerationalBackupIfValid()
         try writeAll([])
         clearCheckpoint()
     }
@@ -590,7 +661,7 @@ public final class PracticeHistoryStore: @unchecked Sendable {
     }
 
     private func writeAll(_ sessions: [PracticeSessionRecord]) throws {
-        createGenerationalBackupIfValid()
+        try createGenerationalBackupIfValid()
         do {
             try FileManager.default.createDirectory(at: directoryURL, withIntermediateDirectories: true)
             let env = PracticeHistoryEnvelope(sessions: sessions)
@@ -599,6 +670,232 @@ public final class PracticeHistoryStore: @unchecked Sendable {
         } catch {
             throw HistoryStoreError.writeFailed(error.localizedDescription)
         }
+    }
+}
+
+// MARK: - F5-01 / F5-02 / F5-03: 3-Step Monotonic Segment Recorder (Zero Lost Sub-Second Time, Pause-Aware)
+
+public struct PracticeSegmentState: Equatable, Sendable {
+    public var instrument: Instrument
+    public var practiceMode: PracticeMode
+    public var key: PitchClass
+    public var scale: ScaleType
+    public var progression: ProgressionType
+    public var bpm: Int
+    public var positionDescription: String
+    public var hintLevel: MemoryHintLevel
+    public var targetRule: TargetSelectionRule
+
+    public init(
+        instrument: Instrument,
+        practiceMode: PracticeMode,
+        key: PitchClass,
+        scale: ScaleType,
+        progression: ProgressionType,
+        bpm: Int,
+        positionDescription: String,
+        hintLevel: MemoryHintLevel,
+        targetRule: TargetSelectionRule
+    ) {
+        self.instrument = instrument
+        self.practiceMode = practiceMode
+        self.key = key
+        self.scale = scale
+        self.progression = progression
+        self.bpm = bpm
+        self.positionDescription = positionDescription
+        self.hintLevel = hintLevel
+        self.targetRule = targetRule
+    }
+}
+
+public struct PracticeSessionSegmentRecorder: Equatable, Sendable {
+    public private(set) var sessionID: UUID?
+    public private(set) var sessionStartedAt: Date?
+    public private(set) var isPaused: Bool = false
+    public private(set) var currentState: PracticeSegmentState?
+    public private(set) var closedSegments: [PracticeSegment] = []
+    public private(set) var activeSecondsAccumulated: Double = 0
+    public private(set) var pausedSecondsAccumulated: Double = 0
+
+    private var openSegmentStartedAt: Date?
+    private var openSegmentStartUptime: Double?
+    private var pauseStartUptime: Double?
+
+    public init() {}
+
+    public var isActive: Bool { sessionID != nil }
+
+    public mutating func startSession(
+        id: UUID = UUID(),
+        state: PracticeSegmentState,
+        at now: Date = Date(),
+        uptime: Double = ProcessInfo.processInfo.systemUptime
+    ) {
+        self.sessionID = id
+        self.sessionStartedAt = now
+        self.isPaused = false
+        self.currentState = state
+        self.closedSegments = []
+        self.activeSecondsAccumulated = 0
+        self.pausedSecondsAccumulated = 0
+        self.openSegmentStartedAt = now
+        self.openSegmentStartUptime = uptime
+        self.pauseStartUptime = nil
+    }
+
+    /// F5-01 & F5-02: Strict 3-step transition (1. Close OLD state -> 2. Apply NEW state -> 3. Open NEW segment at SAME uptime).
+    /// Zero lost sub-0.5s time; while paused, updates state WITHOUT emitting active segments (F5-03).
+    public mutating func transitionState(
+        to newState: PracticeSegmentState,
+        at now: Date = Date(),
+        uptime: Double = ProcessInfo.processInfo.systemUptime
+    ) {
+        guard isActive else { return }
+        if isPaused {
+            currentState = newState
+            return
+        }
+        guard newState != currentState else { return }
+        // Step 1: Close current segment with OLD state
+        closeOpenSegment(at: now, uptime: uptime)
+        // Step 2: Update state
+        currentState = newState
+        // Step 3: Open new segment at EXACT SAME boundary timestamp
+        openSegmentStartedAt = now
+        openSegmentStartUptime = uptime
+    }
+
+    /// F5-03: Ends active segment immediately on pause; produces zero active segments while paused.
+    public mutating func pause(
+        at now: Date = Date(),
+        uptime: Double = ProcessInfo.processInfo.systemUptime
+    ) {
+        guard isActive, !isPaused else { return }
+        closeOpenSegment(at: now, uptime: uptime)
+        isPaused = true
+        pauseStartUptime = uptime
+    }
+
+    /// F5-03: Resumes from pause, crediting pause duration and opening a fresh segment with current state.
+    public mutating func resume(
+        with state: PracticeSegmentState,
+        at now: Date = Date(),
+        uptime: Double = ProcessInfo.processInfo.systemUptime
+    ) {
+        guard isActive, isPaused else { return }
+        if let pStart = pauseStartUptime {
+            pausedSecondsAccumulated += max(0, uptime - pStart)
+        }
+        pauseStartUptime = nil
+        isPaused = false
+        currentState = state
+        openSegmentStartedAt = now
+        openSegmentStartUptime = uptime
+    }
+
+    /// F5-05: Returns all closed segments PLUS the currently running unclosed segment for crash-safe checkpoints.
+    public func snapshotSegmentsIncludingInProgress(
+        at now: Date = Date(),
+        uptime: Double = ProcessInfo.processInfo.systemUptime
+    ) -> [PracticeSegment] {
+        var result = closedSegments
+        if !isPaused, let st = currentState, let segStart = openSegmentStartedAt, let segUp = openSegmentStartUptime {
+            let elapsed = max(0, uptime - segUp)
+            if elapsed > 0 {
+                result.append(makeSegment(state: st, startedAt: segStart, endedAt: now, activeSeconds: elapsed))
+            }
+        }
+        return result
+    }
+
+    public func currentTotals(uptime: Double = ProcessInfo.processInfo.systemUptime) -> (active: Double, paused: Double, total: Double) {
+        var active = activeSecondsAccumulated
+        var paused = pausedSecondsAccumulated
+        if isPaused, let pStart = pauseStartUptime {
+            paused += max(0, uptime - pStart)
+        } else if !isPaused, let segUp = openSegmentStartUptime {
+            active += max(0, uptime - segUp)
+        }
+        return (active, paused, active + paused)
+    }
+
+    /// Flushes final segment or pause slice and resets recorder.
+    public mutating func finish(
+        at now: Date = Date(),
+        uptime: Double = ProcessInfo.processInfo.systemUptime
+    ) -> (segments: [PracticeSegment], activeSeconds: Double, pausedSeconds: Double, totalElapsedSeconds: Double) {
+        if isPaused, let pStart = pauseStartUptime {
+            pausedSecondsAccumulated += max(0, uptime - pStart)
+            pauseStartUptime = nil
+        } else {
+            closeOpenSegment(at: now, uptime: uptime)
+        }
+        let result = (
+            segments: closedSegments,
+            activeSeconds: activeSecondsAccumulated,
+            pausedSeconds: pausedSecondsAccumulated,
+            totalElapsedSeconds: activeSecondsAccumulated + pausedSecondsAccumulated
+        )
+        reset()
+        return result
+    }
+
+    public mutating func reset() {
+        sessionID = nil
+        sessionStartedAt = nil
+        isPaused = false
+        currentState = nil
+        closedSegments = []
+        activeSecondsAccumulated = 0
+        pausedSecondsAccumulated = 0
+        openSegmentStartedAt = nil
+        openSegmentStartUptime = nil
+        pauseStartUptime = nil
+    }
+
+    private mutating func closeOpenSegment(at now: Date, uptime: Double) {
+        guard let st = currentState, let segStart = openSegmentStartedAt, let segUp = openSegmentStartUptime else { return }
+        let elapsed = max(0, uptime - segUp)
+        openSegmentStartedAt = nil
+        openSegmentStartUptime = nil
+        guard elapsed > 0 else { return }
+        activeSecondsAccumulated += elapsed
+
+        // Merge with previous segment if identical state to avoid fragmentation without losing a single millisecond!
+        if var last = closedSegments.last,
+           last.instrument == st.instrument,
+           last.practiceMode == st.practiceMode,
+           last.key == st.key,
+           last.scale == st.scale,
+           last.progression == st.progression,
+           last.bpm == st.bpm,
+           last.positionDescription == st.positionDescription,
+           last.hintLevel == st.hintLevel,
+           last.targetRule == st.targetRule {
+            last.endedAt = max(last.endedAt, now)
+            last.activeSeconds += elapsed
+            closedSegments[closedSegments.count - 1] = last
+        } else {
+            closedSegments.append(makeSegment(state: st, startedAt: segStart, endedAt: now, activeSeconds: elapsed))
+        }
+    }
+
+    private func makeSegment(state: PracticeSegmentState, startedAt: Date, endedAt: Date, activeSeconds: Double) -> PracticeSegment {
+        PracticeSegment(
+            startedAt: startedAt,
+            endedAt: endedAt,
+            activeSeconds: activeSeconds,
+            instrument: state.instrument,
+            practiceMode: state.practiceMode,
+            key: state.key,
+            scale: state.scale,
+            progression: state.progression,
+            bpm: state.bpm,
+            positionDescription: state.positionDescription,
+            hintLevel: state.hintLevel,
+            targetRule: state.targetRule
+        )
     }
 }
 

@@ -1,0 +1,38 @@
+Building for debugging...
+[1 / 1]
+[2 / 7] FretBoxTests-product
+[3 / 11]
+[4 / 11]
+[6 / 11] FretBoxTests-product
+[10 / 13] FretBoxTests-product
+[12 / 16] FretBoxTests-product
+Build complete! (8.86秒)
+◇ Test run started.
+↳ Testing Library Version: 2503
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite "Music Theory Tests" started.
+◇ Test "F5-04: Stale 15s checkpoint NEVER overwrites finalized 1800s session with rating/memo/segments even if checkpoint deletion fails" started.
+✘ Test "F5-04: Stale 15s checkpoint NEVER overwrites finalized 1800s session with rating/memo/segments even if checkpoint deletion fails" recorded an issue at MusicTheoryTests.swift:2518:9: Expectation failed: loaded[0].activeSessionSeconds == 1800.0
+↳ Must NOT revert to 15s stale checkpoint!
+↳ loaded[0].activeSessionSeconds == 1800.0 → false
+↳   loaded[0].activeSessionSeconds → 15.0
+✘ Test "F5-04: Stale 15s checkpoint NEVER overwrites finalized 1800s session with rating/memo/segments even if checkpoint deletion fails" recorded an issue at MusicTheoryTests.swift:2519:9: Expectation failed: loaded[0].completionStatus == .completed
+↳ loaded[0].completionStatus == .completed → false
+↳   loaded[0].completionStatus → .recoveredFromCrash
+✘ Test "F5-04: Stale 15s checkpoint NEVER overwrites finalized 1800s session with rating/memo/segments even if checkpoint deletion fails" recorded an issue at MusicTheoryTests.swift:2520:9: Expectation failed: loaded[0].selfRating == 5
+↳ loaded[0].selfRating == 5 → false
+↳   loaded[0].selfRating → nil
+↳     some → 5
+✘ Test "F5-04: Stale 15s checkpoint NEVER overwrites finalized 1800s session with rating/memo/segments even if checkpoint deletion fails" recorded an issue at MusicTheoryTests.swift:2521:9: Expectation failed: loaded[0].memo == "30分完走メモ"
+↳ loaded[0].memo == "30分完走メモ" → false
+↳   loaded[0].memo → nil
+↳     some → "30分完走メモ"
+✘ Test "F5-04: Stale 15s checkpoint NEVER overwrites finalized 1800s session with rating/memo/segments even if checkpoint deletion fails" recorded an issue at MusicTheoryTests.swift:2522:9: Expectation failed: loaded[0].segments?.count == 1
+↳ loaded[0].segments?.count == 1 → false
+↳   loaded[0].segments?.count → nil
+↳     some → 1
+✘ Test "F5-04: Stale 15s checkpoint NEVER overwrites finalized 1800s session with rating/memo/segments even if checkpoint deletion fails" failed after 0.009 seconds with 5 issues.
+✘ Suite "Music Theory Tests" failed after 0.009 seconds with 5 issues.
+✘ Test run with 1 test in 1 suite failed after 0.009 seconds with 5 issues.
+Note: Some test targets reported failures:
+  - FretBoxTests (Swift Testing)
