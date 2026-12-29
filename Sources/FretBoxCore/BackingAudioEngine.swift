@@ -584,9 +584,10 @@ private final class SynthRenderState: @unchecked Sendable {
     var barSequenceIndex: Int = 0
     var currentSubdivision: Int = 0 // 0...15 (multiples of 4 = quarter-note beats 0..3)
 
-    // FIX-02 & FIX-03: Shared audio-clock polyphonic demo bank (zero MainActor hop, zero render-thread alloc)
+    // FIX-02 & FIX-03 & F4-08: Shared audio-clock polyphonic demo bank with targetBarSequenceIndex
+    // so `onNextBarBoundary: true` NEVER fires prematurely on beat 0 of the current bar!
     let demoBank = PolyphonicDemoVoiceBank()
-    var pendingDemoPayload: (events: [ScheduledDemoEvent], windowBeats: Double, instrument: Instrument, volume: Float)? = nil
+    var pendingDemoPayload: (events: [ScheduledDemoEvent], windowBeats: Double, instrument: Instrument, volume: Float, targetBarSequenceIndex: Int)? = nil
 
     // Keyboard 4-voice synth (Organ / Rhodes EP / Acoustic Piano) — used automatically when DLS sampler is unavailable
     var useFallbackKeyboardSynth: Bool = true
@@ -869,7 +870,9 @@ private final class SynthRenderState: @unchecked Sendable {
             }
         }
 
-        if isQuarterBeat && beatIndex == 0, let payload = pendingDemoPayload {
+        if isQuarterBeat && beatIndex == 0,
+           let payload = pendingDemoPayload,
+           barSequenceIndex >= payload.targetBarSequenceIndex {
             demoBank.arm(
                 events: payload.events,
                 bpm: config.bpm,
@@ -1175,7 +1178,7 @@ public final class BackingAudioEngine: @unchecked Sendable {
     ) {
         stateLock.withLock { state in
             if onNextBarBoundary {
-                state.pendingDemoPayload = (events, windowBeats, instrument, volume)
+                state.pendingDemoPayload = (events, windowBeats, instrument, volume, state.barSequenceIndex + 1)
             } else {
                 state.pendingDemoPayload = nil
                 state.demoBank.arm(
@@ -1194,6 +1197,58 @@ public final class BackingAudioEngine: @unchecked Sendable {
         stateLock.withLock { state in
             state.pendingDemoPayload = nil
             state.demoBank.silenceImmediately()
+        }
+    }
+
+    /// F4-08: Drives the REAL `SynthRenderState.renderNextStereoSample()` loop offline without hardware audio output,
+    /// enabling true product-path integration testing of `BackingAudioEngine` + `SynthRenderState` + `PolyphonicDemoVoiceBank`.
+    public func beginOfflineRender(fromBar: Int = 0, sampleRate: Double = 44100.0) {
+        stateLock.withLock { state in
+            state.sampleRate = sampleRate
+            state.resetTransport(startingBar: fromBar)
+            state.isPlaying = true
+        }
+    }
+
+    public func stopOfflineRender() {
+        stateLock.withLock { state in
+            state.isPlaying = false
+            state.pendingDemoPayload = nil
+            state.demoBank.silenceImmediately()
+        }
+    }
+
+    public struct OfflineRenderChunkResult: Equatable, Sendable {
+        public let peakAmplitude: Float
+        public let demoActiveAtEnd: Bool
+        public let pendingDemoQueuedAtEnd: Bool
+        public let currentBarIndex: Int
+        public let currentBeatIndex: Int
+        public let barBoundariesVisited: [Int]
+    }
+
+    public func renderOfflineStereoFrames(_ frameCount: Int) -> OfflineRenderChunkResult {
+        stateLock.withLock { state in
+            var peak: Float = 0
+            var visitedBars: [Int] = []
+            var lastBarSeq = -1
+            for _ in 0..<max(frameCount, 0) {
+                if state.samplesUntilNextSubdivision <= 0 && state.currentSubdivision == 0 && state.barSequenceIndex != lastBarSeq {
+                    visitedBars.append(state.currentBarIndex)
+                    lastBarSeq = state.barSequenceIndex
+                }
+                let (l, r) = state.renderNextStereoSample()
+                let m = max(abs(l), abs(r))
+                if m > peak { peak = m }
+            }
+            return OfflineRenderChunkResult(
+                peakAmplitude: peak,
+                demoActiveAtEnd: state.demoBank.running,
+                pendingDemoQueuedAtEnd: state.pendingDemoPayload != nil,
+                currentBarIndex: state.currentBarIndex,
+                currentBeatIndex: state.currentSubdivision / 4,
+                barBoundariesVisited: visitedBars
+            )
         }
     }
 

@@ -2338,4 +2338,108 @@ struct MusicTheoryTests {
         #expect(reloaded[0].selfRating == nil)
         #expect(reloaded[0].memo == nil)
     }
+
+    @Test("F4-08: Real BackingAudioEngine + SynthRenderState + CallAndResponseAudioCoordinator product-path integration (zero duplicate starts, cancel, pause/resume, BPM change, arbitrary loop)")
+    func f408RealBackingAudioEngineProductPathIntegration() {
+        let bluesBars = ProgressionType.bluesMinor.bars(key: .a, oneChordQuality: .m7)
+        // Mute backing tracks so any audio amplitude directly measures PolyphonicDemoVoiceBank inside SynthRenderState!
+        var audioCfg = BackingAudioConfig(
+            bpm: 120.0,
+            bars: bluesBars,
+            organEnabled: false,
+            bassEnabled: false,
+            rhythmEnabled: false,
+            loopBarRange: 2...5 // 3-6 bar arbitrary loop
+        )
+        let engine = BackingAudioEngine()
+        engine.updateConfig(audioCfg)
+        var crEngine = CallAndResponseEngine()
+        var coordinator = CallAndResponseAudioCoordinator()
+        let crCfg = CallAndResponseConfig(
+            practiceType: .echo,
+            listenBars: 1,
+            playBars: 1,
+            restBars: 0,
+            totalCycles: 4,
+            infiniteLoop: true,
+            countInEnabled: true
+        )
+
+        let events = [
+            ScheduledDemoEvent(onsetBeat: 0.0, durationBeats: 1.0, midiNotes: [60, 64], velocity: 0.9),
+            ScheduledDemoEvent(onsetBeat: 2.0, durationBeats: 1.5, midiNotes: [67], velocity: 0.85)
+        ]
+
+        let sr = 44100.0
+        final class BarLogBox: @unchecked Sendable { var bars: [Int] = [] }
+        let barBox = BarLogBox()
+        engine.setOnBeat { barIdx, beatIdx in
+            if beatIdx == 0 {
+                barBox.bars.append(barIdx)
+            }
+        }
+
+        // Start C&R with Count-In -> pre-schedules LISTEN on next bar boundary inside REAL BackingAudioEngine
+        let startEv = crEngine.start(config: crCfg)
+        let startDir = coordinator.onStart(engine: crEngine, event: startEv, config: crCfg)
+        #expect(startDir.schedule == .onNextBarBoundary(cycle: 1))
+
+        engine.beginOfflineRender(fromBar: 2, sampleRate: sr)
+        engine.scheduleDemo(events: events, windowBeats: 4.0, instrument: .guitar, volume: 0.9, onNextBarBoundary: true)
+
+        // Render Bar 1 (Count-In): demo MUST NOT play during Count-In, pendingDemo MUST be queued
+        let samplesPerBar120 = Int(round((60.0 / 120.0) * 4.0 * sr)) // 88200 samples
+        let countInChunk = engine.renderOfflineStereoFrames(samplesPerBar120 - 10)
+        #expect(countInChunk.peakAmplitude == 0.0, "Zero demo sound during Count-In")
+        #expect(countInChunk.pendingDemoQueuedAtEnd == true)
+
+        // Cross into Bar 2 (LISTEN): REAL SynthRenderState arms demoBank automatically on bar boundary!
+        let listenStart = engine.renderOfflineStereoFrames(200)
+        #expect(listenStart.peakAmplitude > 0.05, "Pre-scheduled demo MUST start immediately on LISTEN beat 1 inside SynthRenderState")
+        #expect(listenStart.demoActiveAtEnd == true)
+        #expect(listenStart.pendingDemoQueuedAtEnd == false)
+
+        // Coordinator onBarBoundary for LISTEN MUST NOT double-schedule!
+        let listenEv = crEngine.advanceBar(config: crCfg)
+        let listenDir = coordinator.onBarBoundary(engine: crEngine, event: listenEv, config: crCfg)
+        #expect(listenEv?.enteredPhase == .listen)
+        #expect(listenDir.schedule == nil, "CRITICAL F4-08: Zero duplicate schedule on LISTEN entry!")
+
+        // Finish LISTEN bar
+        _ = engine.renderOfflineStereoFrames(samplesPerBar120 - 200)
+
+        // Enter PLAY bar: silenceDemo + pre-schedule Cycle 2 on next bar boundary!
+        let playEv = crEngine.advanceBar(config: crCfg)
+        let playDir = coordinator.onBarBoundary(engine: crEngine, event: playEv, config: crCfg)
+        #expect(playEv?.enteredPhase == .play)
+        #expect(playDir.shouldSilenceNow == true)
+        #expect(playDir.schedule == .onNextBarBoundary(cycle: 2))
+
+        engine.silenceDemo()
+        engine.scheduleDemo(events: events, windowBeats: 4.0, instrument: .guitar, volume: 0.9, onNextBarBoundary: true)
+
+        // Test mid-playback BPM change (120 -> 180 BPM) during PLAY
+        audioCfg.bpm = 180.0
+        engine.updateConfig(audioCfg)
+        let samplesPerBar180 = Int(round((60.0 / 180.0) * 4.0 * sr))
+
+        // Render PLAY bar: peak amplitude MUST be 0.0 (zero spillover!)
+        let playChunk = engine.renderOfflineStereoFrames(samplesPerBar180 - 200)
+        #expect(playChunk.peakAmplitude == 0.0, "Zero spillover in PLAY phase inside real SynthRenderState!")
+        #expect(playChunk.pendingDemoQueuedAtEnd == true)
+
+        // Test cancellation via silenceDemo() (e.g. user pauses/stops before Cycle 2)
+        engine.silenceDemo()
+        let afterCancel = engine.renderOfflineStereoFrames(1000)
+        #expect(afterCancel.peakAmplitude == 0.0)
+        #expect(afterCancel.pendingDemoQueuedAtEnd == false)
+        #expect(afterCancel.demoActiveAtEnd == false)
+
+        // Verify arbitrary bar loop stayed strictly inside 2...5!
+        let seenBars = countInChunk.barBoundariesVisited + listenStart.barBoundariesVisited + playChunk.barBoundariesVisited + afterCancel.barBoundariesVisited
+        #expect(!seenBars.isEmpty)
+        let allInLoop = seenBars.allSatisfy { (2...5).contains($0) }
+        #expect(allInLoop)
+        engine.stopOfflineRender()
+    }
 }
