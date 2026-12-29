@@ -132,6 +132,36 @@ struct ChordChangesHubView: View {
                     auditionButton("基準音", icon: "play.fill") { state.auditionReferenceNote() }
                     auditionButton("ターゲット", icon: "scope") { state.auditionTargetNote() }
                     auditionButton("移動を試聴", icon: "arrow.right") { state.auditionVoiceLeadingTransition() }
+
+                    Divider().frame(height: 16)
+
+                    // Wave C12: Explicit Reference Note controls (click fretboard to set, or adopt target, or reset to auto)
+                    Button {
+                        state.adoptCurrentTargetAsReference()
+                    } label: {
+                        Text("次を基準音に")
+                            .font(DS.Typography.caption(textScale, weight: .semibold))
+                            .padding(.horizontal, 7)
+                            .frame(height: 23)
+                            .background(RoundedRectangle(cornerRadius: DS.Radius.xs).fill(theme.controlBackground).overlay(RoundedRectangle(cornerRadius: DS.Radius.xs).stroke(theme.controlBorder, lineWidth: 1)))
+                            .foregroundStyle(theme.primaryText)
+                    }
+                    .buttonStyle(.plain)
+                    .help("現在のターゲットを次の基準音として採用（指板クリックでも基準音を設定・解除可能）")
+
+                    if state.userReferencePosition != nil {
+                        Button {
+                            state.userReferencePosition = nil
+                        } label: {
+                            Text("自動推定へ")
+                                .font(DS.Typography.caption(textScale, weight: .semibold))
+                                .padding(.horizontal, 7)
+                                .frame(height: 23)
+                                .background(RoundedRectangle(cornerRadius: DS.Radius.xs).fill(theme.accentMint.opacity(0.18)).overlay(RoundedRectangle(cornerRadius: DS.Radius.xs).stroke(theme.accentMint, lineWidth: 1)))
+                                .foregroundStyle(theme.accentMint)
+                        }
+                        .buttonStyle(.plain)
+                    }
                 }
             }
 

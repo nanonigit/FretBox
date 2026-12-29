@@ -153,7 +153,16 @@ struct FretboardView: View {
                         .coordinateSpace(name: "fretboardSpace")
                         .contentShape(Rectangle())
                         .gesture(
-                            DragGesture(minimumDistance: 6, coordinateSpace: .local)
+                            SpatialTapGesture()
+                                .onEnded { value in
+                                    guard state.practiceMode == .chordChanges else { return }
+                                    let sIdx = max(0, min(stringCount - 1, Int(value.location.y / rowHeight)))
+                                    let f = startFret + fretIndex(atX: value.location.x, cellWidth: cellWidth, maxFret: fretCount - 1)
+                                    state.toggleUserReferencePosition(stringIndex: sIdx, fret: f)
+                                }
+                        )
+                        .gesture(
+                            DragGesture(minimumDistance: 8, coordinateSpace: .local)
                                 .onChanged { value in
                                     guard resizingBoxID == nil else { return }
                                     let startF = startFret + fretIndex(atX: value.startLocation.x, cellWidth: cellWidth, maxFret: fretCount - 1)
@@ -360,13 +369,23 @@ struct FretboardView: View {
 
         let isMemoryBlank = (state.practiceMode == .memoryTraining && !state.memoryRevealAnswer && state.memoryHintLevel == .blank)
         let showTargetOverlay = (state.practiceMode == .chordChanges && state.bars.count > 1 && state.shouldShowTargetCueNow && state.pathDisplayMode != .hidden && !isMemoryBlank)
-        let resolution = showTargetOverlay ? state.currentTargetResolution : nil
-        let targetPCs: Set<PitchClass> = Set(resolution?.targetTones.map(\.pitchClass) ?? [])
+        let isGuideToneTab = (state.chordChangesSubTab == 1)
+        let guideTrans = (showTargetOverlay && isGuideToneTab) ? state.activeGuideToneTransition : nil
+        let resolution = (showTargetOverlay && !isGuideToneTab) ? state.currentTargetResolution : nil
+
+        let primaryTargetPos: FretPosition? = guideTrans?.to.position ?? resolution?.primaryCandidate?.targetPosition
+        let secondaryTargetPositions: Set<FretPosition> = {
+            guard showTargetOverlay && !isGuideToneTab && state.pathDisplayMode == .multipleCandidates, let res = resolution else { return [] }
+            return Set(res.candidates.dropFirst().prefix(3).map(\.targetPosition))
+        }()
+        let targetPCs: Set<PitchClass> = {
+            if let gt = guideTrans { return [gt.to.tone.pitchClass] }
+            return Set(resolution?.targetTones.map(\.pitchClass) ?? [])
+        }()
         let commonPCs: Set<PitchClass> = showTargetOverlay
             ? Set(state.currentChordComparison.commonTones.map(\.pitchClass))
             : []
-        let primaryTargetPos = resolution?.primaryCandidate?.targetPosition
-        let refPos = resolution?.referencePosition
+        let refPos: FretPosition? = guideTrans?.from.position ?? resolution?.referencePosition
 
         ForEach(0..<stringCount, id: \.self) { sIdx in
             ForEach(0..<fretCount, id: \.self) { offset in
@@ -376,27 +395,42 @@ struct FretboardView: View {
                 let outOfBoxOpacity: Double = (state.practiceMode == .positionTraining && hasBoxes && !isInsideBox) ? 0.18 : 1.0
                 let cx = (CGFloat(offset) + 0.5) * cellWidth
                 let cy = (CGFloat(sIdx) + 0.5) * rowHeight
+                let thisPos = FretPosition(stringIndex: sIdx, fret: fret, instrument: state.settings.instrument)
 
-                // Wave C04: Gold Double-Ring Target Note (distinct from white/slate Chord Tone!)
-                if showTargetOverlay && targetPCs.contains(pc) {
-                    let isPrimary = (primaryTargetPos?.stringIndex == sIdx && primaryTargetPos?.fret == fret)
-                    ZStack {
+                // Wave C13: Strict visual hierarchy separating Primary Target / Secondary Candidates / Same-PC Other Positions
+                if showTargetOverlay {
+                    if primaryTargetPos == thisPos {
+                        // #1 Primary Recommended Target: Bright Gold double ring
+                        ZStack {
+                            Circle()
+                                .stroke(theme.targetGold, lineWidth: 2.8)
+                                .frame(width: badgeSize + 10, height: badgeSize + 10)
+                            Circle()
+                                .stroke(theme.targetGold.opacity(0.92), lineWidth: 1.4)
+                                .frame(width: badgeSize + 4, height: badgeSize + 4)
+                        }
+                        .shadow(color: theme.targetGold.opacity(0.45), radius: 4)
+                        .position(x: cx, y: cy)
+                    } else if secondaryTargetPositions.contains(thisPos) {
+                        // #2 Secondary Candidate (only when multipleCandidates is active): dashed Gold ring
                         Circle()
-                            .stroke(theme.targetGold, lineWidth: isPrimary ? 2.4 : 1.6)
-                            .frame(width: badgeSize + 9, height: badgeSize + 9)
+                            .stroke(theme.targetGold.opacity(0.75), style: StrokeStyle(lineWidth: 1.8, dash: [4, 3]))
+                            .frame(width: badgeSize + 7, height: badgeSize + 7)
+                            .position(x: cx, y: cy)
+                    } else if targetPCs.contains(pc) && isInsideBox {
+                        // #3 Same PitchClass at other string/octave: very subtle thin ring (never overshadows Primary!)
                         Circle()
-                            .stroke(theme.targetGold.opacity(isPrimary ? 0.9 : 0.55), lineWidth: 1.2)
+                            .stroke(theme.targetGold.opacity(0.32), lineWidth: 1.1)
                             .frame(width: badgeSize + 4, height: badgeSize + 4)
+                            .position(x: cx, y: cy)
                     }
-                    .opacity(isInsideBox ? 1.0 : 0.30)
-                    .position(x: cx, y: cy)
                 }
 
-                // Reference note indicator ring (when showing Voice Leading path)
-                if let rp = refPos, rp.stringIndex == sIdx && rp.fret == fret && showTargetOverlay {
-                    RoundedRectangle(cornerRadius: 6)
-                        .stroke(theme.accentMint, style: StrokeStyle(lineWidth: 2, dash: [3, 2]))
-                        .frame(width: badgeSize + 8, height: badgeSize + 8)
+                // Wave C12: Reference Note independent highlight (Mint dashed rounded square)
+                if let rp = refPos, rp == thisPos && showTargetOverlay {
+                    RoundedRectangle(cornerRadius: 7)
+                        .stroke(theme.accentMint, style: StrokeStyle(lineWidth: 2.4, dash: [4, 2]))
+                        .frame(width: badgeSize + 10, height: badgeSize + 10)
                         .position(x: cx, y: cy)
                 }
 
@@ -419,7 +453,7 @@ struct FretboardView: View {
         }
     }
 
-    /// Wave C07: Clean curved directional arrow(s) from reference note to target note on the fretboard.
+    /// Wave C07 & C14: Clean curved directional arrow(s) synced to either Voice Leading OR Guide Tone Route A/B.
     @ViewBuilder
     private func voiceLeadingPathOverlay(
         startFret: Int,
@@ -428,34 +462,38 @@ struct FretboardView: View {
         cellWidth: CGFloat,
         rowHeight: CGFloat
     ) -> some View {
-        let res = state.currentTargetResolution
-        let candidatesToDraw: [VoiceLeadingCandidate] = {
+        let isGuideToneTab = (state.chordChangesSubTab == 1)
+        let pairs: [(from: FretPosition, to: FretPosition, isPrimary: Bool)] = {
+            if isGuideToneTab, let gt = state.activeGuideToneTransition {
+                return [(gt.from.position, gt.to.position, true)]
+            }
+            let res = state.currentTargetResolution
             switch state.pathDisplayMode {
             case .recommendedPath:
-                return res.primaryCandidate.map { [$0] } ?? []
+                return res.primaryCandidate.map { [($0.referencePosition, $0.targetPosition, true)] } ?? []
             case .multipleCandidates:
-                return Array(res.candidates.prefix(3))
+                return Array(res.candidates.prefix(3).enumerated()).map { ($0.element.referencePosition, $0.element.targetPosition, $0.offset == 0) }
             case .targetOnly, .hidden:
                 return []
             }
         }()
 
         Canvas { context, _ in
-            for (idx, cand) in candidatesToDraw.enumerated() {
-                let r = cand.referencePosition
-                let t = cand.targetPosition
+            for pair in pairs {
+                let r = pair.from
+                let t = pair.to
                 guard r.fret >= startFret, r.fret <= endFret, t.fret >= startFret, t.fret <= endFret else { continue }
                 guard r.stringIndex >= 0, r.stringIndex < stringCount, t.stringIndex >= 0, t.stringIndex < stringCount else { continue }
 
                 let p1 = CGPoint(x: (CGFloat(r.fret - startFret) + 0.5) * cellWidth, y: (CGFloat(r.stringIndex) + 0.5) * rowHeight)
                 let p2 = CGPoint(x: (CGFloat(t.fret - startFret) + 0.5) * cellWidth, y: (CGFloat(t.stringIndex) + 0.5) * rowHeight)
-                let isPrimary = (idx == 0)
+                let isPrimary = pair.isPrimary
                 let strokeColor = isPrimary ? theme.targetGold : theme.targetGold.opacity(0.45)
 
+                // Common tone on exact same position: show hold ring, NO unnecessary arrow (Wave C14)
                 if p1 == p2 {
-                    // Common tone on exact same fret: subtle pulse ring
-                    let rect = CGRect(x: p1.x - 19, y: p1.y - 19, width: 38, height: 38)
-                    context.stroke(Path(ellipseIn: rect), with: .color(DS.Palette.overlayCyan), lineWidth: 2.2)
+                    let rect = CGRect(x: p1.x - 20, y: p1.y - 20, width: 40, height: 40)
+                    context.stroke(Path(ellipseIn: rect), with: .color(DS.Palette.overlayCyan), lineWidth: 2.4)
                     continue
                 }
 
@@ -464,23 +502,22 @@ struct FretboardView: View {
                 path.move(to: p1)
                 path.addQuadCurve(to: p2, control: mid)
                 if isPrimary {
-                    context.stroke(path, with: .color(strokeColor), style: StrokeStyle(lineWidth: 2.4, lineCap: .round))
+                    context.stroke(path, with: .color(strokeColor), style: StrokeStyle(lineWidth: 2.6, lineCap: .round))
                 } else {
                     context.stroke(path, with: .color(strokeColor), style: StrokeStyle(lineWidth: 1.5, lineCap: .round, dash: [4, 3]))
                 }
 
-                // Arrowhead at p2
                 let dx = p2.x - mid.x
                 let dy = p2.y - mid.y
                 let angle = atan2(dy, dx)
-                let arrowLen: CGFloat = isPrimary ? 8.5 : 6.5
+                let arrowLen: CGFloat = isPrimary ? 9.0 : 6.5
                 let a1 = CGPoint(x: p2.x - arrowLen * cos(angle - 0.45), y: p2.y - arrowLen * sin(angle - 0.45))
                 let a2 = CGPoint(x: p2.x - arrowLen * cos(angle + 0.45), y: p2.y - arrowLen * sin(angle + 0.45))
                 var head = Path()
                 head.move(to: a1)
                 head.addLine(to: p2)
                 head.addLine(to: a2)
-                context.stroke(head, with: .color(strokeColor), style: StrokeStyle(lineWidth: isPrimary ? 2.4 : 1.5, lineCap: .round, lineJoin: .round))
+                context.stroke(head, with: .color(strokeColor), style: StrokeStyle(lineWidth: isPrimary ? 2.6 : 1.5, lineCap: .round, lineJoin: .round))
             }
         }
     }

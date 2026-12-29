@@ -13,6 +13,11 @@ struct ProgressionTimelineView: View {
 
     private var nextBarIndex: Int {
         guard !state.bars.isEmpty else { return 0 }
+        if let range = state.loopBarRange {
+            let lo = max(0, min(range.lowerBound, state.bars.count - 1))
+            let hi = max(lo, min(range.upperBound, state.bars.count - 1))
+            return (state.currentBarIndex >= hi || state.currentBarIndex < lo) ? lo : (state.currentBarIndex + 1)
+        }
         return (state.currentBarIndex + 1) % state.bars.count
     }
 
@@ -210,6 +215,53 @@ struct ProgressionTimelineView: View {
             }
 
             if state.settings.progression.isMultiBar {
+                // Wave C15: Arbitrary Bar-Range Loop Menu (independent of phrase preview loop)
+                Menu {
+                    Button("全体ループ（解除）") { state.setLoopBarRange(nil) }
+                    Divider()
+                    Button("現在小節のみ（1小節ループ）") {
+                        state.setLoopBarRange(state.currentBarIndex...state.currentBarIndex)
+                    }
+                    if state.bars.count >= 2 {
+                        Button("現在から2小節ループ") {
+                            let end = min(state.currentBarIndex + 1, state.bars.count - 1)
+                            state.setLoopBarRange(state.currentBarIndex...end)
+                        }
+                    }
+                    if state.bars.count >= 4 {
+                        Button("現在から4小節ループ") {
+                            let end = min(state.currentBarIndex + 3, state.bars.count - 1)
+                            state.setLoopBarRange(state.currentBarIndex...end)
+                        }
+                    }
+                    if state.bars.count >= 12 {
+                        Divider()
+                        Button("1〜4小節（ブルース前半）") { state.setLoopBarRange(0...3) }
+                        Button("5〜8小節（IV7区間）") { state.setLoopBarRange(4...7) }
+                        Button("9〜12小節（ターンアラウンド）") { state.setLoopBarRange(8...11) }
+                    }
+                } label: {
+                    let loopText: String = {
+                        if let r = state.loopBarRange {
+                            return "↻ \(r.lowerBound + 1)–\(r.upperBound + 1)小節"
+                        }
+                        return "↻ 区間ループ"
+                    }()
+                    Text(loopText)
+                        .font(.system(size: 9.5 * textScale, weight: state.loopBarRange != nil ? .bold : .medium))
+                        .padding(.horizontal, 7)
+                        .frame(height: 20)
+                        .background(
+                            RoundedRectangle(cornerRadius: 4)
+                                .fill(state.loopBarRange != nil ? theme.targetGold.opacity(0.22) : theme.controlBackground)
+                                .overlay(RoundedRectangle(cornerRadius: 4).stroke(state.loopBarRange != nil ? theme.targetGold : theme.controlBorder, lineWidth: DS.Border.hairline))
+                        )
+                        .foregroundStyle(state.loopBarRange != nil ? theme.targetGold : theme.primaryText)
+                }
+                .menuStyle(.borderlessButton)
+                .fixedSize()
+                .help("指定小節区間だけを繰り返し練習（フレーズ試聴ループとは独立）")
+
                 HStack(spacing: 2) {
                     ForEach(ChordBarDisplayStyle.allCases) { style in
                         let selected = state.settings.chordBarDisplayStyle == style
@@ -242,6 +294,8 @@ struct ProgressionTimelineView: View {
     private func timelineCell(idx: Int, bar: ChordBar) -> some View {
         let isCurrent = idx == state.currentBarIndex
         let isNext = state.bars.count > 1 && idx == nextBarIndex
+        let isInLoop = state.loopBarRange?.contains(idx) ?? false
+        let isOutOfLoop = state.loopBarRange != nil && !isInLoop
         let minCellWidth: CGFloat = state.bars.count <= 4 ? 104 : 68
 
         return Button {
@@ -272,11 +326,12 @@ struct ProgressionTimelineView: View {
                         RoundedRectangle(cornerRadius: 5)
                             .stroke(
                                 isCurrent ? theme.accentMint
-                                : (isNext ? theme.targetGold : theme.controlBorder),
+                                : (isNext ? theme.targetGold : (isInLoop ? theme.accentMint.opacity(0.55) : theme.controlBorder)),
                                 lineWidth: (isCurrent || isNext) ? DS.Border.regular : DS.Border.hairline
                             )
                     )
             )
+            .opacity(isOutOfLoop ? 0.42 : 1.0)
         }
         .buttonStyle(.plain)
     }

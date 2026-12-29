@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import FretBoxCore
 
@@ -1193,5 +1194,83 @@ struct MusicTheoryTests {
 
         #expect(TargetTimingMode.oneBeatBefore.isVisible(beatIndex: 2, isPlaying: true) == false)
         #expect(TargetTimingMode.oneBeatBefore.isVisible(beatIndex: 3, isPlaying: true) == true)
+    }
+
+    // MARK: - Wave C.1 Tests (C15 Arbitrary Loop & C16 Offline Audio Frequency Verification)
+
+    @Test("Wave C.1: Arbitrary bar-range loop wraps accurately on 12-bar blues (9-12 turnaround, 1-bar, full)")
+    func waveC1ArbitraryBarLoopRange() {
+        let bluesBars = ProgressionType.bluesMinor.bars(key: .a, oneChordQuality: .m7)
+        #expect(bluesBars.count == 12)
+
+        // 9-12 turnaround loop (0-based 8...11)
+        let turnaroundCfg = BackingAudioConfig(bars: bluesBars, loopBarRange: 8...11)
+        #expect(turnaroundCfg.nextBarIndex(after: 8) == 9)
+        #expect(turnaroundCfg.nextBarIndex(after: 10) == 11)
+        #expect(turnaroundCfg.nextBarIndex(after: 11) == 8)
+        #expect(turnaroundCfg.nextBarIndex(after: 2) == 8) // snaps into loop start
+
+        // 1-bar loop (bar 5 = index 4)
+        let singleBarCfg = BackingAudioConfig(bars: bluesBars, loopBarRange: 4...4)
+        #expect(singleBarCfg.nextBarIndex(after: 4) == 4)
+
+        // Full loop (nil)
+        let fullCfg = BackingAudioConfig(bars: bluesBars, loopBarRange: nil)
+        #expect(fullCfg.nextBarIndex(after: 11) == 0)
+    }
+
+    @Test("Wave C.1: TargetNotePreviewPlayer offline render verifies exact MIDI frequency, Guitar/Bass octave, volume & fadeout")
+    func waveC1OfflineAudioFrequencyAndOctave() {
+        let sr = 44100.0
+        func energyAt(samples: [Float], freq: Double, sampleRate: Double) -> Double {
+            var re = 0.0, im = 0.0
+            let w = 2.0 * Double.pi * freq / sampleRate
+            for (i, s) in samples.enumerated() {
+                re += Double(s) * cos(w * Double(i))
+                im += Double(s) * sin(w * Double(i))
+            }
+            return hypot(re, im) / Double(max(samples.count, 1))
+        }
+        func rms(_ samples: [Float]) -> Double {
+            let sumSq = samples.reduce(0.0) { $0 + Double($1) * Double($1) }
+            return sqrt(sumSq / Double(max(samples.count, 1)))
+        }
+
+        // Guitar A4 (MIDI 69 = 440 Hz)
+        let gSamples = TargetNotePreviewPlayer.renderOfflineSamples(
+            midiNotes: [(69, 0.25)],
+            instrument: .guitar,
+            volume: 0.8,
+            sampleRate: sr
+        )
+        let gWindow = Array(gSamples.prefix(4096))
+        let e440 = energyAt(samples: gWindow, freq: 440.0, sampleRate: sr)
+        let e330 = energyAt(samples: gWindow, freq: 330.0, sampleRate: sr)
+        #expect(e440 > e330 * 5.0, "Guitar MIDI 69 must strongly peak at 440 Hz")
+
+        // Bass A2 (MIDI 45 = 110 Hz — 2 octaves below A4)
+        let bSamples = TargetNotePreviewPlayer.renderOfflineSamples(
+            midiNotes: [(45, 0.25)],
+            instrument: .bass,
+            volume: 0.8,
+            sampleRate: sr
+        )
+        let bWindow = Array(bSamples.prefix(8192))
+        let e110 = energyAt(samples: bWindow, freq: 110.0, sampleRate: sr)
+        let e150 = energyAt(samples: bWindow, freq: 150.0, sampleRate: sr)
+        #expect(e110 > e150 * 4.0, "Bass MIDI 45 must strongly peak at 110 Hz")
+
+        // Independent volume scaling: 0.8 vs 0.2
+        let quietSamples = TargetNotePreviewPlayer.renderOfflineSamples(
+            midiNotes: [(69, 0.20)],
+            instrument: .guitar,
+            volume: 0.2,
+            sampleRate: sr
+        )
+        #expect(rms(gSamples) > rms(quietSamples) * 2.5)
+
+        // End-of-note fadeout eliminates hard click / tail artifact
+        let tail = Array(gSamples.suffix(64))
+        #expect(rms(tail) < 0.03)
     }
 }

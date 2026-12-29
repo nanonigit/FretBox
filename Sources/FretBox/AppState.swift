@@ -216,6 +216,15 @@ final class AppState {
         }
     }
     var userReferencePosition: FretPosition? = nil
+    var lastTargetPosition: FretPosition? = nil
+    var loopBarRange: ClosedRange<Int>? = nil {
+        didSet {
+            if let r = loopBarRange, !r.contains(currentBarIndex) {
+                currentBarIndex = r.lowerBound
+            }
+            syncAudioConfig()
+        }
+    }
     var selectedGuideToneRouteIndex: Int = 0
     var chordChangesSubTab: Int = 0 // 0: Target & VL, 1: Guide Tone, 2: Approach, 3: Chord Compare
     var lastPresetID: String? = nil {
@@ -845,6 +854,9 @@ final class AppState {
 
     func switchInstrument(_ instrument: Instrument) {
         guard settings.instrument != instrument else { return }
+        targetPreviewPlayer.stop()
+        userReferencePosition = nil
+        lastTargetPosition = nil
         settings.instrument = instrument
         switch instrument {
         case .bass:
@@ -914,6 +926,7 @@ final class AppState {
     // MARK: - Practice Mode & Quick Start (Wave B)
 
     func switchPracticeMode(_ mode: PracticeMode) {
+        targetPreviewPlayer.stop()
         practiceMode = mode
         memoryRevealAnswer = false
         switch mode {
@@ -960,10 +973,54 @@ final class AppState {
         }
     }
 
+    func setLoopBarRange(_ range: ClosedRange<Int>?) {
+        guard let range else {
+            loopBarRange = nil
+            showToast("小節区間ループを解除しました")
+            return
+        }
+        let maxIdx = max(bars.count - 1, 0)
+        let lo = max(0, min(range.lowerBound, maxIdx))
+        let hi = max(lo, min(range.upperBound, maxIdx))
+        loopBarRange = lo...hi
+        currentBarIndex = lo
+        audioEngine.jumpToBar(lo)
+        showToast("区間ループ: \(lo + 1)〜\(hi + 1)小節")
+    }
+
+    func toggleUserReferencePosition(stringIndex: Int, fret: Int) {
+        guard stringIndex >= 0, stringIndex < settings.instrument.stringCount, fret >= 0, fret <= 22 else { return }
+        let tapped = FretPosition(stringIndex: stringIndex, fret: fret, instrument: settings.instrument)
+        if userReferencePosition == tapped {
+            userReferencePosition = nil
+            showToast("基準音を自動推定に戻しました")
+        } else {
+            userReferencePosition = tapped
+            let name = tapped.pitchClass.displayName(preferFlat: settings.key.prefersFlats)
+            showToast("基準音を設定: \(name)（\(tapped.label)）")
+        }
+    }
+
+    func adoptCurrentTargetAsReference() {
+        if let targetPos = currentTargetResolution.primaryCandidate?.targetPosition {
+            lastTargetPosition = targetPos
+            userReferencePosition = targetPos
+            let name = targetPos.pitchClass.displayName(preferFlat: settings.key.prefersFlats)
+            showToast("ターゲット \(name)（\(targetPos.label)）を次の基準音に設定")
+        }
+    }
+
     var nextBar: ChordBar {
         let all = bars
         guard !all.isEmpty else { return activeBar }
-        let nextIdx = (currentBarIndex + 1) % all.count
+        let nextIdx: Int
+        if let range = loopBarRange {
+            let lo = max(0, min(range.lowerBound, all.count - 1))
+            let hi = max(lo, min(range.upperBound, all.count - 1))
+            nextIdx = (currentBarIndex >= hi || currentBarIndex < lo) ? lo : (currentBarIndex + 1)
+        } else {
+            nextIdx = (currentBarIndex + 1) % all.count
+        }
         return all[nextIdx]
     }
 
@@ -1044,6 +1101,28 @@ final class AppState {
             instrument: settings.instrument,
             preferFlat: settings.key.prefersFlats
         )
+    }
+
+    /// Active Guide Tone transition for the currently selected bar (Wave C14 full sync).
+    var activeGuideToneTransition: (from: GuideToneStep, to: GuideToneStep, motion: VoiceMotionKind, semitoneDelta: Int)? {
+        let routes = currentGuideToneRoutes
+        guard !routes.isEmpty else { return nil }
+        let safeIdx = min(max(selectedGuideToneRouteIndex, 0), routes.count - 1)
+        let steps = routes[safeIdx].steps
+        guard !steps.isEmpty else { return nil }
+        let currIdx = min(max(currentBarIndex, 0), steps.count - 1)
+        let nextIdx: Int
+        if let range = loopBarRange {
+            let lo = max(0, min(range.lowerBound, steps.count - 1))
+            let hi = max(lo, min(range.upperBound, steps.count - 1))
+            nextIdx = (currIdx >= hi || currIdx < lo) ? lo : (currIdx + 1)
+        } else {
+            nextIdx = (currIdx + 1) % steps.count
+        }
+        let fromStep = steps[currIdx]
+        let toStep = steps[nextIdx]
+        let delta = toStep.position.midiNote - fromStep.position.midiNote
+        return (fromStep, toStep, VoiceMotionKind.classify(semitoneDelta: delta), delta)
     }
 
     func auditionReferenceNote() {
@@ -1155,7 +1234,8 @@ final class AppState {
             grooveFeel: settings.grooveFeel,
             backingStyle: backingStyle,
             keyboardTone: keyboardTone,
-            drumFillEnabled: drumFillEnabled
+            drumFillEnabled: drumFillEnabled,
+            loopBarRange: loopBarRange
         )
         audioEngine.updateConfig(config)
     }

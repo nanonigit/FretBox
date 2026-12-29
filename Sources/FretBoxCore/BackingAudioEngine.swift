@@ -467,6 +467,7 @@ public struct BackingAudioConfig: Equatable, Sendable {
     public var backingStyle: BackingStyle
     public var keyboardTone: KeyboardTone
     public var drumFillEnabled: Bool
+    public var loopBarRange: ClosedRange<Int>?
 
     public init(
         bpm: Double = 108,
@@ -486,7 +487,8 @@ public struct BackingAudioConfig: Equatable, Sendable {
         grooveFeel: GrooveFeel = .straight,
         backingStyle: BackingStyle = .standard,
         keyboardTone: KeyboardTone = .organ,
-        drumFillEnabled: Bool = true
+        drumFillEnabled: Bool = true,
+        loopBarRange: ClosedRange<Int>? = nil
     ) {
         self.bpm = min(max(bpm, 40), 300)
         self.bars = bars.isEmpty ? [ChordBar(id: 0, root: .a, quality: .m7)] : bars
@@ -506,6 +508,21 @@ public struct BackingAudioConfig: Equatable, Sendable {
         self.backingStyle = backingStyle
         self.keyboardTone = keyboardTone
         self.drumFillEnabled = drumFillEnabled
+        self.loopBarRange = loopBarRange
+    }
+
+    /// Computes the next bar index respecting an optional arbitrary bar-range loop (Wave C15).
+    public func nextBarIndex(after barIndex: Int) -> Int {
+        guard !bars.isEmpty else { return 0 }
+        if let range = loopBarRange {
+            let lo = max(0, min(range.lowerBound, bars.count - 1))
+            let hi = max(lo, min(range.upperBound, bars.count - 1))
+            if barIndex >= hi || barIndex < lo {
+                return lo
+            }
+            return barIndex + 1
+        }
+        return (barIndex + 1) % bars.count
     }
 
     public static func midiToFrequency(_ midi: Int) -> Double {
@@ -847,7 +864,7 @@ private final class SynthRenderState: @unchecked Sendable {
         currentSubdivision += 1
         if currentSubdivision >= 16 {
             currentSubdivision = 0
-            currentBarIndex = (currentBarIndex + 1) % config.bars.count
+            currentBarIndex = config.nextBarIndex(after: currentBarIndex)
             barSequenceIndex += 1
         }
         samplesUntilNextSubdivision += samplesPerBeat * subdivisionBeats
@@ -1722,6 +1739,8 @@ public final class TargetNotePreviewPlayer: @unchecked Sendable {
     private var sourceNode: AVAudioSourceNode?
     private var isConfigured = false
 
+    public private(set) var lastPlayedMidiEvents: [Int] = []
+
     public init() {}
 
     deinit {
@@ -1731,12 +1750,33 @@ public final class TargetNotePreviewPlayer: @unchecked Sendable {
     public func play(midiNotes: [(midi: Int, durationSec: Double)], instrument: Instrument, volume: Float) {
         guard !midiNotes.isEmpty else { return }
         configureIfNeeded()
+        // Immediately replace queue so rapid clicks never cause overlapping double playback (Wave C16)
+        lastPlayedMidiEvents = midiNotes.map(\.midi)
         stateLock.withLock { state in
             state.start(notes: midiNotes, instrument: instrument, volume: volume)
         }
         if !engine.isRunning {
             try? engine.start()
         }
+    }
+
+    /// Deterministic offline audio renderer for frequency, order, volume, and stop-decay verification (Wave C16).
+    public static func renderOfflineSamples(
+        midiNotes: [(midi: Int, durationSec: Double)],
+        instrument: Instrument,
+        volume: Float,
+        sampleRate: Double = 44100.0
+    ) -> [Float] {
+        let state = TargetPreviewRenderState()
+        state.sampleRate = sampleRate
+        state.start(notes: midiNotes, instrument: instrument, volume: volume)
+        let totalSamples = midiNotes.reduce(0) { $0 + max(Int($1.durationSec * sampleRate), 800) }
+        var out: [Float] = []
+        out.reserveCapacity(totalSamples)
+        for _ in 0..<totalSamples {
+            out.append(state.renderNextSample())
+        }
+        return out
     }
 
     public func setVolume(_ volume: Float) {
