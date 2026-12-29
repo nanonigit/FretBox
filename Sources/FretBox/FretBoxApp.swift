@@ -23,7 +23,7 @@ struct FretBoxApp: App {
                 .toolbar { ToolbarItem(placement: .navigation) { ProductIdentityHeader(product: .fret, japanese: true, compact: true) } }
         }
         .windowStyle(.hiddenTitleBar)
-        .defaultSize(width: 1120, height: 740)
+        .defaultSize(width: 1280, height: 800)
         .commands {
             CommandMenu("練習コントロール") {
                 Group {

@@ -56,7 +56,7 @@ struct HelpSheetView: View {
                                                     .stroke(selected ? theme.accentBlue : theme.controlBorder, lineWidth: selected ? 2 : 1)
                                             )
                                     )
-                                    .foregroundStyle(selected ? Color.white : theme.primaryText)
+                                    .foregroundStyle(selected ? theme.controlSelectedForeground : theme.primaryText)
                                 }
                                 .buttonStyle(.plain)
                             }

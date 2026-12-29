@@ -117,7 +117,7 @@ struct PhraseSectionView: View {
                                     .fill(active ? theme.controlSelectedBackground : theme.controlBackground)
                                     .overlay(RoundedRectangle(cornerRadius: 4).stroke(active ? theme.accentBlue : theme.controlBorder, lineWidth: 1))
                             )
-                            .foregroundStyle(active ? Color.white : theme.primaryText)
+                            .foregroundStyle(active ? theme.controlSelectedForeground : theme.primaryText)
                     }
                     .buttonStyle(.plain)
                 }
@@ -174,7 +174,7 @@ struct PhraseSectionView: View {
                                 .fill(allPosActive ? theme.controlSelectedBackground : theme.controlBackground)
                                 .overlay(RoundedRectangle(cornerRadius: 4).stroke(allPosActive ? theme.accentBlue : theme.controlBorder, lineWidth: 1))
                         )
-                        .foregroundStyle(allPosActive ? Color.white : theme.primaryText)
+                        .foregroundStyle(allPosActive ? theme.controlSelectedForeground : theme.primaryText)
                 }
                 .buttonStyle(.plain)
 
@@ -213,7 +213,7 @@ struct PhraseSectionView: View {
                                     .fill(active ? Color(red: 0.12, green: 0.62, blue: 0.94) : theme.controlBackground)
                                     .overlay(RoundedRectangle(cornerRadius: 4).stroke(active ? Color(red: 0.14, green: 0.72, blue: 1.0) : theme.controlBorder, lineWidth: 1))
                             )
-                            .foregroundStyle(active ? Color.white : theme.primaryText)
+                            .foregroundStyle(active ? theme.controlSelectedForeground : theme.primaryText)
                     }
                     .buttonStyle(.plain)
                     .help("\(num) \(box.startFret)〜\(box.endFret)F の範囲内だけで弾ける運指へ自動変換")

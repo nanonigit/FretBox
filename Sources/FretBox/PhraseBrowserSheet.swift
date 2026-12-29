@@ -300,7 +300,7 @@ struct PhraseBrowserSheet: View {
                                 .stroke(isSelected ? theme.accentBlue : theme.controlBorder, lineWidth: 1)
                         )
                 )
-                .foregroundStyle(isSelected ? Color.white : theme.primaryText)
+                .foregroundStyle(isSelected ? theme.controlSelectedForeground : theme.primaryText)
         }
         .buttonStyle(.plain)
     }

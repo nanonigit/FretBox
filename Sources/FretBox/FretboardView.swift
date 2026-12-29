@@ -22,10 +22,10 @@ struct FretboardView: View {
     private let labelColumnWidth: CGFloat = 34
 
     var body: some View {
-        let fretNumberHeight: CGFloat = ceil(18 * textScale)
-        let cardHeight: CGFloat = (state.settings.instrument == .guitar ? 252 : 186) + fretNumberHeight
+        let fretNumberHeight: CGFloat = ceil(16 * textScale)
+        let cardHeight: CGFloat = (state.settings.instrument == .guitar ? 216 : 164) + fretNumberHeight
 
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 6) {
             GeometryReader { geo in
                 let maxFret = state.settings.fretRange.resolvedMaxFret(availableWidth: geo.size.width)
                 let fretCount = maxFret + 1
@@ -195,7 +195,7 @@ struct FretboardView: View {
                                                 .stroke(selected ? theme.accentBlue : theme.controlBorder, lineWidth: 1)
                                         )
                                 )
-                                .foregroundStyle(selected ? Color.white : theme.primaryText)
+                                .foregroundStyle(selected ? theme.controlSelectedForeground : theme.primaryText)
                         }
                         .buttonStyle(.plain)
                     }

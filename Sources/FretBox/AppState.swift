@@ -180,7 +180,7 @@ final class AppState {
     }
     var currentBarIndex: Int = 0
     var currentBeatIndex: Int = -1
-    var showSettings: Bool = true
+    var showSettings: Bool = false
     var showHelp: Bool = false
     var showPhraseBrowser: Bool = false
     var openBrowserOnFavorites: Bool = false
@@ -270,6 +270,9 @@ final class AppState {
         }
         if let savedTipIdx = UserDefaults.standard.object(forKey: Self.phraseTipIndexKey) as? Int {
             self.phraseTipIndex = max(0, savedTipIdx)
+        }
+        if ProcessInfo.processInfo.arguments.contains("--open-inspector") {
+            self.showSettings = true
         }
         isRestoringState = false
 

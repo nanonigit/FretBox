@@ -92,112 +92,128 @@ struct AppTheme {
         self.isDark = (colorScheme == .dark)
     }
 
-    // MARK: - Surfaces
+    // MARK: - Surfaces (Backed by DS.Palette — Wave A06)
     var windowBackground: Color {
-        isDark ? Color(red: 0.08, green: 0.09, blue: 0.12) : Color(red: 0.96, green: 0.96, blue: 0.97)
+        isDark ? DS.Palette.darkWindowBg : DS.Palette.lightWindowBg
     }
 
     var headerBackground: Color {
-        isDark ? Color(red: 0.12, green: 0.14, blue: 0.18) : Color(red: 0.89, green: 0.90, blue: 0.92)
+        isDark ? DS.Palette.darkFooterBg : DS.Palette.lightFooterBg
     }
 
     var cardBackground: Color {
-        isDark ? Color(red: 0.13, green: 0.15, blue: 0.19) : Color.white
+        isDark ? DS.Palette.darkPanelBg : DS.Palette.lightPanelBg
+    }
+
+    var elevatedBackground: Color {
+        isDark ? DS.Palette.darkElevatedBg : DS.Palette.lightElevatedBg
     }
 
     var controlBackground: Color {
-        isDark ? Color(red: 0.18, green: 0.21, blue: 0.27) : Color.white
+        isDark ? DS.Palette.darkControlBg : DS.Palette.lightControlBg
     }
 
     var controlSelectedBackground: Color {
-        isDark ? Color(red: 0.20, green: 0.45, blue: 0.88) : Color(red: 0.16, green: 0.19, blue: 0.24)
+        isDark ? DS.Palette.accentMint : DS.Palette.accentMintLightMode
+    }
+
+    var controlSelectedForeground: Color {
+        isDark ? DS.Palette.accentMintDarkText : Color.white
     }
 
     var quickSelectedBackground: Color {
-        isDark ? Color(red: 0.18, green: 0.30, blue: 0.52) : Color(red: 0.88, green: 0.91, blue: 0.96)
+        isDark ? DS.Palette.accentMint.opacity(0.20) : DS.Palette.accentMintLightMode.opacity(0.14)
     }
 
     var footerBackground: Color {
-        isDark ? Color(red: 0.06, green: 0.07, blue: 0.09) : Color(red: 0.10, green: 0.11, blue: 0.14)
+        isDark ? DS.Palette.darkFooterBg : DS.Palette.lightFooterBg
     }
 
     // MARK: - Text & Borders
     var primaryText: Color {
-        isDark ? Color(red: 0.94, green: 0.95, blue: 0.97) : Color(red: 0.12, green: 0.14, blue: 0.18)
+        isDark ? DS.Palette.darkPrimaryText : DS.Palette.lightPrimaryText
     }
 
     var secondaryText: Color {
-        isDark ? Color(red: 0.65, green: 0.69, blue: 0.76) : Color(red: 0.36, green: 0.39, blue: 0.44)
+        isDark ? DS.Palette.darkSecondaryText : DS.Palette.lightSecondaryText
     }
 
     var cardBorder: Color {
-        isDark ? Color.white.opacity(0.14) : Color.black.opacity(0.20)
+        isDark ? DS.Palette.darkBorder : DS.Palette.lightBorder
     }
 
     var controlBorder: Color {
-        isDark ? Color.white.opacity(0.18) : Color.black.opacity(0.22)
+        isDark ? DS.Palette.darkControlBorder : DS.Palette.lightControlBorder
+    }
+
+    var accentMint: Color {
+        isDark ? DS.Palette.accentMint : DS.Palette.accentMintLightMode
+    }
+
+    var targetGold: Color {
+        isDark ? DS.Palette.targetGold : DS.Palette.targetGoldLightMode
     }
 
     var accentBlue: Color {
-        isDark ? Color(red: 0.32, green: 0.62, blue: 1.0) : Color(red: 0.14, green: 0.42, blue: 0.86)
+        isDark ? DS.Palette.accentMint : DS.Palette.accentMintLightMode
     }
 
     // MARK: - Fretboard
     var inlayDot: Color {
-        isDark ? Color.white.opacity(0.14) : Color.black.opacity(0.08)
+        isDark ? Color(hex: 0x75838A, opacity: 0.45) : Color.black.opacity(0.14)
     }
 
     var nutColor: Color {
-        isDark ? Color(red: 0.88, green: 0.90, blue: 0.94) : Color.black.opacity(0.85)
+        isDark ? Color(hex: 0xDCE6E8) : Color(hex: 0x223036)
     }
 
     var fretWireColor: Color {
-        isDark ? Color.white.opacity(0.20) : Color.black.opacity(0.28)
+        isDark ? Color(hex: 0x546067, opacity: 0.65) : Color.black.opacity(0.24)
     }
 
     var stringColor: Color {
-        isDark ? Color.white.opacity(0.42) : Color.black.opacity(0.55)
+        isDark ? Color(hex: 0x68747A, opacity: 0.78) : Color.black.opacity(0.45)
     }
 
     // MARK: - Note Badges (Opaque fills so strings never bleed through)
     var rootFillActive: Color {
-        isDark ? Color(red: 0.95, green: 0.96, blue: 0.98) : Color(red: 0.12, green: 0.14, blue: 0.18)
+        isDark ? DS.Palette.accentMint : DS.Palette.accentMintLightMode
     }
     var rootTextActive: Color {
-        isDark ? Color(red: 0.08, green: 0.10, blue: 0.14) : Color.white
+        isDark ? DS.Palette.accentMintDarkText : Color.white
     }
     var rootFillDimmed: Color {
-        isDark ? Color(red: 0.34, green: 0.38, blue: 0.45) : Color(red: 0.56, green: 0.59, blue: 0.64)
+        isDark ? DS.Palette.accentMint.opacity(0.32) : DS.Palette.accentMintLightMode.opacity(0.42)
     }
     var rootTextDimmed: Color {
-        isDark ? Color(red: 0.92, green: 0.94, blue: 0.97) : Color.white
+        isDark ? DS.Palette.darkPrimaryText : Color.white
     }
 
     var scaleFillActive: Color {
-        isDark ? Color(red: 0.19, green: 0.22, blue: 0.29) : Color.white
+        isDark ? Color(hex: 0x263138) : Color.white
     }
     var scaleStrokeActive: Color {
-        isDark ? Color(red: 0.88, green: 0.91, blue: 0.96) : Color.black.opacity(0.85)
+        isDark ? Color(hex: 0x9BB0BA) : Color(hex: 0x2D3C44)
     }
     var scaleTextActive: Color {
-        isDark ? Color.white : Color.black
+        isDark ? DS.Palette.darkPrimaryText : DS.Palette.lightPrimaryText
     }
 
     var scaleFillDimmed: Color {
-        isDark ? Color(red: 0.15, green: 0.17, blue: 0.22) : Color(red: 0.95, green: 0.96, blue: 0.97)
+        isDark ? Color(hex: 0x1A2227) : Color(hex: 0xF1F5F5)
     }
     var scaleStrokeDimmed: Color {
-        isDark ? Color(red: 0.44, green: 0.48, blue: 0.56) : Color(red: 0.60, green: 0.63, blue: 0.68)
+        isDark ? Color(hex: 0x45535B) : Color(hex: 0x9AABB2)
     }
     var scaleTextDimmed: Color {
-        isDark ? Color(red: 0.68, green: 0.72, blue: 0.79) : Color(red: 0.42, green: 0.45, blue: 0.50)
+        isDark ? Color(hex: 0x7A8B93) : Color(hex: 0x6A7C84)
     }
 
     var chordFillActive: Color {
-        Color(red: 0.98, green: 0.79, blue: 0.22)
+        isDark ? Color(hex: 0xE4EBEF) : DS.Palette.targetGold
     }
     var chordFillDimmed: Color {
-        isDark ? Color(red: 0.45, green: 0.37, blue: 0.15) : Color(red: 0.96, green: 0.89, blue: 0.66)
+        isDark ? Color(hex: 0x58656C) : DS.Palette.targetGold.opacity(0.45)
     }
     var chordStrokeDimmed: Color {
         isDark ? Color(red: 0.75, green: 0.62, blue: 0.24) : Color(red: 0.72, green: 0.60, blue: 0.25)
