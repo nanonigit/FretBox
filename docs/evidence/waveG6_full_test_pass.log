@@ -1,0 +1,181 @@
+Building for debugging...
+[Pre-planning 1 / 158]
+[Planning deferred tasks]
+[2 / 11] FretBoxCore
+Build complete! (0.79秒)
+Test Suite 'All tests' started at 2026-12-30 03:45:08.194.
+Test Suite 'All tests' passed at 2026-12-30 03:45:08.196.
+	 Executed 0 tests, with 0 failures (0 unexpected) in 0.000 (0.002) seconds
+◇ Test run started.
+↳ Testing Library Version: 2503
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite "Music Theory Tests" started.
+◇ Test "Wave C.1: TargetNotePreviewPlayer offline render verifies exact MIDI frequency, Guitar/Bass octave, volume & fadeout" started.
+◇ Test "Reclassified single-scale blues phrases contain no major-3rd or major-6th clashes" started.
+◇ Test "BackingAudioEngine keeps both sourceNode and keyboardSampler connected through subMixer" started.
+◇ Test "E01 & E02: All 6 PracticeModes map to Focus layouts, KeyboardCommandRouter enforces IME/text/repeat/inactive guards" started.
+◇ Test "Wave C: Guide Tone Routes in G Major II-V-I produce classic C->C->B and G->F#->F# across all 12 keys" started.
+◇ Test "Bass walking respects m7b5/dim7 flat-5 and approaches next bar chromatically on beat 4" started.
+◇ Test "Wave C: TargetTimingMode gates visibility strictly from audio engine beatIndex" started.
+◇ Test "F5-04: Stale 15s checkpoint NEVER overwrites finalized 1800s session with rating/memo/segments even if checkpoint deletion fails" started.
+◇ Test "Wave D.3: AutoDifficultyTracker steps BPM/Hint/Key strictly on loop intervals and respects 40..300 BPM bounds" started.
+◇ Test "Hide non-roots mode only returns root markers" started.
+◇ Test "LickLibrary resolves rests, ghost notes, half-step bends, and bass slap tokens" started.
+◇ Test "New pro chord progressions generate expected harmonic bars" started.
+◇ Test "Organ close-voicing voice leading stays in midrange and moves smoothly across II-V-I" started.
+◇ Test "F4-01 & F4-11: History store distinguishes all 7 load states, NEVER overwrites corrupt/unreadable/unsupported files, and creates generational backups" started.
+◇ Test "Cross-scale strict filter searches all instrument phrases while prioritizing primary scale" started.
+◇ Test "FIX-05: Monotonic PracticeRoutineRunner auto-advances 5/15/30 min presets, ignores pause/skip time, and resists wall-clock jumps" started.
+◇ Test "F5-01, F5-02, F5-03 & F5-05: 3-step segment recorder handles 30m 3-mode, 12-key x 60s, sub-0.5s rapid switches, pause/resume (60+120+60) & in-progress checkpoints" started.
+◇ Test "FIX-08: Arbitrary start/end bar loops (3-7, 4-6, 8-11, 12-only) wrap accurately and manual bar jumps NEVER miscount as loop wrap" started.
+◇ Test "FIX-02 & FIX-03: PolyphonicDemoVoiceBank preserves double-stops, rests, <=1 sample sync error across 40..300 BPM, and ZERO PLAY spillover" started.
+◇ Test "F4-03 & F4-06: Self-rating (set/change/clear to nil), memo CRUD & 13-field PracticeResumeSnapshot persist & reload accurately" started.
+◇ Test "A minor pentatonic contains A, C, D, E, G" started.
+◇ Test "F4-08: Real BackingAudioEngine + SynthRenderState + CallAndResponseAudioCoordinator product-path integration (zero duplicate starts, cancel, pause/resume, BPM change, arbitrary loop)" started.
+◇ Test "FretRangeOption adapts cleanly across 1280/Inspector/1440/1470/1920 widths" started.
+◇ Test "Wave D.1: MemoryTrainingTracker steps down Lv.1 -> Lv.5 strictly on bar boundaries" started.
+◇ Test "FIX-06: PracticeRoutine supports add/delete/reorder/rename/duplicate, Codable round-trip, and exact totalMinutes" started.
+◇ Test "Wave D.1: StructuredPracticeTask generates complete actionable tasks for all 6 modes" started.
+◇ Test "G6-04: Audio-applied monotonic timestamp locks PracticeSegment boundary under 120ms & 500ms UI lag" started.
+◇ Test "Wave C: ChordComparison accurately extracts common, new, and current-only tones with enharmonic spelling" started.
+◇ Test "PitchClass transposition wraps cleanly across octaves" started.
+◇ Test "Wave D.1: CallAndResponseEngine transitions CountIn -> Listen -> Play -> Rest -> Repeat -> Completed strictly on bar boundaries" started.
+◇ Test "Wave B: ChordToneDegreeFilter, MemoryHintLevel, and Next-Chord 3rd Target Preview work accurately" started.
+◇ Test "Wave D.2: ConstraintEvaluator combines multiple constraints and detects 0-candidate conflicts" started.
+◇ Test "F01: Isolated 120-session synthetic suite verifies aggregations, midnight/month/year/timezone boundaries, crash recovery, dedup, nil rating & CSV/JSON round-trip" started.
+◇ Test "Wave C.1: Arbitrary bar-range loop wraps accurately on 12-bar blues (9-12 turnaround, 1-bar, full)" started.
+◇ Test "Long-bar PhraseRecord (6/8/12 bars) and chordProgression transpose across all 12 keys" started.
+◇ Test "Every scale provides non-empty recommendedOverlays excluding itself" started.
+◇ Test "FIX-01: Instrument.referenceRootMidi matches PitchClass across all 12 keys x 2 instruments with exact frequency & octave" started.
+◇ Test "FIX-04: All 8 Rhythm exercises produce exact onsetBeats, leading silence on offbeats (0.5/1.5/2.5/3.5), and match visualGrid" started.
+◇ Test "Wave G.1 & G08/G09/G07: 8 genres x 3 distinct patterns (24) + 48 fills, Tap Tempo, Swing no-double-swing & AutoFill modes" started.
+◇ Test "PositionBox clamps and shifts within 0...22 frets" started.
+◇ Test "Wave D.3: KeyCycleEngine cycles all 12 keys cleanly across Half-Step, 4ths, 5ths, and Custom patterns" started.
+◇ Test "Organ and bass MIDI voicings sit in clearly audible frequency ranges" started.
+◇ Test "F4-04: Segment-based aggregation accurately splits 30m 3-mode session, 12-key x 1m session, and midnight-crossing intervals" started.
+◇ Test "V7 bar override switches active scale to E altered on E7 bar" started.
+◇ Test "Wave C: Exact chord tones respect m7, m7b5, dim7, and never fabricate 7th on 6th chords" started.
+◇ Test "F4-07: Independent RFC 4180 CSV parser verifies every column, Japanese/multiline/quotes/emoji/formula-guard & nil fields" started.
+◇ Test "PositionBox transposes automatically on key change with octave wrap and 0...22 bounds" started.
+◇ Test "Wave B: All 6 PracticeModes and 6 Quick Start presets are complete and generate Japanese coaching prompts" started.
+◇ Test "Wave C: ApproachNoteEngine marks chromatic approaches outside scale accurately" started.
+◇ Test "Wave D.3: PracticeRoutines provide 5/15/30 min editable menus with pause/skip/summary flow" started.
+◇ Test "G6-01: Complete 504-case audio matrix (24 patterns x 7 BPMs x [Base, Fill1, Fill2], 4 full bars each, pre/post-limiter peaks, zero NaN/Inf)" started.
+◇ Test "PhraseDatabase loads 1000+ phrases with zero duplicates and valid 0..22 TABs across all 12 keys" started.
+◇ Test "F4-02 & F4-11: Checkpoint is NEVER deleted when save fails, and survives re-crash until verified reload succeeds" started.
+◇ Test "All ProgressionTypes produce valid current and next chord pairs across all 12 keys" started.
+◇ Test "Guitar (6-string) and Bass (4-string) map all 0...22 frets accurately" started.
+◇ Test "ClickPattern gates beats accurately for allBeats, backbeat24, and gapBar4" started.
+◇ Test "Roman degree symbols format minor blues bars accurately" started.
+◇ Test "D5-03: Exact phase-transition timestamps prevent 0.5s tick drift and preserve fractional stop times" started.
+◇ Test "Resolved lick step coordinates sync accurately with fretboard pitch classes" started.
+◇ Test "FIX-07: PracticeRoutineSummary keeps selfRating nil by default, zero 0.1-min floor, and exact phase-time breakdown" started.
+◇ Test "Upper-structure triads stay 3-note triads even in tetrad mode and fifthUp over maj7 avoids 4th" started.
+➜ Test "F5-08 / F6-02: Real-time wall-clock 5m/15m/30m endurance suite (WALL_CLOCK_OFFLINE_RENDER)" skipped.
+◇ Test "Guitar and bass open string tuning maps fret pitches accurately" started.
+◇ Test "G6-03: Count-In OFF / 1-bar / 2-bar complete sync (drums/bass/keys silent, progression held, independent COUNT IN time, no C&R double count-in)" started.
+◇ Test "Wave G.2–G.5 (G05/G06/G13/G14): Bar-boundary pattern switch, Fill 1/2 lifecycle, all 24 patterns x 48 fills audio quality (40..300 BPM, zero clipping) & history persistence" started.
+◇ Test "1625 Major in A produces Amaj7, F#m7, Bm7, E7" started.
+◇ Test "3rd up superimposition over Am7 yields Cmaj7 chord tones (C, E, G, B)" started.
+◇ Test "LickPreviewPlayer auto-tempo-up ramps +5 BPM every 2 loops and clamps at maxBPM" started.
+◇ Test "Rootless 9th chord voicings stay within MIDI 55...79 and omit the root pitch class" started.
+◇ Test "G6-05: 24 unique base patterns + 48 unique fills duplication audit (zero duplicates) & 24 WAV audition export" started.
+◇ Test "All 7 BackingStyle presets generate valid 16-step groove patterns" started.
+◇ Test "Microtiming bounds stay natural for regular grooves and laid-back (+10..14ms) for Lo-Fi snare" started.
+◇ Test "F6-01: Start UUID == Checkpoint UUID == Finalized UUID == Reloaded UUID across normal/early/retry & stale checkpoint recovery" started.
+◇ Test "G6-02: Fill-before-pattern-change ordering & all 10 queue/cancel/re-queue/auto-fill/loop edge scenarios" started.
+◇ Test "Multi-box union repositioning places every note inside at least one active box without string collisions" started.
+◇ Test "ImprovAdvisor highlights missing chord tones and scale characteristic notes" started.
+◇ Test "D5-01 & D5-02: Product-path C&R coordinator guarantees single LISTEN start, <=1 sample sync across 40..300 BPM, 10+ cycles, UI lag, BPM change & arbitrary loop" started.
+◇ Test "Constrained PositionBox auto-repositioning keeps all notes in box without double-stop string collisions" started.
+◇ Test "Wave C: VoiceLeading handles octave boundaries, identical chords, out-of-box flagging, and ranking" started.
+◇ Test "ResolvedLickNote separates pure fret text from structured vector techniques" started.
+◇ Test "Wave D.2: All 8 RhythmTraining exercises and 5 CallAndResponse types have valid grids and grooves" started.
+◇ Test "GrooveFeel shuffle ratios sum to 1 beat and scales map to compatible chords" started.
+◇ Test "Dominant scale degree labels follow standard jazz notation" started.
+◇ Test "4th-bar drum fill-in and next-bar beat-1 crash trigger accurately" started.
+✔ Test "Bass walking respects m7b5/dim7 flat-5 and approaches next bar chromatically on beat 4" passed after 0.034 seconds.
+✔ Test "Wave C: TargetTimingMode gates visibility strictly from audio engine beatIndex" passed after 0.038 seconds.
+✔ Test "Wave D.3: AutoDifficultyTracker steps BPM/Hint/Key strictly on loop intervals and respects 40..300 BPM bounds" passed after 0.038 seconds.
+✔ Test "E01 & E02: All 6 PracticeModes map to Focus layouts, KeyboardCommandRouter enforces IME/text/repeat/inactive guards" passed after 0.038 seconds.
+✔ Test "Hide non-roots mode only returns root markers" passed after 0.038 seconds.
+✔ Test "New pro chord progressions generate expected harmonic bars" passed after 0.038 seconds.
+✔ Test "Organ close-voicing voice leading stays in midrange and moves smoothly across II-V-I" passed after 0.038 seconds.
+✔ Test "LickLibrary resolves rests, ghost notes, half-step bends, and bass slap tokens" passed after 0.038 seconds.
+✔ Test "FIX-05: Monotonic PracticeRoutineRunner auto-advances 5/15/30 min presets, ignores pause/skip time, and resists wall-clock jumps" passed after 0.039 seconds.
+✔ Test "F5-01, F5-02, F5-03 & F5-05: 3-step segment recorder handles 30m 3-mode, 12-key x 60s, sub-0.5s rapid switches, pause/resume (60+120+60) & in-progress checkpoints" passed after 0.039 seconds.
+✔ Test "FIX-08: Arbitrary start/end bar loops (3-7, 4-6, 8-11, 12-only) wrap accurately and manual bar jumps NEVER miscount as loop wrap" passed after 0.048 seconds.
+✔ Test "F5-04: Stale 15s checkpoint NEVER overwrites finalized 1800s session with rating/memo/segments even if checkpoint deletion fails" passed after 0.048 seconds.
+✔ Test "A minor pentatonic contains A, C, D, E, G" passed after 0.049 seconds.
+✔ Test "Wave C.1: TargetNotePreviewPlayer offline render verifies exact MIDI frequency, Guitar/Bass octave, volume & fadeout" passed after 0.049 seconds.
+✔ Test "F4-03 & F4-06: Self-rating (set/change/clear to nil), memo CRUD & 13-field PracticeResumeSnapshot persist & reload accurately" passed after 0.050 seconds.
+✔ Test "FretRangeOption adapts cleanly across 1280/Inspector/1440/1470/1920 widths" passed after 0.050 seconds.
+✔ Test "Wave D.1: MemoryTrainingTracker steps down Lv.1 -> Lv.5 strictly on bar boundaries" passed after 0.294 seconds.
+✔ Test "FIX-06: PracticeRoutine supports add/delete/reorder/rename/duplicate, Codable round-trip, and exact totalMinutes" passed after 2.143 seconds.
+✔ Test "Wave D.1: StructuredPracticeTask generates complete actionable tasks for all 6 modes" passed after 2.143 seconds.
+✔ Test "G6-04: Audio-applied monotonic timestamp locks PracticeSegment boundary under 120ms & 500ms UI lag" passed after 2.143 seconds.
+✔ Test "Wave C: ChordComparison accurately extracts common, new, and current-only tones with enharmonic spelling" passed after 2.143 seconds.
+✔ Test "Wave C: Guide Tone Routes in G Major II-V-I produce classic C->C->B and G->F#->F# across all 12 keys" passed after 2.143 seconds.
+✔ Test "PitchClass transposition wraps cleanly across octaves" passed after 2.142 seconds.
+✔ Test "Wave D.1: CallAndResponseEngine transitions CountIn -> Listen -> Play -> Rest -> Repeat -> Completed strictly on bar boundaries" passed after 2.142 seconds.
+✔ Test "Wave B: ChordToneDegreeFilter, MemoryHintLevel, and Next-Chord 3rd Target Preview work accurately" passed after 2.142 seconds.
+✔ Test "Wave D.2: ConstraintEvaluator combines multiple constraints and detects 0-candidate conflicts" passed after 2.142 seconds.
+✔ Test "Wave C.1: Arbitrary bar-range loop wraps accurately on 12-bar blues (9-12 turnaround, 1-bar, full)" passed after 2.139 seconds.
+✔ Test "Long-bar PhraseRecord (6/8/12 bars) and chordProgression transpose across all 12 keys" passed after 2.133 seconds.
+✔ Test "Every scale provides non-empty recommendedOverlays excluding itself" passed after 2.133 seconds.
+✔ Test "F4-01 & F4-11: History store distinguishes all 7 load states, NEVER overwrites corrupt/unreadable/unsupported files, and creates generational backups" passed after 2.143 seconds.
+✔ Test "FIX-01: Instrument.referenceRootMidi matches PitchClass across all 12 keys x 2 instruments with exact frequency & octave" passed after 2.133 seconds.
+✔ Test "Wave G.1 & G08/G09/G07: 8 genres x 3 distinct patterns (24) + 48 fills, Tap Tempo, Swing no-double-swing & AutoFill modes" passed after 2.132 seconds.
+✔ Test "PositionBox clamps and shifts within 0...22 frets" passed after 2.132 seconds.
+✔ Test "Wave D.3: KeyCycleEngine cycles all 12 keys cleanly across Half-Step, 4ths, 5ths, and Custom patterns" passed after 2.114 seconds.
+✔ Test "Organ and bass MIDI voicings sit in clearly audible frequency ranges" passed after 2.114 seconds.
+✔ Test "F4-04: Segment-based aggregation accurately splits 30m 3-mode session, 12-key x 1m session, and midnight-crossing intervals" passed after 2.114 seconds.
+✔ Test "V7 bar override switches active scale to E altered on E7 bar" passed after 2.112 seconds.
+✔ Test "Wave C: Exact chord tones respect m7, m7b5, dim7, and never fabricate 7th on 6th chords" passed after 2.112 seconds.
+✔ Test "F4-07: Independent RFC 4180 CSV parser verifies every column, Japanese/multiline/quotes/emoji/formula-guard & nil fields" passed after 2.112 seconds.
+✔ Test "PositionBox transposes automatically on key change with octave wrap and 0...22 bounds" passed after 2.112 seconds.
+✔ Test "Wave B: All 6 PracticeModes and 6 Quick Start presets are complete and generate Japanese coaching prompts" passed after 2.112 seconds.
+✔ Test "Wave C: ApproachNoteEngine marks chromatic approaches outside scale accurately" passed after 2.112 seconds.
+✔ Test "Wave D.3: PracticeRoutines provide 5/15/30 min editable menus with pause/skip/summary flow" passed after 2.112 seconds.
+✔ Test "Reclassified single-scale blues phrases contain no major-3rd or major-6th clashes" passed after 2.144 seconds.
+✔ Test "FIX-04: All 8 Rhythm exercises produce exact onsetBeats, leading silence on offbeats (0.5/1.5/2.5/3.5), and match visualGrid" passed after 2.133 seconds.
+✔ Test "Cross-scale strict filter searches all instrument phrases while prioritizing primary scale" passed after 2.144 seconds.
+✔ Test "All ProgressionTypes produce valid current and next chord pairs across all 12 keys" passed after 2.112 seconds.
+✔ Test "Guitar (6-string) and Bass (4-string) map all 0...22 frets accurately" passed after 2.112 seconds.
+✔ Test "ClickPattern gates beats accurately for allBeats, backbeat24, and gapBar4" passed after 2.112 seconds.
+✔ Test "Roman degree symbols format minor blues bars accurately" passed after 2.112 seconds.
+✔ Test "D5-03: Exact phase-transition timestamps prevent 0.5s tick drift and preserve fractional stop times" passed after 2.111 seconds.
+✔ Test "Resolved lick step coordinates sync accurately with fretboard pitch classes" passed after 2.111 seconds.
+✔ Test "FIX-07: PracticeRoutineSummary keeps selfRating nil by default, zero 0.1-min floor, and exact phase-time breakdown" passed after 2.111 seconds.
+✔ Test "Upper-structure triads stay 3-note triads even in tetrad mode and fifthUp over maj7 avoids 4th" passed after 2.111 seconds.
+✔ Test "Guitar and bass open string tuning maps fret pitches accurately" passed after 2.111 seconds.
+✔ Test "F4-02 & F4-11: Checkpoint is NEVER deleted when save fails, and survives re-crash until verified reload succeeds" passed after 2.112 seconds.
+✔ Test "BackingAudioEngine keeps both sourceNode and keyboardSampler connected through subMixer" passed after 2.144 seconds.
+✔ Test "1625 Major in A produces Amaj7, F#m7, Bm7, E7" passed after 2.111 seconds.
+✔ Test "3rd up superimposition over Am7 yields Cmaj7 chord tones (C, E, G, B)" passed after 2.111 seconds.
+✔ Test "LickPreviewPlayer auto-tempo-up ramps +5 BPM every 2 loops and clamps at maxBPM" passed after 2.111 seconds.
+✔ Test "Rootless 9th chord voicings stay within MIDI 55...79 and omit the root pitch class" passed after 2.111 seconds.
+✔ Test "G6-05: 24 unique base patterns + 48 unique fills duplication audit (zero duplicates) & 24 WAV audition export" passed after 2.111 seconds.
+✔ Test "All 7 BackingStyle presets generate valid 16-step groove patterns" passed after 2.111 seconds.
+✔ Test "Microtiming bounds stay natural for regular grooves and laid-back (+10..14ms) for Lo-Fi snare" passed after 2.111 seconds.
+✔ Test "F6-01: Start UUID == Checkpoint UUID == Finalized UUID == Reloaded UUID across normal/early/retry & stale checkpoint recovery" passed after 2.111 seconds.
+✔ Test "F4-08: Real BackingAudioEngine + SynthRenderState + CallAndResponseAudioCoordinator product-path integration (zero duplicate starts, cancel, pause/resume, BPM change, arbitrary loop)" passed after 2.144 seconds.
+✔ Test "Multi-box union repositioning places every note inside at least one active box without string collisions" passed after 2.111 seconds.
+✔ Test "ImprovAdvisor highlights missing chord tones and scale characteristic notes" passed after 2.111 seconds.
+✔ Test "F01: Isolated 120-session synthetic suite verifies aggregations, midnight/month/year/timezone boundaries, crash recovery, dedup, nil rating & CSV/JSON round-trip" passed after 2.143 seconds.
+✔ Test "Constrained PositionBox auto-repositioning keeps all notes in box without double-stop string collisions" passed after 2.111 seconds.
+✔ Test "Wave C: VoiceLeading handles octave boundaries, identical chords, out-of-box flagging, and ranking" passed after 2.111 seconds.
+✔ Test "ResolvedLickNote separates pure fret text from structured vector techniques" passed after 2.111 seconds.
+✔ Test "Wave D.2: All 8 RhythmTraining exercises and 5 CallAndResponse types have valid grids and grooves" passed after 2.111 seconds.
+✔ Test "GrooveFeel shuffle ratios sum to 1 beat and scales map to compatible chords" passed after 2.111 seconds.
+✔ Test "Dominant scale degree labels follow standard jazz notation" passed after 2.111 seconds.
+✔ Test "4th-bar drum fill-in and next-bar beat-1 crash trigger accurately" passed after 2.111 seconds.
+✔ Test "Wave G.2–G.5 (G05/G06/G13/G14): Bar-boundary pattern switch, Fill 1/2 lifecycle, all 24 patterns x 48 fills audio quality (40..300 BPM, zero clipping) & history persistence" passed after 2.762 seconds.
+✔ Test "G6-03: Count-In OFF / 1-bar / 2-bar complete sync (drums/bass/keys silent, progression held, independent COUNT IN time, no C&R double count-in)" passed after 3.430 seconds.
+✔ Test "FIX-02 & FIX-03: PolyphonicDemoVoiceBank preserves double-stops, rests, <=1 sample sync error across 40..300 BPM, and ZERO PLAY spillover" passed after 4.739 seconds.
+✔ Test "G6-02: Fill-before-pattern-change ordering & all 10 queue/cancel/re-queue/auto-fill/loop edge scenarios" passed after 4.880 seconds.
+✔ Test "PhraseDatabase loads 1000+ phrases with zero duplicates and valid 0..22 TABs across all 12 keys" passed after 7.835 seconds.
+✔ Test "D5-01 & D5-02: Product-path C&R coordinator guarantees single LISTEN start, <=1 sample sync across 40..300 BPM, 10+ cycles, UI lag, BPM change & arbitrary loop" passed after 100.630 seconds.
+✔ Test "G6-01: Complete 504-case audio matrix (24 patterns x 7 BPMs x [Base, Fill1, Fill2], 4 full bars each, pre/post-limiter peaks, zero NaN/Inf)" passed after 117.228 seconds.
+✔ Suite "Music Theory Tests" passed after 117.260 seconds.
+✔ Test run with 84 tests in 1 suite passed after 117.260 seconds.

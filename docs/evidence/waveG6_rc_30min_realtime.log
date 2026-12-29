@@ -1,0 +1,58 @@
+=== FretBox Wave G.6 (G6-08) 30-Minute Real Release RC Endurance Log ===
+Category: RELEASE_RC_REALTIME (Real CoreAudio playback, system volume untouched)
+AppBundle: /Users/naoki/.gemini/antigravity/scratch/FretBox/dist/FretBox-RC.app
+GitCommit: 2ca3026
+IsolatedHistoryDir: /tmp/fretbox_g6_rc30m_1798577469
+StartWallUTC: 2026-12-29T20:51:10Z
+LaunchedPID: 63395
+[2026-12-29T20:51:13Z] PLAYBACK_STARTED (Space)
+[2026-12-29T20:52:13Z] min=1/30 alive=true cpu=4.0% rss=135.86MB checkpoint=true
+[2026-12-29T20:53:14Z] min=2/30 alive=true cpu=4.8% rss=135.38MB checkpoint=true
+[2026-12-29T20:54:14Z] min=3/30 alive=true cpu=4.2% rss=129.98MB checkpoint=true
+[2026-12-29T20:55:14Z] min=4/30 alive=true cpu=3.6% rss=130.00MB checkpoint=true
+[2026-12-29T20:56:14Z] min=5/30 alive=true cpu=2.8% rss=112.72MB checkpoint=true
+[2026-12-29T20:56:14Z] LIVE_INTERACTION: key_transpose_up (]) at min=5
+[2026-12-29T20:57:14Z] min=6/30 alive=true cpu=4.6% rss=115.75MB checkpoint=true
+[2026-12-29T20:58:14Z] min=7/30 alive=true cpu=3.0% rss=102.55MB checkpoint=true
+[2026-12-29T20:59:14Z] min=8/30 alive=true cpu=4.8% rss=97.55MB checkpoint=true
+[2026-12-29T21:00:14Z] min=9/30 alive=true cpu=4.2% rss=94.59MB checkpoint=true
+[2026-12-29T21:01:14Z] min=10/30 alive=true cpu=6.7% rss=97.56MB checkpoint=true
+[2026-12-29T21:01:15Z] LIVE_INTERACTION: key_transpose_up (]) at min=10
+[2026-12-29T21:02:15Z] min=11/30 alive=true cpu=3.1% rss=85.95MB checkpoint=true
+[2026-12-29T21:03:15Z] min=12/30 alive=true cpu=1.8% rss=81.48MB checkpoint=true
+[2026-12-29T21:04:15Z] min=13/30 alive=true cpu=2.4% rss=83.08MB checkpoint=true
+[2026-12-29T21:05:15Z] min=14/30 alive=true cpu=5.8% rss=79.11MB checkpoint=true
+[2026-12-29T21:06:15Z] min=15/30 alive=true cpu=4.9% rss=67.80MB checkpoint=true
+[2026-12-29T21:06:16Z] LIVE_INTERACTION: key_transpose_up (]) at min=15
+[2026-12-29T21:07:16Z] min=16/30 alive=true cpu=13.9% rss=67.67MB checkpoint=true
+[2026-12-29T21:08:16Z] min=17/30 alive=true cpu=12.0% rss=69.34MB checkpoint=true
+[2026-12-29T21:09:16Z] min=18/30 alive=true cpu=9.6% rss=68.53MB checkpoint=true
+[2026-12-29T21:10:16Z] min=19/30 alive=true cpu=5.8% rss=68.02MB checkpoint=true
+[2026-12-29T21:11:16Z] min=20/30 alive=true cpu=6.8% rss=67.56MB checkpoint=true
+[2026-12-29T21:11:22Z] LIVE_INTERACTION: key_transpose_up (]) at min=20
+[2026-12-29T21:12:22Z] min=21/30 alive=true cpu=3.7% rss=67.62MB checkpoint=true
+[2026-12-29T21:13:22Z] min=22/30 alive=true cpu=6.1% rss=68.47MB checkpoint=true
+[2026-12-29T21:14:22Z] min=23/30 alive=true cpu=4.4% rss=68.09MB checkpoint=true
+[2026-12-29T21:15:22Z] min=24/30 alive=true cpu=6.7% rss=67.39MB checkpoint=true
+[2026-12-29T21:16:22Z] min=25/30 alive=true cpu=6.2% rss=65.97MB checkpoint=true
+[2026-12-29T21:16:22Z] LIVE_INTERACTION: key_transpose_up (]) at min=25
+[2026-12-29T21:17:22Z] min=26/30 alive=true cpu=3.8% rss=61.66MB checkpoint=true
+[2026-12-29T21:18:22Z] min=27/30 alive=true cpu=1.9% rss=63.56MB checkpoint=true
+[2026-12-29T21:19:22Z] min=28/30 alive=true cpu=2.2% rss=61.27MB checkpoint=true
+[2026-12-29T21:20:23Z] min=29/30 alive=true cpu=1.8% rss=61.50MB checkpoint=true
+[2026-12-29T21:21:23Z] min=30/30 alive=true cpu=1.6% rss=62.36MB checkpoint=true
+[2026-12-29T21:21:26Z] PLAYBACK_STOPPED (Space)
+HistoryFileExists: true
+SavedSessionsCount: 1
+SessionID: 514CB775-0974-4F4D-B62A-98D4B9D9AABE
+ActiveSessionSeconds: 1809.6935268749949
+TotalElapsedSeconds: 1809.6935268749949
+SegmentsCount: 1, SegmentSumSeconds: 1809.69
+CompletionStatus: completed
+EndWallUTC: 2026-12-29T21:21:26Z
+WallElapsedSeconds: 1816
+PeakCPU_Percent: 13.9
+PeakRSS_MB: 135.86
+CheckpointClearedAfterStop: true
+Crashed: false
+RESULT: PASS
