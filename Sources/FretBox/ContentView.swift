@@ -206,6 +206,11 @@ struct ContentView: View {
                     // Wave B04: Prominent Practice Mode Selector + Quick Start
                     PracticeModeBarView(state: state)
 
+                    // Wave D09: High-contrast 1m-legible Live Practice Status Banner (shown only during active C&R / Routine / Auto-Step)
+                    if state.callAndResponseEnabled || state.activeRoutineRunner != nil || state.autoDifficultyConfig.isEnabled {
+                        livePracticeStatusBanner
+                    }
+
                     // Region 2: Session Bar (hidden in Memory Training to reduce theory clutter per B05)
                     if state.practiceMode != .memoryTraining {
                         SessionBarView(state: state)
@@ -268,6 +273,74 @@ struct ContentView: View {
                 sections: $state.settings.sectionOrder,
                 draggingSection: $draggingSection
             )
+        )
+    }
+
+    // MARK: - Wave D09: 1m-Legible Live Practice Status Banner (LISTEN / PLAY / REST / NEXT / BPM / Hint)
+
+    private var livePracticeStatusBanner: some View {
+        let phase = state.callAndResponseEngine.phase
+        let isPlay = (phase == .play)
+        let isListen = (phase == .listen)
+        let badgeColor: Color = isPlay ? theme.accentMint : (isListen ? theme.targetGold : theme.secondaryText)
+        let remainingBeats = state.isPlaying && state.currentBeatIndex >= 0 ? (4 - state.currentBeatIndex) : 4
+
+        return HStack(spacing: DS.Spacing.md) {
+            if state.callAndResponseEnabled {
+                HStack(spacing: 6) {
+                    Image(systemName: isPlay ? "guitars.fill" : (isListen ? "ear.fill" : "pause.circle.fill"))
+                        .font(.system(size: 13 * textScale, weight: .bold))
+                    Text(phase.badgeText)
+                        .font(.system(size: 14 * textScale, weight: .heavy, design: .rounded))
+                }
+                .padding(.horizontal, 10)
+                .padding(.vertical, 4)
+                .background(RoundedRectangle(cornerRadius: DS.Radius.xs).fill(badgeColor.opacity(0.22)).overlay(RoundedRectangle(cornerRadius: DS.Radius.xs).stroke(badgeColor, lineWidth: 1.6)))
+                .foregroundStyle(badgeColor)
+
+                Text("残 \(state.callAndResponseEngine.barsRemainingInPhase)小節・\(remainingBeats)拍  |  \(state.callAndResponseEngine.currentCycle)周目  |  NEXT: \(state.callAndResponseEngine.nextPhaseLabel(config: state.callAndResponseConfig))")
+                    .font(DS.Typography.mono(textScale, size: 11.5, weight: .bold))
+                    .foregroundStyle(theme.primaryText)
+            }
+
+            if let runner = state.activeRoutineRunner, let block = runner.currentBlock {
+                HStack(spacing: 6) {
+                    Image(systemName: "list.bullet.clipboard.fill")
+                        .foregroundStyle(theme.accentMint)
+                    Text("\(runner.routine.name): \(block.title)")
+                        .font(DS.Typography.label(textScale, weight: .bold))
+                        .foregroundStyle(theme.accentMint)
+                    if let next = runner.nextBlock {
+                        Text("→ NEXT: \(next.title)")
+                            .font(DS.Typography.caption(textScale, weight: .semibold))
+                            .foregroundStyle(theme.secondaryText)
+                    }
+                }
+            }
+
+            if state.autoDifficultyConfig.isEnabled {
+                Text("自動ステップON（\(state.autoDifficultyConfig.loopsPerStep)周ごと）")
+                    .font(DS.Typography.caption(textScale, weight: .bold))
+                    .foregroundStyle(theme.targetGold)
+            }
+
+            Spacer()
+
+            Text("\(state.settings.bpm) BPM  ・  \(state.memoryHintLevel.shortLabel)")
+                .font(DS.Typography.mono(textScale, size: 11, weight: .semibold))
+                .foregroundStyle(theme.secondaryText)
+
+            if state.activeRoutineRunner != nil {
+                Button("スキップ") { state.skipRoutineBlock() }
+                    .font(DS.Typography.caption(textScale, weight: .bold))
+            }
+        }
+        .padding(.horizontal, DS.Spacing.md)
+        .padding(.vertical, 6)
+        .background(
+            RoundedRectangle(cornerRadius: DS.Radius.sm)
+                .fill(theme.elevatedBackground)
+                .overlay(RoundedRectangle(cornerRadius: DS.Radius.sm).stroke(badgeColor.opacity(0.55), lineWidth: 1.4))
         )
     }
 

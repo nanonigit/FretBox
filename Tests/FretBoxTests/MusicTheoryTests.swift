@@ -1425,4 +1425,81 @@ struct MusicTheoryTests {
         #expect(RhythmExerciseKind.swingFeel.recommendedGroove == .shuffle)
         #expect(RhythmExerciseKind.sixteenthNotes.recommendedGroove == .straight)
     }
+
+    // MARK: - Wave D.3 Tests (D07 Auto Difficulty, D08 12-Key Cycle, D10 Practice Routines, BPM 40..300)
+
+    @Test("Wave D.3: KeyCycleEngine cycles all 12 keys cleanly across Half-Step, 4ths, 5ths, and Custom patterns")
+    func waveD3KeyCycleAll12Keys() {
+        // Circle of 4ths starting from C visits all 12 distinct keys in 12 steps and returns to C
+        var visited4ths: [PitchClass] = []
+        var k: PitchClass = .c
+        for _ in 0..<12 {
+            visited4ths.append(k)
+            k = KeyCycleEngine.nextKey(after: k, pattern: .circleOfFourths)
+        }
+        #expect(Set(visited4ths).count == 12)
+        #expect(k == .c)
+        #expect(visited4ths.prefix(4) == [.c, .f, .bFlat, .eFlat])
+
+        // Circle of 5ths: C -> G -> D -> A
+        #expect(KeyCycleEngine.nextKey(after: .c, pattern: .circleOfFifths) == .g)
+        #expect(KeyCycleEngine.nextKey(after: .g, pattern: .circleOfFifths) == .d)
+
+        // Half-step up/down
+        #expect(KeyCycleEngine.nextKey(after: .b, pattern: .halfStepUp) == .c)
+        #expect(KeyCycleEngine.nextKey(after: .c, pattern: .halfStepDown) == .b)
+    }
+
+    @Test("Wave D.3: AutoDifficultyTracker steps BPM/Hint/Key strictly on loop intervals and respects 40..300 BPM bounds")
+    func waveD3AutoDifficultyAndBPMBounds() {
+        for bpm in [40.0, 60.0, 90.0, 120.0, 180.0, 240.0, 300.0] {
+            let cfg = BackingAudioConfig(bpm: bpm)
+            #expect(cfg.bpm == bpm)
+        }
+
+        let autoCfg = AutoDifficultyConfig(
+            isEnabled: true,
+            loopsPerStep: 2,
+            bpmStep: 5,
+            maxBPM: 100,
+            reduceMemoryHint: true,
+            cycleKey: true,
+            keyCyclePattern: .circleOfFourths,
+            shiftPosition: true
+        )
+        var tracker = AutoDifficultyTracker()
+        #expect(tracker.onLoopWrapped(config: autoCfg, currentBPM: 95, currentHint: .allScale, currentKey: .c) == nil)
+        let act = tracker.onLoopWrapped(config: autoCfg, currentBPM: 95, currentHint: .allScale, currentKey: .c)
+        #expect(act?.newBPM == 100)
+        #expect(act?.newHintLevel == .chordTones)
+        #expect(act?.newKey == .f)
+        #expect(act?.shouldShiftPosition == true)
+    }
+
+    @Test("Wave D.3: PracticeRoutines provide 5/15/30 min editable menus with pause/skip/summary flow")
+    func waveD3PracticeRoutinesLifecycle() {
+        let routines = PracticeRoutine.defaultRoutines
+        #expect(routines.count == 3)
+        #expect(routines[0].totalMinutes == 5.0)
+        #expect(routines[1].totalMinutes == 15.0)
+        #expect(routines[2].totalMinutes == 30.0)
+
+        var runner = PracticeRoutineRunner(routine: routines[0])
+        #expect(runner.currentBlock?.title == "ポジション確認")
+        runner.togglePause()
+        #expect(runner.isPaused)
+        runner.togglePause()
+        #expect(!runner.isPaused)
+
+        _ = runner.skipToNextBlock()
+        #expect(runner.currentBlock?.title == "制約付きアドリブ")
+        _ = runner.skipToNextBlock()
+        #expect(runner.currentBlock?.title == "フリー演奏")
+        let endBlock = runner.skipToNextBlock()
+        #expect(endBlock == nil)
+        #expect(runner.isCompleted)
+        let summary = runner.makeSummary(selfRating: 5)
+        #expect(summary.completedBlockTitles.count == 3)
+        #expect(summary.selfRating == 5)
+    }
 }

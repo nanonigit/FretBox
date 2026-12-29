@@ -190,6 +190,12 @@ final class AppState {
     var activeConstraints: Set<ImprovConstraint> = []
     var constraintAllowedStrings: Set<Int> = [0, 1, 2]
     var selectedRhythmExercise: RhythmExerciseKind = .eighthNotes
+    var autoDifficultyConfig: AutoDifficultyConfig = AutoDifficultyConfig()
+    var autoDifficultyTracker: AutoDifficultyTracker = AutoDifficultyTracker()
+    var practiceRoutines: [PracticeRoutine] = PracticeRoutine.defaultRoutines
+    var activeRoutineRunner: PracticeRoutineRunner? = nil
+    var lastRoutineSummary: PracticeRoutineSummary? = nil
+    var showRoutinePopover: Bool = false
     var freeImprovShowTab: Bool = false
     var positionZoomEnabled: Bool = false
     var targetSelectionRule: TargetSelectionRule = .voiceLeading {
@@ -448,6 +454,18 @@ final class AppState {
         if ProcessInfo.processInfo.arguments.contains("--verify-zoom") {
             self.positionZoomEnabled = true
         }
+        if ProcessInfo.processInfo.arguments.contains("--verify-cr") {
+            self.practiceMode = .phraseTraining
+            self.callAndResponseEnabled = true
+            _ = self.callAndResponseEngine.start(config: self.callAndResponseConfig)
+        }
+        if ProcessInfo.processInfo.arguments.contains("--verify-routine") {
+            self.showRoutinePopover = true
+        }
+        if ProcessInfo.processInfo.arguments.contains("--verify-constraints") {
+            self.practiceMode = .freeImprov
+            self.activeConstraints = [.noRoot, .guideTonesOnly]
+        }
         if let subIdx = ProcessInfo.processInfo.arguments.firstIndex(of: "--verify-cc-tab"),
            subIdx + 1 < ProcessInfo.processInfo.arguments.count,
            let tabVal = Int(ProcessInfo.processInfo.arguments[subIdx + 1]) {
@@ -462,11 +480,13 @@ final class AppState {
         audioEngine.setOnBeat { [weak self] barIndex, beatIndex in
             Task { @MainActor [weak self] in
                 guard let self, self.isPlaying else { return }
+                let prevBar = self.currentBarIndex
                 let isNewBar = (beatIndex == 0 && self.currentBeatIndex != 0)
+                let didWrapLoop = isNewBar && (barIndex <= prevBar)
                 self.currentBarIndex = barIndex
                 self.currentBeatIndex = beatIndex
                 if isNewBar {
-                    self.handleAudioBarBoundary()
+                    self.handleAudioBarBoundary(didWrapLoop: didWrapLoop)
                 }
             }
         }
@@ -1224,7 +1244,69 @@ final class AppState {
         )
     }
 
-    private func handleAudioBarBoundary() {
+    // MARK: - Wave D.3: Auto Difficulty, Key Cycling & Practice Routine Controls (D07–D10)
+
+    func advanceKeyCycleNow() {
+        let nextKey = KeyCycleEngine.nextKey(after: settings.key, pattern: autoDifficultyConfig.keyCyclePattern)
+        userReferencePosition = nil
+        settings.key = nextKey
+        showToast("キー循環 → Key of \(nextKey.displayName(preferFlat: nextKey.prefersFlats))")
+    }
+
+    func startPracticeRoutine(_ routine: PracticeRoutine) {
+        let runner = PracticeRoutineRunner(routine: routine)
+        activeRoutineRunner = runner
+        lastRoutineSummary = nil
+        showRoutinePopover = false
+        if let first = runner.currentBlock {
+            switchPracticeMode(first.mode)
+            showToast("メニュー開始: \(routine.name) — \(first.title)")
+        }
+        if !isPlaying {
+            togglePlayback()
+        }
+    }
+
+    func toggleRoutinePause() {
+        guard var runner = activeRoutineRunner else { return }
+        runner.togglePause()
+        activeRoutineRunner = runner
+        if runner.isPaused && isPlaying {
+            togglePlayback()
+        } else if !runner.isPaused && !isPlaying {
+            togglePlayback()
+        }
+    }
+
+    func skipRoutineBlock() {
+        guard var runner = activeRoutineRunner else { return }
+        if let nextBlock = runner.skipToNextBlock() {
+            activeRoutineRunner = runner
+            switchPracticeMode(nextBlock.mode)
+            showToast("次の練習: \(nextBlock.title)")
+        } else {
+            lastRoutineSummary = runner.makeSummary()
+            activeRoutineRunner = nil
+            if isPlaying { togglePlayback() }
+            showToast("練習メニュー完了！")
+        }
+    }
+
+    func finishRoutineEarly() {
+        guard let runner = activeRoutineRunner else { return }
+        lastRoutineSummary = runner.makeSummary()
+        activeRoutineRunner = nil
+        if isPlaying { togglePlayback() }
+        showRoutinePopover = true
+    }
+
+    func setRoutineSelfRating(_ rating: Int) {
+        guard var s = lastRoutineSummary else { return }
+        s.selfRating = min(max(rating, 1), 5)
+        lastRoutineSummary = s
+    }
+
+    private func handleAudioBarBoundary(didWrapLoop: Bool) {
         // Wave D01: Progressive Memory auto step-down strictly on audio bar boundaries
         if practiceMode == .memoryTraining && !memoryRevealAnswer && memoryConfig.autoStepDownEveryBars > 0 {
             memoryTracker.currentLevel = memoryHintLevel
@@ -1244,6 +1326,30 @@ final class AppState {
                     callAndResponseEnabled = false
                     if isPlaying { togglePlayback() }
                     showToast("Call & Response 全サイクル完了！")
+                }
+            }
+        }
+
+        // Wave D07 / D08: Auto Difficulty Step & Key Cycling strictly on loop wrap bar boundaries
+        if didWrapLoop && autoDifficultyConfig.isEnabled {
+            if let action = autoDifficultyTracker.onLoopWrapped(
+                config: autoDifficultyConfig,
+                currentBPM: settings.bpm,
+                currentHint: memoryHintLevel,
+                currentKey: settings.key
+            ) {
+                if let newBPM = action.newBPM {
+                    settings.bpm = newBPM
+                }
+                if let newHint = action.newHintLevel {
+                    memoryHintLevel = newHint
+                }
+                if let newKey = action.newKey {
+                    userReferencePosition = nil
+                    settings.key = newKey
+                }
+                if action.shouldShiftPosition {
+                    moveLastBox(by: 2)
                 }
             }
         }

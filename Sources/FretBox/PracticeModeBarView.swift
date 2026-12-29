@@ -47,6 +47,35 @@ struct PracticeModeBarView: View {
 
             Spacer(minLength: 4)
 
+            // Wave D10 / D07 / D08: Practice Routines & Auto-Step Popover
+            Button {
+                state.showRoutinePopover.toggle()
+            } label: {
+                let active = state.activeRoutineRunner != nil || state.autoDifficultyConfig.isEnabled
+                HStack(spacing: 4) {
+                    Image(systemName: "list.bullet.clipboard")
+                        .font(.system(size: 10.5 * textScale, weight: .semibold))
+                        .foregroundStyle(active ? theme.accentMint : theme.secondaryText)
+                    Text(state.activeRoutineRunner != nil ? "メニュー実施中" : "練習メニュー")
+                        .font(DS.Typography.caption(textScale, weight: active ? .bold : .semibold))
+                        .foregroundStyle(active ? theme.accentMint : theme.primaryText)
+                }
+                .padding(.horizontal, 9)
+                .frame(height: DS.ControlHeight.regular)
+                .background(
+                    RoundedRectangle(cornerRadius: DS.Radius.sm)
+                        .fill(active ? theme.quickSelectedBackground : theme.controlBackground)
+                        .overlay(RoundedRectangle(cornerRadius: DS.Radius.sm).stroke(active ? theme.accentMint : theme.controlBorder, lineWidth: DS.Border.hairline))
+                )
+            }
+            .buttonStyle(.plain)
+            .fixedSize()
+            .help("5分/15分/30分 練習メニュー・自動難易度・12キー循環")
+            .popover(isPresented: $state.showRoutinePopover, arrowEdge: .bottom) {
+                PracticeRoutinePopoverView(state: state)
+                    .preferredColorScheme(state.settings.themeMode.colorScheme)
+            }
+
             // Quick Start Trigger (Wave B03 / B06 — non-blocking popover, never forces a modal on startup)
             Button {
                 state.showQuickStartPopover.toggle()
