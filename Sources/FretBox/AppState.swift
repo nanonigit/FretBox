@@ -300,6 +300,14 @@ final class AppState {
     private var savedShowSettingsBeforeFocus: Bool = false
     var showShortcutSheet: Bool = false
     var showHistoryDashboard: Bool = false
+    // Wave F01: Local Practice History Store (crash-safe, isolated from user settings)
+    let historyStore = PracticeHistoryStore()
+    var practiceHistory: [PracticeSessionRecord] = []
+    private var activeSessionID: UUID? = nil
+    private var activeSessionStartedAt: Date? = nil
+    private var activeSessionStartBPM: Int = 108
+    private var activeSessionLoopCount: Int = 0
+    private var checkpointCounter: Int = 0
     var openBrowserOnFavorites: Bool = false
     var selectedGenreFilter: PhraseGenre? = nil
     var selectedBarCountFilter: Int? = nil {
@@ -531,6 +539,17 @@ final class AppState {
             self.chordChangesSubTab = tabVal
         }
         isRestoringState = false
+
+        // Wave F01: Load local history & recover any crash checkpoint
+        if let recovered = historyStore.recoverCheckpointIfNeeded() {
+            self.practiceHistory = historyStore.loadSessions()
+            self.toastMessage = "前回の異常終了セッションを復旧しました（\(recovered.practiceMode.displayName)）"
+        } else {
+            self.practiceHistory = historyStore.loadSessions()
+        }
+        if ProcessInfo.processInfo.arguments.contains("--verify-history") {
+            self.showHistoryDashboard = true
+        }
 
         audioEngine.setOnBeat { [weak self] barIndex, beatIndex in
             Task { @MainActor [weak self] in
@@ -1459,6 +1478,7 @@ final class AppState {
         activeRoutineRunner = runner
         lastRoutineSummary = nil
         showRoutinePopover = false
+        beginHistorySessionTracking()
         if let first = runner.currentBlock {
             switchPracticeMode(first.mode)
             showToast("メニュー開始: \(routine.name) — \(first.title)")
@@ -1479,6 +1499,10 @@ final class AppState {
                 let phase: CallAndResponsePhase? = self.callAndResponseEnabled ? self.callAndResponseEngine.phase : nil
                 let event = runner.tick(nowMonotonicSeconds: ProcessInfo.processInfo.systemUptime, activePhase: phase)
                 self.activeRoutineRunner = runner
+                self.checkpointCounter += 1
+                if self.checkpointCounter % 30 == 0 { // Every ~15s periodic crash-recovery checkpoint
+                    self.saveActiveHistoryCheckpoint(from: runner)
+                }
                 switch event {
                 case .none:
                     break
@@ -1486,7 +1510,9 @@ final class AppState {
                     self.switchPracticeMode(nextBlock.mode)
                     self.showToast("自動切替 → \(nextBlock.title)（\(nextBlock.mode.displayName)）")
                 case .completed:
-                    self.lastRoutineSummary = runner.makeSummary(selfRating: nil)
+                    let summary = runner.makeSummary(selfRating: nil)
+                    self.lastRoutineSummary = summary
+                    self.finalizeHistorySession(from: summary, status: .completed)
                     self.activeRoutineRunner = nil
                     if self.isPlaying { self.togglePlayback() }
                     self.showRoutinePopover = true
@@ -1527,10 +1553,128 @@ final class AppState {
     func finishRoutineEarly() {
         routineTickTask?.cancel()
         guard var runner = activeRoutineRunner else { return }
-        lastRoutineSummary = runner.finishNow(atMonotonicSeconds: ProcessInfo.processInfo.systemUptime, selfRating: nil)
+        let summary = runner.finishNow(atMonotonicSeconds: ProcessInfo.processInfo.systemUptime, selfRating: nil)
+        lastRoutineSummary = summary
+        finalizeHistorySession(from: summary, status: .endedEarly)
         activeRoutineRunner = nil
         if isPlaying { togglePlayback() }
         showRoutinePopover = true
+    }
+
+    // MARK: - Wave F01: Practice History Recording, Resume, Delete & Backup/Export
+
+    private func currentPositionDescription() -> String {
+        if let box = activeConstraintBoxes.first {
+            return "\(box.startFret)–\(box.endFret)F"
+        }
+        return "全ポジ"
+    }
+
+    private func beginHistorySessionTracking() {
+        activeSessionID = UUID()
+        activeSessionStartedAt = Date()
+        activeSessionStartBPM = settings.bpm
+        activeSessionLoopCount = 0
+        checkpointCounter = 0
+    }
+
+    private func buildSessionRecord(
+        from summary: PracticeRoutineSummary,
+        status: SessionCompletionStatus
+    ) -> PracticeSessionRecord {
+        PracticeSessionRecord(
+            id: activeSessionID ?? UUID(),
+            startedAt: activeSessionStartedAt ?? Date().addingTimeInterval(-summary.totalElapsedSeconds),
+            endedAt: Date(),
+            timeZoneIdentifier: TimeZone.current.identifier,
+            instrument: settings.instrument,
+            practiceMode: practiceMode,
+            routineName: summary.routineName,
+            key: settings.key,
+            scale: settings.selectedScale,
+            progression: settings.progression,
+            startBPM: activeSessionStartBPM,
+            endBPM: settings.bpm,
+            positionDescription: currentPositionDescription(),
+            targetRule: targetSelectionRule,
+            hintLevel: memoryHintLevel,
+            taskTitle: currentStructuredTask.title,
+            loopCount: activeSessionLoopCount,
+            totalElapsedSeconds: summary.totalElapsedSeconds,
+            activeSessionSeconds: summary.activeSessionSeconds,
+            listenSeconds: summary.listenSeconds,
+            playOpportunitySeconds: summary.playOpportunitySeconds,
+            restSeconds: summary.restSeconds,
+            countInSeconds: summary.countInSeconds,
+            pausedSeconds: summary.pausedSeconds,
+            selfRating: summary.selfRating,
+            memo: nil,
+            completionStatus: status
+        )
+    }
+
+    private func saveActiveHistoryCheckpoint(from runner: PracticeRoutineRunner) {
+        let rec = buildSessionRecord(from: runner.makeSummary(selfRating: nil), status: .endedEarly)
+        try? historyStore.saveCheckpoint(rec)
+    }
+
+    private func finalizeHistorySession(from summary: PracticeRoutineSummary, status: SessionCompletionStatus) {
+        let rec = buildSessionRecord(from: summary, status: status)
+        if let updated = try? historyStore.saveOrUpdate(rec) {
+            practiceHistory = updated
+        }
+        historyStore.clearCheckpoint()
+        activeSessionID = nil
+        activeSessionStartedAt = nil
+    }
+
+    func updateHistorySessionRating(id: UUID, rating: Int?) {
+        guard var rec = practiceHistory.first(where: { $0.id == id }) else { return }
+        rec.selfRating = rating
+        if let updated = try? historyStore.saveOrUpdate(rec) {
+            practiceHistory = updated
+        }
+    }
+
+    func updateHistorySessionMemo(id: UUID, memo: String?) {
+        guard var rec = practiceHistory.first(where: { $0.id == id }) else { return }
+        let trimmed = memo?.trimmingCharacters(in: .whitespacesAndNewlines)
+        rec.memo = (trimmed?.isEmpty ?? true) ? nil : trimmed
+        if let updated = try? historyStore.saveOrUpdate(rec) {
+            practiceHistory = updated
+        }
+    }
+
+    func deleteHistorySession(id: UUID) {
+        if let updated = try? historyStore.deleteSession(id: id) {
+            practiceHistory = updated
+            showToast("練習履歴を1件削除しました")
+        }
+    }
+
+    func deleteAllHistorySessions() {
+        do {
+            try historyStore.deleteAllSessions()
+            practiceHistory = []
+            showToast("すべての練習履歴を削除しました")
+        } catch {
+            showToast("履歴の削除に失敗しました")
+        }
+    }
+
+    func resumePracticeFromHistory(_ session: PracticeSessionRecord) {
+        if settings.instrument != session.instrument {
+            switchInstrument(session.instrument)
+        }
+        settings.key = session.key
+        settings.selectedScale = session.scale
+        settings.progression = session.progression
+        settings.bpm = session.endBPM
+        targetSelectionRule = session.targetRule
+        memoryHintLevel = session.hintLevel
+        switchPracticeMode(session.practiceMode)
+        showHistoryDashboard = false
+        showToast("履歴の条件を復元しました: \(session.key.displayName(preferFlat: session.key.prefersFlats)) \(session.scale.shortName) (\(session.endBPM) BPM)")
     }
 
     func setRoutineSelfRating(_ rating: Int?) {
@@ -1612,6 +1756,9 @@ final class AppState {
         }
 
         // Wave D07 / D08: Auto Difficulty Step & Key Cycling strictly on loop wrap bar boundaries
+        if didWrapLoop {
+            activeSessionLoopCount += 1
+        }
         if didWrapLoop && autoDifficultyConfig.isEnabled {
             if let action = autoDifficultyTracker.onLoopWrapped(
                 config: autoDifficultyConfig,
