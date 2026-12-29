@@ -39,21 +39,27 @@ struct ContentView: View {
     private var textScale: CGFloat { state.settings.textSize.scale }
 
     var body: some View {
-        VStack(spacing: 0) {
-            // Main Workspace + Right-Side Collapsible Inspector (A04)
-            HStack(spacing: 0) {
-                mainPracticeColumn
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(theme.windowBackground)
+        Group {
+            if state.isFocusMode {
+                FocusModeView(state: state)
+            } else {
+                VStack(spacing: 0) {
+                    // Main Workspace + Right-Side Collapsible Inspector (A04)
+                    HStack(spacing: 0) {
+                        mainPracticeColumn
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                            .background(theme.windowBackground)
 
-                if state.showSettings {
-                    InspectorPanelView(state: state)
-                        .transition(.move(edge: .trailing).combined(with: .opacity))
+                        if state.showSettings {
+                            InspectorPanelView(state: state)
+                                .transition(.move(edge: .trailing).combined(with: .opacity))
+                        }
+                    }
+
+                    // Region 6: Fixed Transport Footer
+                    TransportBarView(state: state)
                 }
             }
-
-            // Region 6: Fixed Transport Footer
-            TransportBarView(state: state)
         }
         .frame(minWidth: 900, minHeight: 640)
         .preferredColorScheme(state.settings.themeMode.colorScheme)

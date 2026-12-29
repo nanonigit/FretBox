@@ -47,6 +47,30 @@ struct PracticeModeBarView: View {
 
             Spacer(minLength: 4)
 
+            // Wave E01: Focus Mode Toggle Button
+            Button {
+                state.toggleFocusMode()
+            } label: {
+                HStack(spacing: 4) {
+                    Image(systemName: "viewfinder")
+                        .font(.system(size: 10.5 * textScale, weight: .semibold))
+                        .foregroundStyle(theme.accentMint)
+                    Text("集中表示")
+                        .font(DS.Typography.caption(textScale, weight: .semibold))
+                        .foregroundStyle(theme.primaryText)
+                }
+                .padding(.horizontal, 9)
+                .frame(height: DS.ControlHeight.regular)
+                .background(
+                    RoundedRectangle(cornerRadius: DS.Radius.sm)
+                        .fill(theme.controlBackground)
+                        .overlay(RoundedRectangle(cornerRadius: DS.Radius.sm).stroke(theme.controlBorder, lineWidth: DS.Border.hairline))
+                )
+            }
+            .buttonStyle(.plain)
+            .fixedSize()
+            .help("演奏集中モードへ切替（ショートカット: F / 解除: Esc）")
+
             // Wave D10 / D07 / D08: Practice Routines & Auto-Step Popover
             Button {
                 state.showRoutinePopover.toggle()

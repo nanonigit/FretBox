@@ -294,6 +294,12 @@ final class AppState {
     var showSettings: Bool = false
     var showHelp: Bool = false
     var showPhraseBrowser: Bool = false
+    // Wave E01: Focus Mode (independent display state, zero audio interruption)
+    var isFocusMode: Bool = false
+    var focusLayout: FocusLayoutKind = .fretboardFocus
+    private var savedShowSettingsBeforeFocus: Bool = false
+    var showShortcutSheet: Bool = false
+    var showHistoryDashboard: Bool = false
     var openBrowserOnFavorites: Bool = false
     var selectedGenreFilter: PhraseGenre? = nil
     var selectedBarCountFilter: Int? = nil {
@@ -497,6 +503,23 @@ final class AppState {
         if ProcessInfo.processInfo.arguments.contains("--verify-constraints") {
             self.practiceMode = .freeImprov
             self.activeConstraints = [.noRoot, .guideTonesOnly]
+        }
+        if let fIdx = ProcessInfo.processInfo.arguments.firstIndex(of: "--verify-focus"),
+           fIdx + 1 < ProcessInfo.processInfo.arguments.count,
+           let layout = FocusLayoutKind(rawValue: ProcessInfo.processInfo.arguments[fIdx + 1]) {
+            self.isFocusMode = true
+            self.focusLayout = layout
+            if layout == .chordFocus {
+                self.practiceMode = .chordChanges
+                self.settings.progression = .iiVIMajor
+                self.settings.key = .g
+                self.settings.selectedScale = .major
+            } else if layout == .phraseFocus {
+                self.practiceMode = .phraseTraining
+                self.callAndResponseEnabled = true
+                _ = self.callAndResponseEngine.start(config: self.callAndResponseConfig)
+                _ = self.callAndResponseEngine.advanceBar(config: self.callAndResponseConfig)
+            }
         }
         if let subIdx = ProcessInfo.processInfo.arguments.firstIndex(of: "--verify-cc-tab"),
            subIdx + 1 < ProcessInfo.processInfo.arguments.count,
@@ -994,6 +1017,41 @@ final class AppState {
     func resetSectionOrder() {
         settings.sectionOrder = WorkspaceSection.allCases
         showToast("セクション配置を初期順に戻しました")
+    }
+
+    // MARK: - Wave E01: Focus Mode (Zero playback stop, zero bar reset, full layout restoration)
+
+    func enterFocusMode(layout: FocusLayoutKind? = nil) {
+        guard !isFocusMode else {
+            if let layout { focusLayout = layout }
+            return
+        }
+        savedShowSettingsBeforeFocus = showSettings
+        showSettings = false
+        focusLayout = layout ?? practiceMode.recommendedFocusLayout
+        isFocusMode = true
+    }
+
+    func exitFocusMode() {
+        guard isFocusMode else { return }
+        isFocusMode = false
+        showSettings = savedShowSettingsBeforeFocus
+    }
+
+    func toggleFocusMode() {
+        if isFocusMode {
+            exitFocusMode()
+        } else {
+            enterFocusMode()
+        }
+    }
+
+    func cycleHintLevel() {
+        let all = MemoryHintLevel.allCases
+        if let idx = all.firstIndex(of: memoryHintLevel) {
+            memoryHintLevel = all[(idx + 1) % all.count]
+            showToast("ヒントレベル: \(memoryHintLevel.shortLabel)")
+        }
     }
 
     // MARK: - Practice Mode & Quick Start (Wave B)

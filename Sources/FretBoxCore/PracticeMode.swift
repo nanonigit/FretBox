@@ -55,6 +55,40 @@ public enum PracticeMode: String, CaseIterable, Codable, Sendable, Identifiable 
         case .memoryTraining: return "指板ヒントを段階的に減らして音名・度数を定着"
         }
     }
+
+    public var recommendedFocusLayout: FocusLayoutKind {
+        switch self {
+        case .phraseTraining: return .phraseFocus
+        case .chordChanges, .chordTone: return .chordFocus
+        case .freeImprov, .positionTraining, .memoryTraining: return .fretboardFocus
+        }
+    }
+}
+
+// MARK: - Focus Mode Layout (Wave E01)
+
+public enum FocusLayoutKind: String, CaseIterable, Codable, Sendable, Identifiable {
+    case fretboardFocus
+    case chordFocus
+    case phraseFocus
+
+    public var id: String { rawValue }
+
+    public var displayName: String {
+        switch self {
+        case .fretboardFocus: return "指板集中"
+        case .chordFocus: return "コード集中"
+        case .phraseFocus: return "フレーズ集中"
+        }
+    }
+
+    public var icon: String {
+        switch self {
+        case .fretboardFocus: return "rectangle.expand.vertical"
+        case .chordFocus: return "music.note"
+        case .phraseFocus: return "music.quarternote.3"
+        }
+    }
 }
 
 // MARK: - Chord Tone Degree Filter (Wave B05: Chord Tone Mode)
