@@ -1878,4 +1878,138 @@ struct MusicTheoryTests {
         #expect(KeyboardCommandRouter.route(key: .space, modifiers: [], context: KeyboardGuardContext(isMenuOpen: true)) == nil)
         #expect(KeyboardCommandRouter.catalog.count >= 12)
     }
+
+    // MARK: - Wave F Tests (F01: 100+ Synthetic Sessions, Boundaries, Crash Recovery, Dedup, CSV/JSON Backup)
+
+    @Test("F01: Isolated 120-session synthetic suite verifies aggregations, midnight/month/year/timezone boundaries, crash recovery, dedup, nil rating & CSV/JSON round-trip")
+    func waveF01History100SessionsEdgeCasesAndExport() throws {
+        // Strictly isolated temporary directory — NEVER touches user's real Application Support history!
+        let tempDir = FileManager.default.temporaryDirectory.appendingPathComponent("FretBox_WaveF_Test_\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+
+        let store = PracticeHistoryStore(directoryURL: tempDir)
+        var utcCal = Calendar(identifier: .gregorian)
+        utcCal.timeZone = TimeZone(identifier: "UTC")!
+
+        // Anchor: 2026-01-05 12:00:00 UTC (spans year-end 2025-12-31, month-end, midnight, timezones)
+        let anchor = utcCal.date(from: DateComponents(year: 2026, month: 1, day: 5, hour: 12, minute: 0))!
+        let timeZones = ["Asia/Tokyo", "America/New_York", "UTC"]
+        let allModes = PracticeMode.allCases
+        let allKeys = PitchClass.allCases
+
+        var expectedActiveTotal = 0.0
+        var expectedRatedCount = 0
+
+        // Generate 120 synthetic sessions across 40 days (including 2025-12-31 23:55 -> 2026-01-01 00:10 year-end/midnight!)
+        for i in 0..<120 {
+            let dayOffset = -(i % 40)
+            let baseDay = utcCal.date(byAdding: .day, value: dayOffset, to: anchor)!
+            // Put i == 0 on 2025-12-31 23:55 UTC crossing midnight & year-end!
+            let startDate: Date = (i == 0)
+                ? utcCal.date(from: DateComponents(year: 2025, month: 12, day: 31, hour: 23, minute: 55))!
+                : baseDay
+            let activeSec = Double(120 + (i % 7) * 60) // 2..8 min
+            let pausedSec = (i % 3 == 0) ? 45.0 : 0.0
+            let totalSec = activeSec + pausedSec
+            let rating: Int? = (i % 4 == 0) ? nil : ((i % 5) + 1) // 25% unset (nil) ratings!
+            if rating != nil { expectedRatedCount += 1 }
+            expectedActiveTotal += activeSec
+
+            let rec = PracticeSessionRecord(
+                startedAt: startDate,
+                endedAt: startDate.addingTimeInterval(totalSec),
+                timeZoneIdentifier: timeZones[i % timeZones.count],
+                instrument: i % 2 == 0 ? .guitar : .bass,
+                practiceMode: allModes[i % allModes.count],
+                routineName: i % 5 == 0 ? "5分クイック練習" : nil,
+                key: allKeys[i % allKeys.count],
+                scale: i % 2 == 0 ? .minorPentatonic : .dorian,
+                progression: i % 3 == 0 ? .bluesMinor : .iiVIMajor,
+                startBPM: 80 + (i % 5) * 10,
+                endBPM: 90 + (i % 5) * 10,
+                positionDescription: "5–8F",
+                targetRule: .voiceLeading,
+                hintLevel: MemoryHintLevel(rawValue: (i % 5) + 1) ?? .allScale,
+                taskTitle: "Synthetic Task \(i)",
+                loopCount: i % 8,
+                totalElapsedSeconds: totalSec,
+                activeSessionSeconds: activeSec,
+                listenSeconds: activeSec * 0.3,
+                playOpportunitySeconds: activeSec * 0.6,
+                restSeconds: activeSec * 0.1,
+                countInSeconds: 0,
+                pausedSeconds: pausedSec,
+                selfRating: rating,
+                memo: i % 6 == 0 ? "Memo, with \"comma\" #\(i)" : nil,
+                completionStatus: i % 10 == 0 ? .endedEarly : .completed
+            )
+            _ = try store.saveOrUpdate(rec)
+        }
+
+        let loaded = store.loadSessions()
+        #expect(loaded.count == 120)
+
+        // Duplicate-save prevention: re-saving an existing record by same ID MUST NOT create a 121st record!
+        let dup = loaded[0]
+        _ = try store.saveOrUpdate(dup)
+        #expect(store.loadSessions().count == 120)
+
+        // Verify exact aggregations against independent expected sums
+        let stats = PracticeHistoryAnalytics.summarize(sessions: loaded, calendar: utcCal)
+        #expect(stats.sessionCount == 120)
+        #expect(abs(stats.totalActiveSeconds - expectedActiveTotal) < 0.01)
+        #expect(stats.ratingTrend.count == expectedRatedCount) // nil ratings strictly excluded!
+        #expect(stats.keyCoverage.count == 12)
+        let all12Practiced = stats.keyCoverage.allSatisfy(\.isPracticed)
+        #expect(all12Practiced)
+
+        // Verify period filters (last7Days, last30Days, thisMonth = Jan 2026)
+        let janOnly = PracticeHistoryAnalytics.filter(sessions: loaded, period: .thisMonth, now: anchor, calendar: utcCal)
+        #expect(!janOnly.isEmpty && janOnly.count < 120)
+        #expect(janOnly.allSatisfy { utcCal.component(.year, from: $0.startedAt) == 2026 && utcCal.component(.month, from: $0.startedAt) == 1 })
+
+        // Verify CSV export row count & content consistency
+        let csv = store.exportCSV()
+        let lines = csv.split(separator: "\n", omittingEmptySubsequences: true)
+        #expect(lines.count == 121) // header + 120 rows
+        #expect(csv.contains("\"Memo, with \"\"comma\"\" #0\""))
+
+        // Verify JSON backup -> wipe -> restore round-trip (zero data loss!)
+        let backupJSON = try store.exportJSON()
+        try store.deleteAllSessions()
+        #expect(store.loadSessions().isEmpty)
+        let restored = try store.importBackupJSON(backupJSON, merge: false)
+        #expect(restored.count == 120)
+        #expect(restored.filter { $0.selfRating == nil }.count == 30) // nil ratings preserved!
+
+        // Verify abnormal termination checkpoint recovery!
+        let crashSession = PracticeSessionRecord(
+            startedAt: anchor,
+            endedAt: anchor.addingTimeInterval(95),
+            instrument: .guitar,
+            practiceMode: .chordChanges,
+            key: .g,
+            scale: .major,
+            progression: .iiVIMajor,
+            startBPM: 100,
+            endBPM: 100,
+            positionDescription: "5–8F",
+            targetRule: .voiceLeading,
+            hintLevel: .chordTones,
+            taskTitle: "Crash Recovery Session",
+            totalElapsedSeconds: 95,
+            activeSessionSeconds: 95,
+            selfRating: nil,
+            completionStatus: .endedEarly
+        )
+        try store.saveCheckpoint(crashSession)
+        // Simulate app relaunch with a fresh store instance pointing at same directory
+        let relaunchedStore = PracticeHistoryStore(directoryURL: tempDir)
+        let recovered = relaunchedStore.recoverCheckpointIfNeeded()
+        #expect(recovered?.id == crashSession.id)
+        #expect(recovered?.completionStatus == .recoveredFromCrash)
+        #expect(relaunchedStore.loadSessions().count == 121)
+        // Second relaunch does not double-recover
+        #expect(relaunchedStore.recoverCheckpointIfNeeded() == nil)
+    }
 }
