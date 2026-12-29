@@ -437,6 +437,35 @@ public final class PracticeHistoryStore: @unchecked Sendable {
         return all
     }
 
+    /// F5-05: Compares `PracticeSegment` arrays tolerating ISO-8601 1-second Date truncation while verifying every field strictly.
+    private static func segmentsMatchAfterReload(_ lhs: [PracticeSegment]?, _ rhs: [PracticeSegment]?) -> Bool {
+        switch (lhs, rhs) {
+        case (nil, nil): return true
+        case (let a?, let b?):
+            guard a.count == b.count else { return false }
+            for (x, y) in zip(a, b) {
+                guard x.id == y.id,
+                      abs(x.startedAt.timeIntervalSince(y.startedAt)) < 1.1,
+                      abs(x.endedAt.timeIntervalSince(y.endedAt)) < 1.1,
+                      abs(x.activeSeconds - y.activeSeconds) < 0.01,
+                      x.instrument == y.instrument,
+                      x.practiceMode == y.practiceMode,
+                      x.key == y.key,
+                      x.scale == y.scale,
+                      x.progression == y.progression,
+                      x.bpm == y.bpm,
+                      x.positionDescription == y.positionDescription,
+                      x.hintLevel == y.hintLevel,
+                      x.targetRule == y.targetRule else {
+                    return false
+                }
+            }
+            return true
+        default:
+            return false
+        }
+    }
+
     /// F4-02 & F5-05: Strict 5-step checkpoint commit protocol with FULL field reload verification:
     /// 1. Validate -> 2. Atomic Persist -> 3. Reload & Verify ALL fields (segments, snapshot, phase times, rating, memo, status)
     /// -> 4. Confirm -> 5. Checked Checkpoint Delete (no `try?` swallowing).
@@ -467,7 +496,7 @@ public final class PracticeHistoryStore: @unchecked Sendable {
               matched.selfRating == session.selfRating,
               matched.memo == session.memo,
               matched.completionStatus == session.completionStatus,
-              matched.segments == session.segments,
+              Self.segmentsMatchAfterReload(matched.segments, session.segments),
               matched.resumeSnapshot == session.resumeSnapshot else {
             throw HistoryStoreError.verificationFailed("再読込後の全項目照合に失敗しました（チェックポイントを保持）")
         }

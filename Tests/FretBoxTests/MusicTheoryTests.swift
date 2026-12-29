@@ -2592,5 +2592,198 @@ struct MusicTheoryTests {
         #expect(abs(finPause.activeSeconds - 120.0) < 0.001)
         #expect(abs(finPause.pausedSeconds - 120.0) < 0.001)
         #expect(abs(finPause.segments.reduce(0.0) { $0 + $1.activeSeconds } - 120.0) < 0.001)
+
+        // 4. Regression test for sub-second Date ISO-8601 reload verification (caught by F5-08 real-time endurance!)
+        let isoDir = FileManager.default.temporaryDirectory.appendingPathComponent("FretBox_F505_SubSec_\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: isoDir) }
+        let store = PracticeHistoryStore(directoryURL: isoDir)
+        let fracStart = Date(timeIntervalSince1970: 1_767_000_000.456)
+        let fracEnd = Date(timeIntervalSince1970: 1_767_000_300.789)
+        let fracSeg = PracticeSegment(startedAt: fracStart, endedAt: fracEnd, activeSeconds: 300.33, instrument: .guitar, practiceMode: .freeImprov, key: .a, scale: .minorPentatonic, progression: .bluesMinor, bpm: 108, positionDescription: "5–8F", hintLevel: .allScale, targetRule: .voiceLeading)
+        let fracRec = PracticeSessionRecord(startedAt: fracStart, endedAt: fracEnd, instrument: .guitar, practiceMode: .freeImprov, routineName: "5分クイック練習", key: .a, scale: .minorPentatonic, progression: .bluesMinor, startBPM: 108, endBPM: 108, positionDescription: "5–8F", targetRule: .voiceLeading, hintLevel: .allScale, taskTitle: "SubSec", totalElapsedSeconds: 300.33, activeSessionSeconds: 300.33, segments: [fracSeg])
+        try store.saveCheckpoint(fracRec)
+        let saved = try store.finalizeWithCheckpointVerification(fracRec)
+        #expect(saved.count == 1)
+        #expect(!store.hasCheckpointFile)
+    }
+
+    @Test("F5-08: Real-time wall-clock 5m/15m/30m endurance suite (runs ONLY when FRETBOX_RUN_REALTIME_ENDURANCE=1)")
+    func f508RealTimeWallClockEndurance() throws {
+        guard ProcessInfo.processInfo.environment["FRETBOX_RUN_REALTIME_ENDURANCE"] == "1" else {
+            return // Opt-in so fast unit regression stays < 30s; real-time run sets this env var explicitly
+        }
+        let logDir = URL(fileURLWithPath: ProcessInfo.processInfo.environment["FRETBOX_ENDURANCE_LOG_DIR"] ?? "/tmp", isDirectory: true)
+        let gitCommit = ProcessInfo.processInfo.environment["FRETBOX_GIT_COMMIT"] ?? "unknown"
+        let filterMin = Int(ProcessInfo.processInfo.environment["FRETBOX_ENDURANCE_PRESET_MIN"] ?? "")
+        let presets = PracticeRoutine.defaultRoutines.filter { filterMin == nil || Int($0.totalMinutes) == filterMin }
+
+        let group = DispatchGroup()
+        final class ErrorBox: @unchecked Sendable {
+            let lock = NSLock()
+            var errors: [String] = []
+            func add(_ e: String) { lock.lock(); errors.append(e); lock.unlock() }
+        }
+        let errBox = ErrorBox()
+
+        for preset in presets {
+            group.enter()
+            DispatchQueue.global(qos: .userInitiated).async {
+                defer { group.leave() }
+                let isoDir = FileManager.default.temporaryDirectory.appendingPathComponent("FretBox_F508_\(Int(preset.totalMinutes))m_\(UUID().uuidString)", isDirectory: true)
+                defer { try? FileManager.default.removeItem(at: isoDir) }
+
+                let store = PracticeHistoryStore(directoryURL: isoDir)
+                let isoFmt = ISO8601DateFormatter()
+                let startWall = Date()
+                let startUp = ProcessInfo.processInfo.systemUptime
+
+                var runner = PracticeRoutineRunner(routine: preset, startMonotonicSeconds: startUp)
+                var recorder = PracticeSessionSegmentRecorder()
+                let initialMode = preset.blocks.first?.mode ?? .freeImprov
+                func segState(mode: PracticeMode) -> PracticeSegmentState {
+                    PracticeSegmentState(instrument: .guitar, practiceMode: mode, key: .a, scale: .minorPentatonic, progression: .bluesMinor, bpm: 108, positionDescription: "5–8F", hintLevel: .allScale, targetRule: .voiceLeading)
+                }
+                recorder.startSession(state: segState(mode: initialMode), at: startWall, uptime: startUp)
+
+                // Drive real BackingAudioEngine offline render ticks alongside real wall-clock sleep
+                let audioEngine = BackingAudioEngine()
+                audioEngine.updateConfig(BackingAudioConfig(bpm: 108, bars: ProgressionType.bluesMinor.bars(key: .a, oneChordQuality: .m7), organEnabled: false, bassEnabled: true, rhythmEnabled: true))
+                audioEngine.beginOfflineRender(fromBar: 0, sampleRate: 44100.0)
+
+                var lines: [String] = [
+                    "=== FretBox F5-08 Real-Time Wall-Clock Endurance Log ===",
+                    "Preset: \(preset.name) (\(Int(preset.totalMinutes)) min)",
+                    "GitCommit: \(gitCommit)",
+                    "Build: FretBoxCore (arm64 macOS)",
+                    "StartWallUTC: \(isoFmt.string(from: startWall))",
+                    "StartMonotonic: \(String(format: "%.3f", startUp))"
+                ]
+
+                var tickCount = 0
+                var audioFramesTotal: Int64 = 0
+                var peakRSSBytes: UInt64 = 0
+
+                func sampleRSS() -> UInt64 {
+                    var info = mach_task_basic_info()
+                    var count = mach_msg_type_number_t(MemoryLayout<mach_task_basic_info>.size / MemoryLayout<natural_t>.size)
+                    let kerr = withUnsafeMutablePointer(to: &info) {
+                        $0.withMemoryRebound(to: integer_t.self, capacity: 1) {
+                            task_info(mach_task_self_, task_flavor_t(MACH_TASK_BASIC_INFO), $0, &count)
+                        }
+                    }
+                    return kerr == KERN_SUCCESS ? info.resident_size : 0
+                }
+
+                while !runner.isCompleted {
+                    Thread.sleep(forTimeInterval: 0.5)
+                    let nowWall = Date()
+                    let nowUp = ProcessInfo.processInfo.systemUptime
+                    let ev = runner.tick(nowMonotonicSeconds: nowUp, activePhase: nil)
+                    _ = audioEngine.renderOfflineStereoFrames(22050) // 0.5s of real audio rendering
+                    audioFramesTotal += 22050
+                    tickCount += 1
+
+                    let rss = sampleRSS()
+                    if rss > peakRSSBytes { peakRSSBytes = rss }
+
+                    if tickCount % 30 == 0 { // Every 15 real seconds: periodic checkpoint
+                        let segs = recorder.snapshotSegmentsIncludingInProgress(at: nowWall, uptime: nowUp)
+                        let sum = runner.makeSummary(selfRating: nil)
+                        let ckpt = PracticeSessionRecord(
+                            id: recorder.sessionID ?? UUID(),
+                            startedAt: startWall,
+                            endedAt: nowWall,
+                            instrument: .guitar,
+                            practiceMode: recorder.currentState?.practiceMode ?? initialMode,
+                            routineName: preset.name,
+                            key: .a,
+                            scale: .minorPentatonic,
+                            progression: .bluesMinor,
+                            startBPM: 108,
+                            endBPM: 108,
+                            positionDescription: "5–8F",
+                            targetRule: .voiceLeading,
+                            hintLevel: .allScale,
+                            taskTitle: preset.name,
+                            totalElapsedSeconds: sum.totalElapsedSeconds,
+                            activeSessionSeconds: sum.activeSessionSeconds,
+                            playOpportunitySeconds: sum.playOpportunitySeconds,
+                            pausedSeconds: sum.pausedSeconds,
+                            selfRating: nil,
+                            completionStatus: .endedEarly,
+                            segments: segs
+                        )
+                        try? store.saveCheckpoint(ckpt)
+                    }
+
+                    if tickCount % 120 == 0 { // Every 60 real seconds: telemetry heartbeat
+                        lines.append(String(format: "[%@] elapsed=%.1fs active=%.1fs block=%@ rssMB=%.1f audioFrames=%lld",
+                                            isoFmt.string(from: nowWall),
+                                            nowUp - startUp,
+                                            runner.activeSessionSeconds,
+                                            runner.currentBlock?.title ?? "DONE",
+                                            Double(rss) / (1024.0 * 1024.0),
+                                            audioFramesTotal))
+                    }
+
+                    switch ev {
+                    case .none:
+                        break
+                    case .advancedToBlock(let nextBlk):
+                        recorder.transitionState(to: segState(mode: nextBlk.mode), at: nowWall, uptime: nowUp)
+                        lines.append("[\(isoFmt.string(from: nowWall))] AUTO_TRANSITION -> \(nextBlk.title) (\(nextBlk.mode.rawValue)) at +\(String(format: "%.2f", nowUp - startUp))s")
+                    case .completed:
+                        audioEngine.stopOfflineRender()
+                        let fin = recorder.finish(at: nowWall, uptime: nowUp)
+                        let summary = runner.makeSummary(selfRating: nil)
+                        let finalRec = PracticeSessionRecord(
+                            id: recorder.sessionID ?? UUID(),
+                            startedAt: startWall,
+                            endedAt: nowWall,
+                            instrument: .guitar,
+                            practiceMode: preset.blocks.last?.mode ?? initialMode,
+                            routineName: preset.name,
+                            key: .a,
+                            scale: .minorPentatonic,
+                            progression: .bluesMinor,
+                            startBPM: 108,
+                            endBPM: 108,
+                            positionDescription: "5–8F",
+                            targetRule: .voiceLeading,
+                            hintLevel: .allScale,
+                            taskTitle: preset.name,
+                            totalElapsedSeconds: summary.totalElapsedSeconds,
+                            activeSessionSeconds: summary.activeSessionSeconds,
+                            playOpportunitySeconds: summary.playOpportunitySeconds,
+                            pausedSeconds: summary.pausedSeconds,
+                            selfRating: nil,
+                            completionStatus: .completed,
+                            segments: fin.segments
+                        )
+                        do {
+                            let saved = try store.finalizeWithCheckpointVerification(finalRec)
+                            let segSum = fin.segments.reduce(0.0) { $0 + $1.activeSeconds }
+                            lines.append("EndWallUTC: \(isoFmt.string(from: nowWall))")
+                            lines.append(String(format: "WallElapsedSec: %.2f", nowWall.timeIntervalSince(startWall)))
+                            lines.append(String(format: "MonotonicActiveSec: %.2f (Summary=%.2f, SegmentSum=%.2f)", fin.activeSeconds, summary.activeSessionSeconds, segSum))
+                            lines.append("CompletedBlocks: \(summary.completedBlockTitles.joined(separator: " -> "))")
+                            lines.append("SavedRecordsCount: \(saved.count), CheckpointCleared: \(!store.hasCheckpointFile)")
+                            lines.append("AudioStopped: true, TotalAudioFramesRendered: \(audioFramesTotal)")
+                            lines.append(String(format: "PeakRSS_MB: %.2f", Double(peakRSSBytes) / (1024.0 * 1024.0)))
+                            lines.append("RESULT: PASS")
+                        } catch {
+                            lines.append("RESULT: FAIL (\(error.localizedDescription))")
+                            errBox.add("\(preset.name): \(error.localizedDescription)")
+                        }
+                    }
+                }
+
+                let logFile = logDir.appendingPathComponent("waveF5_endurance_\(Int(preset.totalMinutes))m.log")
+                try? lines.joined(separator: "\n").write(to: logFile, atomically: true, encoding: .utf8)
+            }
+        }
+
+        group.wait()
+        #expect(errBox.errors.isEmpty, "Endurance errors: \(errBox.errors.joined(separator: "; "))")
     }
 }
