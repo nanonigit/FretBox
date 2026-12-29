@@ -74,6 +74,10 @@ final class AppState {
     private static let keyboardToneKey = "com.nanonigit.FretBox.keyboardTone"
     private static let drumFillKey = "com.nanonigit.FretBox.drumFillEnabled"
     private static let customSectionOrderKey = "com.nanonigit.FretBox.useCustomSectionOrder"
+    private static let practiceModeKey = "com.nanonigit.FretBox.practiceMode"
+    private static let chordToneFilterKey = "com.nanonigit.FretBox.chordToneFilter"
+    private static let memoryHintLevelKey = "com.nanonigit.FretBox.memoryHintLevel"
+    private static let lastPresetIDKey = "com.nanonigit.FretBox.lastPresetID"
 
     private var isRestoringState: Bool = false
 
@@ -153,6 +157,33 @@ final class AppState {
             UserDefaults.standard.set(useCustomSectionOrder, forKey: Self.customSectionOrderKey)
         }
     }
+    var practiceMode: PracticeMode = .freeImprov {
+        didSet {
+            guard !isRestoringState else { return }
+            UserDefaults.standard.set(practiceMode.rawValue, forKey: Self.practiceModeKey)
+        }
+    }
+    var chordToneFilter: ChordToneDegreeFilter = .all {
+        didSet {
+            guard !isRestoringState else { return }
+            UserDefaults.standard.set(chordToneFilter.rawValue, forKey: Self.chordToneFilterKey)
+        }
+    }
+    var memoryHintLevel: MemoryHintLevel = .rootsOnly {
+        didSet {
+            guard !isRestoringState else { return }
+            UserDefaults.standard.set(memoryHintLevel.rawValue, forKey: Self.memoryHintLevelKey)
+        }
+    }
+    var memoryRevealAnswer: Bool = false
+    var freeImprovShowTab: Bool = false
+    var lastPresetID: String? = nil {
+        didSet {
+            guard !isRestoringState else { return }
+            UserDefaults.standard.set(lastPresetID, forKey: Self.lastPresetIDKey)
+        }
+    }
+    var showQuickStartPopover: Bool = false
     var phraseTipIndex: Int = 0 {
         didSet {
             UserDefaults.standard.set(phraseTipIndex, forKey: Self.phraseTipIndexKey)
@@ -261,6 +292,19 @@ final class AppState {
             // Preserve legacy custom section order automatically on upgrade
             self.useCustomSectionOrder = true
         }
+        if let savedModeRaw = UserDefaults.standard.string(forKey: Self.practiceModeKey),
+           let savedMode = PracticeMode(rawValue: savedModeRaw) {
+            self.practiceMode = savedMode
+        }
+        if let savedCTRaw = UserDefaults.standard.string(forKey: Self.chordToneFilterKey),
+           let savedCT = ChordToneDegreeFilter(rawValue: savedCTRaw) {
+            self.chordToneFilter = savedCT
+        }
+        if let savedMemRaw = UserDefaults.standard.object(forKey: Self.memoryHintLevelKey) as? Int,
+           let savedMem = MemoryHintLevel(rawValue: savedMemRaw) {
+            self.memoryHintLevel = savedMem
+        }
+        self.lastPresetID = UserDefaults.standard.string(forKey: Self.lastPresetIDKey)
         if let savedCountIn = UserDefaults.standard.object(forKey: Self.countInKey) as? Bool {
             self.countInEnabled = savedCountIn
         }
@@ -295,6 +339,23 @@ final class AppState {
         }
         if ProcessInfo.processInfo.arguments.contains("--verify-blues") {
             self.settings.progression = .bluesMinor
+        }
+        if let modeArgIdx = ProcessInfo.processInfo.arguments.firstIndex(of: "--verify-mode"),
+           modeArgIdx + 1 < ProcessInfo.processInfo.arguments.count,
+           let mode = PracticeMode(rawValue: ProcessInfo.processInfo.arguments[modeArgIdx + 1]) {
+            self.practiceMode = mode
+            if mode == .chordChanges {
+                self.settings.progression = .iiVIMajor
+                self.settings.key = .g
+                self.settings.selectedScale = .major
+            } else if mode == .chordTone {
+                self.settings.displayMode = .both
+            } else if mode == .positionTraining, let first = self.orderedPositionBoxes.first {
+                self.boxSelectionMode = .single(first.id)
+            }
+        }
+        if ProcessInfo.processInfo.arguments.contains("--open-quickstart") {
+            self.showQuickStartPopover = true
         }
         isRestoringState = false
 
@@ -765,6 +826,90 @@ final class AppState {
     func resetSectionOrder() {
         settings.sectionOrder = WorkspaceSection.allCases
         showToast("セクション配置を初期順に戻しました")
+    }
+
+    // MARK: - Practice Mode & Quick Start (Wave B)
+
+    func switchPracticeMode(_ mode: PracticeMode) {
+        practiceMode = mode
+        memoryRevealAnswer = false
+        switch mode {
+        case .freeImprov:
+            break
+        case .chordTone:
+            if settings.displayMode == .scaleOnly {
+                settings.displayMode = .both
+            }
+        case .phraseTraining:
+            break
+        case .positionTraining:
+            if settings.positionBoxes.isEmpty {
+                addPositionBox(startFret: 5, endFret: 8)
+            } else if boxSelectionMode == .allPositions, let first = orderedPositionBoxes.first {
+                selectBoxMode(.single(first.id))
+            }
+        case .chordChanges:
+            if !settings.progression.isMultiBar {
+                settings.progression = .iiVIMajor
+                currentBarIndex = 0
+            }
+        case .memoryTraining:
+            break
+        }
+    }
+
+    func applyQuickStartPreset(_ preset: PracticePreset, startPlayback: Bool = true) {
+        settings.key = preset.key
+        settings.selectedScale = preset.scale
+        settings.progression = preset.progression
+        settings.oneChordQuality = preset.oneChordQuality
+        settings.bpm = preset.bpm
+        settings.overlayEnabled = false
+        currentBarIndex = 0
+        selectBackingStyle(preset.backingStyle)
+        keyboardTone = preset.keyboardTone
+        switchPracticeMode(preset.mode)
+        lastPresetID = preset.id
+        showQuickStartPopover = false
+        showToast("開始: \(preset.title)（\(preset.bpm) BPM）")
+        if startPlayback && !isPlaying {
+            togglePlayback()
+        }
+    }
+
+    var nextBar: ChordBar {
+        let all = bars
+        guard !all.isEmpty else { return activeBar }
+        let nextIdx = (currentBarIndex + 1) % all.count
+        return all[nextIdx]
+    }
+
+    var currentCoachingPrompt: String {
+        PracticeCoachingEngine.prompt(
+            mode: practiceMode,
+            activeBar: activeBar,
+            nextBar: nextBar,
+            preferFlat: settings.key.prefersFlats,
+            activeBox: activeConstraintBoxes.first ?? orderedPositionBoxes.first,
+            chordToneFilter: chordToneFilter,
+            memoryLevel: memoryHintLevel,
+            instrument: settings.instrument
+        )
+    }
+
+    var nextChordTargetPreview: NextChordTargetPreview {
+        let window: ClosedRange<Int> = {
+            if let box = activeConstraintBoxes.first ?? orderedPositionBoxes.first {
+                return box.startFret...box.endFret
+            }
+            return 4...9
+        }()
+        return PracticeCoachingEngine.nextThirdTarget(
+            nextBar: nextBar,
+            preferFlat: settings.key.prefersFlats,
+            instrument: settings.instrument,
+            fretWindow: window
+        )
     }
 
     func resetToDefaults() {

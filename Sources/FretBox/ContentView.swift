@@ -128,7 +128,7 @@ struct ContentView: View {
             state.adjustBPM(by: press.key == .upArrow ? step : -step)
             return .handled
         }
-        .onKeyPress(characters: CharacterSet(charactersIn: "pPlL[]{},")) { press in
+        .onKeyPress(characters: CharacterSet(charactersIn: "pPlLhH[]{},")) { press in
             if press.characters == "," && press.modifiers.contains(.command) {
                 withAnimation(.easeInOut(duration: DS.Duration.panel)) {
                     state.showSettings.toggle()
@@ -142,6 +142,14 @@ struct ContentView: View {
                 return .handled
             case "l":
                 state.loopLickPreview.toggle()
+                return .handled
+            case "h":
+                if state.practiceMode == .memoryTraining {
+                    state.memoryHintLevel = state.memoryHintLevel.next
+                    state.memoryRevealAnswer = false
+                } else {
+                    state.settings.hideNonRoots.toggle()
+                }
                 return .handled
             case "[":
                 state.transposeKey(by: -1)
@@ -195,17 +203,25 @@ struct ContentView: View {
                             .foregroundStyle(DS.Palette.dangerCoral)
                     }
 
-                    // Region 2: Session Bar
-                    SessionBarView(state: state)
+                    // Wave B04: Prominent Practice Mode Selector + Quick Start
+                    PracticeModeBarView(state: state)
+
+                    // Region 2: Session Bar (hidden in Memory Training to reduce theory clutter per B05)
+                    if state.practiceMode != .memoryTraining {
+                        SessionBarView(state: state)
+                    }
 
                     // Region 3: Priority-1 Large Chord + Interactive Timeline
-                    ProgressionTimelineView(state: state)
+                    ProgressionTimelineView(
+                        state: state,
+                        emphasizeChords: state.practiceMode == .chordChanges || state.practiceMode == .freeImprov
+                    )
 
-                    // Region 4: Pinned Fretboard Centerpiece (Never scrolls out of view)
+                    // Region 4: Pinned Fretboard Centerpiece (Expanded in Free / Position / Memory modes)
                     fretboardCenterpieceCard
 
-                    // Region 5: Practice Area (Absorbs remaining vertical space; 1-bar TAB fits without scroll)
-                    practiceAreaCard
+                    // Region 5: Mode-Tailored Practice Area (B05 / B07 / B08)
+                    ModePracticeAreaView(state: state)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
                 .padding(.horizontal, DS.Spacing.lg)
@@ -321,7 +337,10 @@ struct ContentView: View {
                 }
             }
 
-            FretboardView(state: state)
+            let isExpandedFretboard = (state.practiceMode == .freeImprov && !state.freeImprovShowTab)
+                || state.practiceMode == .positionTraining
+                || state.practiceMode == .memoryTraining
+            FretboardView(state: state, expanded: isExpandedFretboard)
         }
         .padding(.horizontal, DS.Spacing.md)
         .padding(.vertical, DS.Spacing.sm)

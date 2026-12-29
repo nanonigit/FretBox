@@ -935,4 +935,68 @@ struct MusicTheoryTests {
             }
         }
     }
+
+    @Test("Wave B: All 6 PracticeModes and 6 Quick Start presets are complete and generate Japanese coaching prompts")
+    func practiceModesAndQuickStartPresets() {
+        #expect(PracticeMode.allCases.count == 6)
+        #expect(PracticePreset.allPresets.count == 6)
+
+        let expectedTitles = [
+            "A Minor Pentatonic",
+            "A Minor Blues",
+            "A Major Blues",
+            "G Major II-V-I",
+            "C Major I-VI-II-V",
+            "D Dorian"
+        ]
+        #expect(PracticePreset.allPresets.map(\.title) == expectedTitles)
+        #expect(PracticePreset.allPresets.map(\.bpm) == [80, 90, 90, 84, 100, 80])
+
+        let am7 = ChordBar(id: 0, root: .a, quality: .m7)
+        let d7 = ChordBar(id: 1, root: .d, quality: .dom7)
+        let box = PositionBox(startFret: 5, endFret: 8)
+        for mode in PracticeMode.allCases {
+            #expect(!mode.displayName.isEmpty)
+            #expect(!mode.summary.isEmpty)
+            let prompt = PracticeCoachingEngine.prompt(
+                mode: mode,
+                activeBar: am7,
+                nextBar: d7,
+                preferFlat: false,
+                activeBox: box,
+                chordToneFilter: .all,
+                memoryLevel: .rootsOnly,
+                instrument: .guitar
+            )
+            #expect(!prompt.isEmpty, "Empty coaching prompt for \(mode)")
+        }
+    }
+
+    @Test("Wave B: ChordToneDegreeFilter, MemoryHintLevel, and Next-Chord 3rd Target Preview work accurately")
+    func chordToneFilterMemoryLevelsAndTargetPreview() {
+        // Am7 = A(0), C(3), E(7), G(10)
+        #expect(ChordToneDegreeFilter.root.matches(intervalFromChordRoot: 0, quality: .m7))
+        #expect(!ChordToneDegreeFilter.root.matches(intervalFromChordRoot: 3, quality: .m7))
+        #expect(ChordToneDegreeFilter.third.matches(intervalFromChordRoot: 3, quality: .m7))
+        #expect(ChordToneDegreeFilter.fifth.matches(intervalFromChordRoot: 7, quality: .m7))
+        #expect(ChordToneDegreeFilter.seventh.matches(intervalFromChordRoot: 10, quality: .m7))
+        #expect(ChordToneDegreeFilter.guideTones.matches(intervalFromChordRoot: 3, quality: .m7))
+        #expect(ChordToneDegreeFilter.guideTones.matches(intervalFromChordRoot: 10, quality: .m7))
+        #expect(!ChordToneDegreeFilter.guideTones.matches(intervalFromChordRoot: 7, quality: .m7))
+
+        // MemoryHintLevel cycles 1 -> 2 -> 3 -> 4 -> 5 -> 1
+        #expect(MemoryHintLevel.allScale.next == .chordTones)
+        #expect(MemoryHintLevel.blank.next == .allScale)
+
+        // G Major II-V-I: D7's 3rd is F#, Gmaj7's 3rd is B
+        let d7 = ChordBar(id: 1, root: .d, quality: .dom7)
+        let gmaj7 = ChordBar(id: 2, root: .g, quality: .maj7)
+        let previewD7 = PracticeCoachingEngine.nextThirdTarget(nextBar: d7, preferFlat: false, instrument: .guitar, fretWindow: 4...9)
+        #expect(previewD7.targetPitch == .fSharp)
+        #expect(!previewD7.candidatePositions.isEmpty)
+
+        let previewG = PracticeCoachingEngine.nextThirdTarget(nextBar: gmaj7, preferFlat: false, instrument: .bass, fretWindow: 4...9)
+        #expect(previewG.targetPitch == .b)
+        #expect(!previewG.candidatePositions.isEmpty)
+    }
 }

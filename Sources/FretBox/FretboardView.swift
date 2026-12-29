@@ -3,6 +3,7 @@ import SwiftUI
 
 struct FretboardView: View {
     @Bindable var state: AppState
+    var expanded: Bool = false
     @Environment(\.colorScheme) private var colorScheme
 
     private var theme: AppTheme { AppTheme(colorScheme: colorScheme) }
@@ -23,7 +24,11 @@ struct FretboardView: View {
 
     var body: some View {
         let fretNumberHeight: CGFloat = ceil(16 * textScale)
-        let cardHeight: CGFloat = (state.settings.instrument == .guitar ? 216 : 164) + fretNumberHeight
+        let isCompactForPhrase = (state.practiceMode == .phraseTraining)
+        let baseHeight: CGFloat = state.settings.instrument == .guitar
+            ? (expanded ? 256 : (isCompactForPhrase ? 184 : 210))
+            : (expanded ? 196 : (isCompactForPhrase ? 148 : 160))
+        let cardHeight: CGFloat = baseHeight + fretNumberHeight
 
         VStack(alignment: .leading, spacing: 6) {
             GeometryReader { geo in
@@ -292,28 +297,130 @@ struct FretboardView: View {
         rowHeight: CGFloat
     ) -> some View {
         let ctx = state.activeContext
-        let boxes = state.settings.positionBoxes
-        let hasBoxes = !boxes.isEmpty
+        let activeBoxes = state.activeConstraintBoxes
+        let allBoxes = state.settings.positionBoxes
+        let boxesToHighlight = activeBoxes.isEmpty ? allBoxes : activeBoxes
+        let hasBoxes = !boxesToHighlight.isEmpty
         let badgeSize = min(min(cellWidth * 0.78, rowHeight * 0.78), 28.0)
+
+        let isMemoryBlank = (state.practiceMode == .memoryTraining && !state.memoryRevealAnswer && state.memoryHintLevel == .blank)
+        let nextTargetPC: PitchClass? = (state.practiceMode == .chordChanges && state.bars.count > 1 && !isMemoryBlank)
+            ? state.nextChordTargetPreview.targetPitch
+            : nil
 
         ForEach(0..<stringCount, id: \.self) { sIdx in
             ForEach(0..<fretCount, id: \.self) { fret in
                 let pc = state.settings.instrument.pitchClass(stringIndex: sIdx, fret: fret)
-                if let marker = FretboardCalculator.marker(
-                    for: pc,
-                    context: ctx,
-                    displayMode: state.settings.displayMode,
-                    labelMode: state.settings.labelMode,
-                    hideNonRoots: state.settings.hideNonRoots
-                ) {
-                    let isInsideBox = !hasBoxes || boxes.contains(where: { $0.contains(fret: fret) })
+                let isInsideBox = !hasBoxes || boxesToHighlight.contains(where: { $0.contains(fret: fret) })
+                let outOfBoxOpacity: Double = (state.practiceMode == .positionTraining && hasBoxes && !isInsideBox) ? 0.18 : 1.0
+
+                // Gold target ring preview in Chord Changes mode (Wave B05 / Wave C foundation)
+                if let targetPC = nextTargetPC, pc == targetPC {
+                    Circle()
+                        .stroke(theme.targetGold, lineWidth: 2.2)
+                        .frame(width: badgeSize + 6, height: badgeSize + 6)
+                        .opacity(isInsideBox ? 0.95 : 0.35)
+                        .position(
+                            x: (CGFloat(fret) + 0.5) * cellWidth,
+                            y: (CGFloat(sIdx) + 0.5) * rowHeight
+                        )
+                }
+
+                if let marker = resolvedModeMarker(for: pc, context: ctx) {
                     noteBadge(marker: marker, size: badgeSize, emphasized: isInsideBox)
+                        .opacity(outOfBoxOpacity)
                         .position(
                             x: (CGFloat(fret) + 0.5) * cellWidth,
                             y: (CGFloat(sIdx) + 0.5) * rowHeight
                         )
                 }
             }
+        }
+    }
+
+    private func resolvedModeMarker(for pc: PitchClass, context ctx: ActiveScaleContext) -> FretCellMarker? {
+        switch state.practiceMode {
+        case .memoryTraining:
+            if state.memoryRevealAnswer {
+                return FretboardCalculator.marker(
+                    for: pc,
+                    context: ctx,
+                    displayMode: .both,
+                    labelMode: state.settings.labelMode,
+                    hideNonRoots: false
+                )
+            }
+            switch state.memoryHintLevel {
+            case .blank:
+                return nil
+            case .rootsOnly:
+                return FretboardCalculator.marker(
+                    for: pc,
+                    context: ctx,
+                    displayMode: state.settings.displayMode,
+                    labelMode: state.settings.labelMode,
+                    hideNonRoots: true
+                )
+            case .guideTones:
+                let iv = state.activeBar.root.interval(to: pc)
+                guard ChordToneDegreeFilter.guideTones.matches(intervalFromChordRoot: iv, quality: state.activeBar.quality) else {
+                    return nil
+                }
+                return FretboardCalculator.marker(
+                    for: pc,
+                    context: ctx,
+                    displayMode: .chordTonesOnly,
+                    labelMode: state.settings.labelMode,
+                    hideNonRoots: false
+                )
+            case .chordTones:
+                return FretboardCalculator.marker(
+                    for: pc,
+                    context: ctx,
+                    displayMode: .chordTonesOnly,
+                    labelMode: state.settings.labelMode,
+                    hideNonRoots: false
+                )
+            case .allScale:
+                return FretboardCalculator.marker(
+                    for: pc,
+                    context: ctx,
+                    displayMode: .both,
+                    labelMode: state.settings.labelMode,
+                    hideNonRoots: false
+                )
+            }
+
+        case .chordTone:
+            let iv = state.activeBar.root.interval(to: pc)
+            if state.chordToneFilter != .all {
+                guard state.chordToneFilter.matches(intervalFromChordRoot: iv, quality: state.activeBar.quality) else {
+                    return nil
+                }
+                return FretboardCalculator.marker(
+                    for: pc,
+                    context: ctx,
+                    displayMode: .chordTonesOnly,
+                    labelMode: state.settings.labelMode,
+                    hideNonRoots: false
+                )
+            }
+            return FretboardCalculator.marker(
+                for: pc,
+                context: ctx,
+                displayMode: .both,
+                labelMode: state.settings.labelMode,
+                hideNonRoots: false
+            )
+
+        default:
+            return FretboardCalculator.marker(
+                for: pc,
+                context: ctx,
+                displayMode: state.settings.displayMode,
+                labelMode: state.settings.labelMode,
+                hideNonRoots: state.settings.hideNonRoots
+            )
         }
     }
 
