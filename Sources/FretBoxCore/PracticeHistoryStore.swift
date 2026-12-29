@@ -942,8 +942,9 @@ public struct PracticeSessionSegmentRecorder: Equatable, Sendable {
         guard elapsed > 0 else { return }
         activeSecondsAccumulated += elapsed
 
-        // Merge with previous segment if identical state to avoid fragmentation without losing a single millisecond!
+        // Merge with previous segment ONLY if identical state (including Rhythm Box fields!) and contiguous (no pause gap)
         if var last = closedSegments.last,
+           abs(segStart.timeIntervalSince(last.endedAt)) < 0.5,
            last.instrument == st.instrument,
            last.practiceMode == st.practiceMode,
            last.key == st.key,
@@ -952,7 +953,13 @@ public struct PracticeSessionSegmentRecorder: Equatable, Sendable {
            last.bpm == st.bpm,
            last.positionDescription == st.positionDescription,
            last.hintLevel == st.hintLevel,
-           last.targetRule == st.targetRule {
+           last.targetRule == st.targetRule,
+           last.rhythmGenre == st.rhythmGenre,
+           last.rhythmPatternID == st.rhythmPatternID,
+           last.rhythmVariation == st.rhythmVariation,
+           last.rhythmSwing == st.rhythmSwing,
+           last.rhythmAutoFill == st.rhythmAutoFill,
+           last.rhythmMixPreset == st.rhythmMixPreset {
             last.endedAt = max(last.endedAt, now)
             last.activeSeconds += elapsed
             closedSegments[closedSegments.count - 1] = last

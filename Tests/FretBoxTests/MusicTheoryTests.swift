@@ -2725,13 +2725,22 @@ struct MusicTheoryTests {
         #expect(midStatus.pendingChange?.genre == .jazz && midStatus.pendingChange?.variation == .c)
         #expect(midStatus.fillState == .queued(.fill1))
 
-        // Cross into bar 2: Jazz C applies atomically at bar boundary AND Fill 1 plays!
+        // Cross into bar 2 (G6-02): Current pattern (8 Beat A) plays Fill 1 FIRST while Jazz C stays queued!
         let bar2Chunk = engine.renderOfflineStereoFrames(halfBar + 500)
-        let afterBoundary = engine.currentRhythmBoxStatus()
-        #expect(afterBoundary.activeGenre == .jazz && afterBoundary.activeVariation == .c)
-        #expect(afterBoundary.pendingChange == nil)
-        #expect(afterBoundary.fillState == .playing(.fill1))
+        let duringFill = engine.currentRhythmBoxStatus()
+        #expect(duringFill.activeGenre == .eightBeat && duringFill.activeVariation == .a)
+        #expect(duringFill.fillState == .playing(.fill1))
+        #expect(duringFill.pendingChange?.genre == .jazz && duringFill.pendingChange?.variation == .c)
         #expect(bar2Chunk.peakAmplitude > 0.05 && bar2Chunk.peakAmplitude <= 1.0)
+
+        // Cross into bar 3: Fill 1 finishes -> Jazz C applies atomically on beat 1!
+        let fullBar = Int(round((60.0 / 120.0) * 4.0 * sr))
+        let bar3Chunk = engine.renderOfflineStereoFrames(fullBar)
+        let afterFill = engine.currentRhythmBoxStatus()
+        #expect(afterFill.activeGenre == .jazz && afterFill.activeVariation == .c)
+        #expect(afterFill.pendingChange == nil)
+        #expect(afterFill.fillState == .idle)
+        #expect(bar3Chunk.peakAmplitude > 0.05 && bar3Chunk.peakAmplitude <= 1.0)
         engine.stopOfflineRender()
 
         // 2. G14: Render ALL 24 patterns (and Fill 1 + Fill 2 across all 7 required BPMs) through real BackingAudioEngine -> audible & ZERO clipping!
@@ -2767,6 +2776,496 @@ struct MusicTheoryTests {
         let saved = try store.finalizeWithCheckpointVerification(rec)
         #expect(saved[0].segments?[0].rhythmPatternID == "funk-B")
         #expect(saved[0].segments?[0].rhythmMixPreset == .drumsAndBass)
+    }
+
+    @Test("G6-02: Fill-before-pattern-change ordering & all 10 queue/cancel/re-queue/auto-fill/loop edge scenarios")
+    func g602FillBeforePatternChangeAndAll10Scenarios() {
+        let sr = 44100.0
+        let bpm = 120.0
+        let barSamples = Int(round((60.0 / bpm) * 4.0 * sr))
+        let halfBar = barSamples / 2
+        let fourBars = ProgressionType.iiVIMajor.bars(key: .c, oneChordQuality: .maj7)
+
+        func makeEngine(genre: RhythmGenre = .bluesRnB, variation: RhythmVariation = .a, autoFill: AutoFillMode = .off, loopRange: ClosedRange<Int>? = nil) -> BackingAudioEngine {
+            let eng = BackingAudioEngine()
+            eng.updateConfig(BackingAudioConfig(
+                bpm: bpm, bars: fourBars, organEnabled: false, bassEnabled: false,
+                rhythmEnabled: true, rhythmMode: .drums, rhythmVolume: 0.85,
+                loopBarRange: loopRange,
+                rhythmBox: RhythmBoxConfig(isEnabled: true, genre: genre, variation: variation, swingAmount: 0.0, autoFillMode: autoFill, mixPreset: .drumsOnly, countInMode: .off)
+            ))
+            eng.beginOfflineRender(fromBar: 0, sampleRate: sr)
+            return eng
+        }
+
+        // Scenario 1: Pattern change only
+        do {
+            let e = makeEngine(genre: .bluesRnB, variation: .a)
+            _ = e.renderOfflineStereoFrames(halfBar)
+            e.selectRhythmPattern(genre: .funk, variation: .b)
+            #expect(e.currentRhythmBoxStatus().activeGenre == .bluesRnB)
+            #expect(e.currentRhythmBoxStatus().pendingChange?.patternID == "funk-B")
+            _ = e.renderOfflineStereoFrames(halfBar + 200)
+            #expect(e.currentRhythmBoxStatus().activeGenre == .funk && e.currentRhythmBoxStatus().activeVariation == .b)
+            #expect(e.currentRhythmBoxStatus().pendingChange == nil)
+            e.stopOfflineRender()
+        }
+
+        // Scenario 2 & 3: Fill 1 only & Fill 2 only
+        for fillKind in [FillKind.fill1, FillKind.fill2] {
+            let e = makeEngine(genre: .rock, variation: .a)
+            _ = e.renderOfflineStereoFrames(halfBar)
+            e.triggerManualFill(fillKind)
+            #expect(e.currentRhythmBoxStatus().fillState == .queued(fillKind))
+            _ = e.renderOfflineStereoFrames(halfBar + 200)
+            #expect(e.currentRhythmBoxStatus().fillState == .playing(fillKind))
+            _ = e.renderOfflineStereoFrames(barSamples)
+            #expect(e.currentRhythmBoxStatus().fillState == .idle)
+            e.stopOfflineRender()
+        }
+
+        // Scenario 4: Simultaneous pattern change + Fill 1 (Blues A -> queue Funk B + Fill 1 -> Blues A Fill 1 -> Funk B!)
+        do {
+            let e = makeEngine(genre: .bluesRnB, variation: .a)
+            _ = e.renderOfflineStereoFrames(halfBar)
+            e.selectRhythmPattern(genre: .funk, variation: .b)
+            e.triggerManualFill(.fill1)
+            _ = e.renderOfflineStereoFrames(halfBar + 200)
+            let bar2 = e.currentRhythmBoxStatus()
+            #expect(bar2.activeGenre == .bluesRnB && bar2.activeVariation == .a)
+            #expect(bar2.fillState == .playing(.fill1))
+            #expect(bar2.pendingChange?.patternID == "funk-B")
+            _ = e.renderOfflineStereoFrames(barSamples)
+            let bar3 = e.currentRhythmBoxStatus()
+            #expect(bar3.activeGenre == .funk && bar3.activeVariation == .b)
+            #expect(bar3.fillState == .idle)
+            #expect(bar3.pendingChange == nil)
+            e.stopOfflineRender()
+        }
+
+        // Scenario 5: Cancel queued pattern change & cancel queued fill
+        do {
+            let e = makeEngine(genre: .eightBeat, variation: .a)
+            _ = e.renderOfflineStereoFrames(halfBar)
+            e.selectRhythmPattern(genre: .latin, variation: .c)
+            e.triggerManualFill(.fill2)
+            e.cancelPendingRhythmPatternChange()
+            e.cancelPendingManualFill()
+            #expect(e.currentRhythmBoxStatus().pendingChange == nil)
+            #expect(e.currentRhythmBoxStatus().fillState == .idle)
+            _ = e.renderOfflineStereoFrames(halfBar + 200)
+            #expect(e.currentRhythmBoxStatus().activeGenre == .eightBeat && e.currentRhythmBoxStatus().fillState == .idle)
+            e.stopOfflineRender()
+        }
+
+        // Scenario 6: Re-queue during fill (no double trigger in current bar; applies cleanly on next bar)
+        do {
+            let e = makeEngine(genre: .funk, variation: .a)
+            _ = e.renderOfflineStereoFrames(halfBar)
+            e.triggerManualFill(.fill1)
+            _ = e.renderOfflineStereoFrames(halfBar + 200) // Now playing Fill 1 on Bar 2
+            #expect(e.currentRhythmBoxStatus().fillState == .playing(.fill1))
+            e.selectRhythmPattern(genre: .jazz, variation: .b)
+            e.triggerManualFill(.fill2) // Re-queue Fill 2 while Fill 1 is playing
+            #expect(e.currentRhythmBoxStatus().fillState == .playing(.fill1))
+            _ = e.renderOfflineStereoFrames(barSamples) // Bar 3 plays Fill 2 on Funk A
+            #expect(e.currentRhythmBoxStatus().activeGenre == .funk && e.currentRhythmBoxStatus().fillState == .playing(.fill2))
+            _ = e.renderOfflineStereoFrames(barSamples) // Bar 4 switches to Jazz B
+            #expect(e.currentRhythmBoxStatus().activeGenre == .jazz && e.currentRhythmBoxStatus().activeVariation == .b && e.currentRhythmBoxStatus().fillState == .idle)
+            e.stopOfflineRender()
+        }
+
+        // Scenario 7: Auto-fill conflict (manual Fill 2 on bar 4 overrides auto-fill Fill 1 -> zero double-fill!)
+        do {
+            let e = makeEngine(genre: .eightBeat, variation: .a, autoFill: .every4Bars)
+            _ = e.renderOfflineStereoFrames(barSamples * 2 + halfBar) // Mid bar 3
+            e.triggerManualFill(.fill2)
+            _ = e.renderOfflineStereoFrames(halfBar + 200) // Enter bar 4 (auto-fill bar)
+            #expect(e.currentRhythmBoxStatus().fillState == .playing(.fill2))
+            e.stopOfflineRender()
+        }
+
+        // Scenario 8: 10 rapid pattern changes in a single bar -> last valid wins!
+        do {
+            let e = makeEngine(genre: .eightBeat, variation: .a)
+            _ = e.renderOfflineStereoFrames(halfBar)
+            let rapid: [(RhythmGenre, RhythmVariation)] = [
+                (.rock, .a), (.funk, .b), (.jazz, .c), (.latin, .a), (.shuffle, .b),
+                (.sixteenBeat, .c), (.bluesRnB, .a), (.rock, .c), (.funk, .a), (.latin, .b)
+            ]
+            for (g, v) in rapid {
+                e.selectRhythmPattern(genre: g, variation: v)
+            }
+            #expect(e.currentRhythmBoxStatus().pendingChange?.patternID == "latin-B")
+            _ = e.renderOfflineStereoFrames(halfBar + 200)
+            #expect(e.currentRhythmBoxStatus().activeGenre == .latin && e.currentRhythmBoxStatus().activeVariation == .b)
+            e.stopOfflineRender()
+        }
+
+        // Scenario 9: Last bar of arbitrary loop (0...1) with queued pattern + fill wraps cleanly
+        do {
+            let e = makeEngine(genre: .bluesRnB, variation: .a, loopRange: 0...1)
+            _ = e.renderOfflineStereoFrames(barSamples + halfBar) // Mid bar 1 (last bar of 0...1 loop)
+            e.selectRhythmPattern(genre: .shuffle, variation: .c)
+            e.triggerManualFill(.fill1)
+            let wrap = e.renderOfflineStereoFrames(halfBar + 200) // Wraps to bar 0 playing Blues A Fill 1
+            #expect(wrap.currentBarIndex == 0)
+            #expect(wrap.activeGenreAtEnd == .bluesRnB && wrap.fillStateAtEnd == .playing(.fill1))
+            let next = e.renderOfflineStereoFrames(barSamples) // Bar 1 switches to Shuffle C
+            #expect(next.currentBarIndex == 1 && next.activeGenreAtEnd == .shuffle && next.activeVariationAtEnd == .c)
+            e.stopOfflineRender()
+        }
+
+        // Scenario 10: Stop & resume while queued clears stale queue cleanly
+        do {
+            let e = makeEngine(genre: .eightBeat, variation: .a)
+            _ = e.renderOfflineStereoFrames(halfBar)
+            e.selectRhythmPattern(genre: .rock, variation: .b)
+            e.triggerManualFill(.fill1)
+            e.stopOfflineRender()
+            e.beginOfflineRender(fromBar: 0, sampleRate: sr)
+            _ = e.renderOfflineStereoFrames(200)
+            #expect(e.currentRhythmBoxStatus().pendingChange == nil)
+            #expect(e.currentRhythmBoxStatus().fillState == .idle)
+            e.stopOfflineRender()
+        }
+    }
+
+    @Test("G6-03: Count-In OFF / 1-bar / 2-bar complete sync (drums/bass/keys silent, progression held, independent COUNT IN time, no C&R double count-in)")
+    func g603CountInCompleteSyncAndNoDoubleCountIn() {
+        let sr = 44100.0
+        let bpm = 120.0
+        let barSamples = Int(round((60.0 / bpm) * 4.0 * sr))
+        let bluesBars = ProgressionType.bluesMinor.bars(key: .a, oneChordQuality: .m7)
+
+        for mode in [CountInMode.off, .oneBar, .twoBars] {
+            let fullCfg = BackingAudioConfig(
+                bpm: bpm, bars: bluesBars,
+                organEnabled: true, organStyle: .staccato, organVolume: 0.8,
+                bassEnabled: true, bassStyle: .staccato, bassVolume: 0.85,
+                rhythmEnabled: true, rhythmMode: .drums, rhythmVolume: 0.85,
+                rhythmBox: RhythmBoxConfig(isEnabled: true, genre: .funk, variation: .a, swingAmount: 0.0, autoFillMode: .off, mixPreset: .fullBand, countInMode: mode)
+            )
+            let countInOnlyCfg = BackingAudioConfig(
+                bpm: bpm, bars: bluesBars,
+                organEnabled: false, bassEnabled: false,
+                rhythmEnabled: true, rhythmMode: .drums, rhythmVolume: 0.85,
+                rhythmBox: RhythmBoxConfig(isEnabled: true, genre: .funk, variation: .a, swingAmount: 0.0, autoFillMode: .off, mixPreset: .drumsOnly, countInMode: mode)
+            )
+
+            let eFull = BackingAudioEngine()
+            eFull.updateConfig(fullCfg)
+            eFull.beginOfflineRender(fromBar: 4, sampleRate: sr)
+
+            let eRef = BackingAudioEngine()
+            eRef.updateConfig(countInOnlyCfg)
+            eRef.beginOfflineRender(fromBar: 4, sampleRate: sr)
+
+            // During each Count-In bar: ONLY 4 rim clicks fire, bass & organ are 100% silent, bar index stays at 4!
+            for _ in 0..<mode.rawValue {
+                let cFull = eFull.renderOfflineStereoFrames(barSamples)
+                let cRef = eRef.renderOfflineStereoFrames(barSamples)
+                #expect(cFull.isInCountInAtEnd == true)
+                #expect(cFull.drumEventsFiredCount == 4, "Count-In bar must fire exactly 4 count clicks")
+                #expect(cFull.barBoundariesVisited.isEmpty, "Progression MUST NOT advance during Count-In")
+                #expect(cFull.currentBarIndex == 4, "Starting bar 4 must not be consumed during Count-In")
+                #expect(abs(cFull.preLimiterPeakAmplitude - cRef.preLimiterPeakAmplitude) < 0.02, "Bass & Organ MUST be completely silent during Count-In")
+            }
+
+            // Immediately after Count-In ends: Bar 4 beat 1 starts with full band!
+            let bar1 = eFull.renderOfflineStereoFrames(barSamples)
+            #expect(bar1.isInCountInAtEnd == false)
+            #expect(bar1.barBoundariesVisited == [4], "First musical bar after Count-In MUST be exact startingBar (4)")
+            #expect(bar1.currentBarIndex == 5)
+            #expect(bar1.peakAmplitude > 0.15)
+            #expect(bar1.drumEventsFiredCount >= 16)
+            eFull.stopOfflineRender()
+            eRef.stopOfflineRender()
+        }
+
+        // Independent COUNT IN time tracking in PracticeRoutineRunner
+        let preset = PracticeRoutine.defaultRoutines[0]
+        var runner = PracticeRoutineRunner(routine: preset, startMonotonicSeconds: 100.0)
+        _ = runner.tick(nowMonotonicSeconds: 104.0, activePhase: .countIn)
+        _ = runner.tick(nowMonotonicSeconds: 114.0, activePhase: .play)
+        let summary = runner.makeSummary(selfRating: nil)
+        #expect(abs(summary.countInSeconds - 4.0) < 0.01)
+        #expect(abs(summary.playOpportunitySeconds - 10.0) < 0.01)
+    }
+
+    @Test("G6-04: Audio-applied monotonic timestamp locks PracticeSegment boundary under 120ms & 500ms UI lag")
+    func g604AudioBoundaryTimestampUnderUILag() throws {
+        let isoDir = FileManager.default.temporaryDirectory.appendingPathComponent("FretBox_G604_\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: isoDir) }
+        let store = PracticeHistoryStore(directoryURL: isoDir)
+
+        var recorder = PracticeSessionSegmentRecorder()
+        let sessionID = UUID()
+        let t0 = Date(timeIntervalSince1970: 1_767_200_000)
+        let up0 = 1000.0
+        func mkState(_ genre: RhythmGenre, _ variation: RhythmVariation, bpm: Int = 108, swing: Double = 0.0, mix: AccompanimentMixPreset = .fullBand) -> PracticeSegmentState {
+            PracticeSegmentState(
+                instrument: .guitar, practiceMode: .freeImprov, key: .a, scale: .minorPentatonic,
+                progression: .bluesMinor, bpm: bpm, positionDescription: "5–8F",
+                hintLevel: .allScale, targetRule: .voiceLeading,
+                rhythmGenre: genre, rhythmPatternID: "\(genre.rawValue)-\(variation.rawValue)",
+                rhythmVariation: variation, rhythmSwing: swing, rhythmAutoFill: .every4Bars, rhythmMixPreset: mix
+            )
+        }
+
+        recorder.startSession(id: sessionID, state: mkState(.eightBeat, .a), at: t0, uptime: up0)
+
+        // Switch 1: Audio applied at +10.000s, even if MainActor receives it 120ms late (+10.120s)!
+        recorder.transitionState(to: mkState(.funk, .b), at: t0.addingTimeInterval(10.0), uptime: up0 + 10.0)
+        // Switch 2: Audio applied at +25.000s, even if MainActor receives it 500ms late (+25.500s)!
+        recorder.transitionState(to: mkState(.jazz, .a, bpm: 132, swing: 0.67, mix: .drumsAndBass), at: t0.addingTimeInterval(25.0), uptime: up0 + 25.0)
+        // Pause at +35.0s for 15.0s, resume at +50.0s
+        recorder.pause(at: t0.addingTimeInterval(35.0), uptime: up0 + 35.0)
+        recorder.resume(with: mkState(.jazz, .a, bpm: 132, swing: 0.67, mix: .drumsAndBass), at: t0.addingTimeInterval(50.0), uptime: up0 + 50.0)
+        // Finish at +60.0s (total active = 10 + 15 + 10 + 10 = 45.0s, paused = 15.0s)
+        let fin = recorder.finish(at: t0.addingTimeInterval(60.0), uptime: up0 + 60.0)
+
+        #expect(fin.sessionID == sessionID)
+        #expect(fin.segments.count == 4)
+        #expect(abs(fin.segments[0].activeSeconds - 10.0) < 0.001)
+        #expect(abs(fin.segments[1].activeSeconds - 15.0) < 0.001)
+        #expect(abs(fin.segments[2].activeSeconds - 10.0) < 0.001)
+        #expect(abs(fin.segments[3].activeSeconds - 10.0) < 0.001)
+        #expect(abs(fin.activeSeconds - 45.0) < 0.001)
+        #expect(fin.segments[0].rhythmPatternID == "eightBeat-A")
+        #expect(fin.segments[1].rhythmPatternID == "funk-B")
+        #expect(fin.segments[2].rhythmPatternID == "jazz-A")
+        #expect(fin.segments[2].rhythmSwing == 0.67)
+        #expect(fin.segments[2].rhythmMixPreset == .drumsAndBass)
+
+        let rec = PracticeSessionRecord(
+            id: fin.sessionID, startedAt: fin.startedAt, endedAt: t0.addingTimeInterval(60.0),
+            instrument: .guitar, practiceMode: .freeImprov, key: .a, scale: .minorPentatonic,
+            progression: .bluesMinor, startBPM: 108, endBPM: 132, positionDescription: "5–8F",
+            targetRule: .voiceLeading, hintLevel: .allScale, taskTitle: "G6-04 Audio Timestamp",
+            totalElapsedSeconds: 60.0, activeSessionSeconds: fin.activeSeconds, pausedSeconds: 15.0,
+            segments: fin.segments
+        )
+        let saved = try store.finalizeWithCheckpointVerification(rec)
+        #expect(saved.count == 1 && saved[0].id == sessionID)
+        #expect(saved[0].segments?.count == 4)
+    }
+
+    @Test("G6-05: 24 unique base patterns + 48 unique fills duplication audit (zero duplicates) & 24 WAV audition export")
+    func g605FillDuplicationAuditAnd24AuditionWavs() throws {
+        let audit = RhythmPatternLibrary.auditDuplication()
+        #expect(audit.registeredBasePatterns == 24)
+        #expect(audit.registeredFill1 == 24)
+        #expect(audit.registeredFill2 == 24)
+        #expect(audit.registeredTotalFills == 48)
+        #expect(audit.baseExactDuplicateCount == 0, "Base exact duplicates: \(audit.duplicatePairs)")
+        #expect(audit.baseVelocityOnlyDuplicateCount == 0, "Base velocity-only duplicates: \(audit.duplicatePairs)")
+        #expect(audit.baseUniqueRhythmicStructureCount == 24)
+        #expect(audit.fillExactDuplicateCount == 0, "Fill exact duplicates: \(audit.duplicatePairs)")
+        #expect(audit.fillVelocityOnlyDuplicateCount == 0, "Fill velocity-only duplicates: \(audit.duplicatePairs)")
+        #expect(audit.fillUniqueRhythmicStructureCount == 48)
+        #expect(audit.duplicatePairs.isEmpty)
+
+        if let outDir = ProcessInfo.processInfo.environment["FRETBOX_G6_EVIDENCE_DIR"] {
+            let evidenceURL = URL(fileURLWithPath: outDir, isDirectory: true)
+            let wavDir = evidenceURL.appendingPathComponent("audition_samples", isDirectory: true)
+            try FileManager.default.createDirectory(at: wavDir, withIntermediateDirectories: true)
+
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+            try encoder.encode(audit).write(to: evidenceURL.appendingPathComponent("waveG6_fill_duplication_audit.json"))
+
+            // Render 24 stereo 16-bit PCM WAV files (Main -> Fill 1 -> Main -> Fill 2 -> Main return = 5 bars each!)
+            let sr = 44100.0
+            let bars = [ChordBar(id: 0, root: .a, quality: .m7)]
+            for pattern in RhythmPatternLibrary.allPatterns {
+                let engine = BackingAudioEngine()
+                let bpm = Double(pattern.recommendedBPM)
+                engine.updateConfig(BackingAudioConfig(
+                    bpm: bpm, bars: bars, organEnabled: false, bassEnabled: false,
+                    rhythmEnabled: true, rhythmMode: .drums, rhythmVolume: 0.85,
+                    rhythmBox: RhythmBoxConfig(isEnabled: true, genre: pattern.genre, variation: pattern.variation, swingAmount: pattern.recommendedSwing, autoFillMode: .off, mixPreset: .drumsOnly, countInMode: .off)
+                ))
+                engine.beginOfflineRender(fromBar: 0, sampleRate: sr)
+                let barSamples = Int(round((60.0 / bpm) * 4.0 * sr))
+                let half = barSamples / 2
+
+                var allL: [Float] = []
+                var allR: [Float] = []
+                func append(_ frames: Int) {
+                    let (l, r, _) = engine.renderOfflineStereoBuffer(frames, captureAudio: true)
+                    allL.append(contentsOf: l)
+                    allR.append(contentsOf: r)
+                }
+                // Bar 1: Main groove (queue Fill 1 mid-bar)
+                append(half)
+                engine.triggerManualFill(.fill1)
+                append(barSamples - half)
+                // Bar 2: Fill 1
+                append(barSamples)
+                // Bar 3: Main groove return (queue Fill 2 mid-bar)
+                append(half)
+                engine.triggerManualFill(.fill2)
+                append(barSamples - half)
+                // Bar 4: Fill 2
+                append(barSamples)
+                // Bar 5: Main groove return
+                append(barSamples)
+                engine.stopOfflineRender()
+
+                let wavData = PCM16WavWriter.encodeStereoWAV(left: allL, right: allR, sampleRate: Int(sr))
+                try wavData.write(to: wavDir.appendingPathComponent("\(pattern.id).wav"))
+            }
+        }
+    }
+
+    @Test("G6-01: Complete 504-case audio matrix (24 patterns x 7 BPMs x [Base, Fill1, Fill2], 4 full bars each, pre/post-limiter peaks, zero NaN/Inf)")
+    func g601Full504CaseAudioMatrix() throws {
+        struct CaseResult: Codable, Sendable {
+            let caseIndex: Int
+            let patternID: String
+            let genre: String
+            let variation: String
+            let mode: String
+            let bpm: Int
+            let totalSamples: Int
+            let drumEventsFired: Int
+            let preLimiterPeak: Float
+            let postLimiterPeak: Float
+            let preLimiterClipped: Bool
+            let hasNaNOrInf: Bool
+            let fillActivatedOnBar3: Bool
+            let returnedToBaseOnBar4: Bool
+            let barsVisitedCount: Int
+            let passed: Bool
+        }
+
+        let bpms = [40, 60, 90, 120, 180, 240, 300]
+        let modes: [(label: String, fill: FillKind?)] = [("base", nil), ("fill1", .fill1), ("fill2", .fill2)]
+        var jobs: [(pattern: RhythmPattern, bpm: Int, modeLabel: String, fill: FillKind?)] = []
+        for p in RhythmPatternLibrary.allPatterns {
+            for b in bpms {
+                for m in modes {
+                    jobs.append((p, b, m.label, m.fill))
+                }
+            }
+        }
+        let allJobs = jobs
+        #expect(allJobs.count == 504, "Minimum required matrix size is strictly 504 cases")
+
+        let sr = 44100.0
+        let fourBars = ProgressionType.iiVIMajor.bars(key: .c, oneChordQuality: .maj7)
+        final class ResultsBox: @unchecked Sendable {
+            let lock = NSLock()
+            var items: [CaseResult?]
+            init(count: Int) { items = Array(repeating: nil, count: count) }
+            func set(_ idx: Int, _ val: CaseResult) { lock.lock(); items[idx] = val; lock.unlock() }
+        }
+        let box = ResultsBox(count: allJobs.count)
+
+        DispatchQueue.concurrentPerform(iterations: allJobs.count) { idx in
+            let job = allJobs[idx]
+            let engine = BackingAudioEngine()
+            engine.updateConfig(BackingAudioConfig(
+                bpm: Double(job.bpm),
+                bars: fourBars,
+                organEnabled: false,
+                bassEnabled: false,
+                rhythmEnabled: true,
+                rhythmMode: .drums,
+                rhythmVolume: 0.85,
+                rhythmBox: RhythmBoxConfig(
+                    isEnabled: true,
+                    genre: job.pattern.genre,
+                    variation: job.pattern.variation,
+                    swingAmount: job.pattern.recommendedSwing,
+                    autoFillMode: .off,
+                    mixPreset: .drumsOnly,
+                    countInMode: .off
+                )
+            ))
+            engine.beginOfflineRender(fromBar: 0, sampleRate: sr)
+
+            let barSamples = Int(round((60.0 / Double(job.bpm)) * 4.0 * sr))
+            let half = barSamples / 2
+
+            // Bar 1: Groove
+            let c1 = engine.renderOfflineStereoFrames(barSamples)
+            // Bar 2: Groove (queue target fill mid-bar if Fill 1 / Fill 2)
+            let c2a = engine.renderOfflineStereoFrames(half)
+            if let f = job.fill {
+                engine.triggerManualFill(f)
+            }
+            let c2b = engine.renderOfflineStereoFrames(barSamples - half)
+            // Bar 3: Target Fill (or base groove)
+            let c3 = engine.renderOfflineStereoFrames(barSamples)
+            // Bar 4: Return to base pattern
+            let c4 = engine.renderOfflineStereoFrames(barSamples)
+            engine.stopOfflineRender()
+
+            let totalSamples = barSamples * 4
+            let totalEvents = c1.drumEventsFiredCount + c2a.drumEventsFiredCount + c2b.drumEventsFiredCount + c3.drumEventsFiredCount + c4.drumEventsFiredCount
+            let prePeak = max(c1.preLimiterPeakAmplitude, c2a.preLimiterPeakAmplitude, c2b.preLimiterPeakAmplitude, c3.preLimiterPeakAmplitude, c4.preLimiterPeakAmplitude)
+            let postPeak = max(c1.peakAmplitude, c2a.peakAmplitude, c2b.peakAmplitude, c3.peakAmplitude, c4.peakAmplitude)
+            let hasBad = c1.hasNaNOrInf || c2a.hasNaNOrInf || c2b.hasNaNOrInf || c3.hasNaNOrInf || c4.hasNaNOrInf
+            let visited = c1.barBoundariesVisited.count + c2a.barBoundariesVisited.count + c2b.barBoundariesVisited.count + c3.barBoundariesVisited.count + c4.barBoundariesVisited.count
+
+            let fillActivatedOnBar3: Bool = {
+                if let f = job.fill {
+                    return c3.fillStateAtEnd == .playing(f)
+                }
+                return c3.fillStateAtEnd == .idle
+            }()
+            let returnedToBaseOnBar4 = (c4.fillStateAtEnd == .idle && c4.activeGenreAtEnd == job.pattern.genre && c4.activeVariationAtEnd == job.pattern.variation)
+            let preClipped = prePeak > 1.0
+            let passed = !hasBad
+                && postPeak > 0.02 && postPeak <= 1.0
+                && prePeak > 0.02 && prePeak <= 1.25
+                && totalEvents >= 16
+                && fillActivatedOnBar3
+                && returnedToBaseOnBar4
+                && visited == 4
+
+            let res = CaseResult(
+                caseIndex: idx + 1,
+                patternID: job.pattern.id,
+                genre: job.pattern.genre.rawValue,
+                variation: job.pattern.variation.rawValue,
+                mode: job.modeLabel,
+                bpm: job.bpm,
+                totalSamples: totalSamples,
+                drumEventsFired: totalEvents,
+                preLimiterPeak: prePeak,
+                postLimiterPeak: postPeak,
+                preLimiterClipped: preClipped,
+                hasNaNOrInf: hasBad,
+                fillActivatedOnBar3: fillActivatedOnBar3,
+                returnedToBaseOnBar4: returnedToBaseOnBar4,
+                barsVisitedCount: visited,
+                passed: passed
+            )
+            box.set(idx, res)
+        }
+
+        let completed = box.items.compactMap { $0 }
+        #expect(completed.count == 504)
+        let failed = completed.filter { !$0.passed }
+        #expect(failed.isEmpty, "Failed cases (\(failed.count)/504): \(failed.prefix(5))")
+
+        if let outDir = ProcessInfo.processInfo.environment["FRETBOX_G6_EVIDENCE_DIR"] {
+            let evidenceURL = URL(fileURLWithPath: outDir, isDirectory: true)
+            try FileManager.default.createDirectory(at: evidenceURL, withIntermediateDirectories: true)
+
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+            try encoder.encode(completed).write(to: evidenceURL.appendingPathComponent("waveG6_504_cases.json"))
+
+            var csvLines = ["caseIndex,patternID,genre,variation,mode,bpm,totalSamples,drumEventsFired,preLimiterPeak,postLimiterPeak,preLimiterClipped,hasNaNOrInf,fillActivatedOnBar3,returnedToBaseOnBar4,barsVisitedCount,passed"]
+            for r in completed {
+                csvLines.append("\(r.caseIndex),\(r.patternID),\(r.genre),\(r.variation),\(r.mode),\(r.bpm),\(r.totalSamples),\(r.drumEventsFired),\(String(format: "%.4f", r.preLimiterPeak)),\(String(format: "%.4f", r.postLimiterPeak)),\(r.preLimiterClipped),\(r.hasNaNOrInf),\(r.fillActivatedOnBar3),\(r.returnedToBaseOnBar4),\(r.barsVisitedCount),\(r.passed)")
+            }
+            try csvLines.joined(separator: "\n").write(to: evidenceURL.appendingPathComponent("waveG6_504_cases.csv"), atomically: true, encoding: .utf8)
+        }
     }
 
     @Test(

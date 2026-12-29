@@ -324,6 +324,8 @@ final class AppState {
     var rhythmFillState: FillState = .idle
     var rhythmCountInBarsRemaining: Int = 0
     var showRhythmBoxPopover: Bool = false
+    var showRhythmPerformancePanel: Bool = false
+    var rhythmPerformancePanelAlwaysOnTop: Bool = true
     private var tapTempoEstimator = TapTempoEstimator()
     // Wave F01 / F.4 / F.5: Crash-Safe Local Practice History Store & 3-Step Segment Recorder
     let historyStore: PracticeHistoryStore
@@ -606,19 +608,24 @@ final class AppState {
             self.showRhythmBoxPopover = true
         }
         #endif
-        audioEngine.setOnRhythmBoxStateChanged { [weak self] genre, variation, pending, fill, countInRem in
+        audioEngine.setOnRhythmBoxStateChanged { [weak self] genre, variation, pending, fill, countInRem, appliedUptime in
             Task { @MainActor [weak self] in
                 guard let self else { return }
-                let patternChanged = (self.activeRhythmGenre != genre || self.activeRhythmVariation != variation)
-                self.activeRhythmGenre = genre
-                self.activeRhythmVariation = variation
-                self.pendingRhythmPatternChange = pending
-                self.rhythmFillState = fill
-                self.rhythmCountInBarsRemaining = countInRem
-                // G13: Record Rhythm Box pattern change in PracticeSegment strictly at audio-applied bar boundary!
-                if patternChanged {
-                    self.notifySegmentStateChanged()
-                }
+                self.applyRhythmBoxAudioState(
+                    genre: genre,
+                    variation: variation,
+                    pending: pending,
+                    fill: fill,
+                    countInRemaining: countInRem,
+                    appliedUptime: appliedUptime
+                )
+            }
+        }
+        audioEngine.setOnCountInBeat { [weak self] remainingBars, beatIndex in
+            Task { @MainActor [weak self] in
+                guard let self, self.isPlaying else { return }
+                self.rhythmCountInBarsRemaining = remainingBars
+                self.currentBeatIndex = beatIndex
             }
         }
         NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification, object: nil, queue: .main) { [weak self] _ in
@@ -1586,7 +1593,11 @@ final class AppState {
                 try? await Task.sleep(for: .milliseconds(500))
                 guard !Task.isCancelled, let self else { break }
                 guard var runner = self.activeRoutineRunner else { break }
-                let phase: CallAndResponsePhase? = self.callAndResponseEnabled ? self.callAndResponseEngine.phase : nil
+                let phase: CallAndResponsePhase? = {
+                    if self.rhythmCountInBarsRemaining > 0 { return .countIn }
+                    if self.callAndResponseEnabled { return self.callAndResponseEngine.phase }
+                    return nil
+                }()
                 let event = runner.tick(nowMonotonicSeconds: ProcessInfo.processInfo.systemUptime, activePhase: phase)
                 self.activeRoutineRunner = runner
                 self.checkpointCounter += 1
@@ -1795,6 +1806,37 @@ final class AppState {
     func cancelPendingRhythmPattern() {
         pendingRhythmPatternChange = nil
         audioEngine.cancelPendingRhythmPatternChange()
+    }
+
+    func cancelPendingRhythmFill() {
+        audioEngine.cancelPendingManualFill()
+        if rhythmFillState.isQueued {
+            rhythmFillState = .idle
+        }
+    }
+
+    /// G6-04: Applies audio-thread Rhythm Box state transition using the EXACT audio-thread monotonic uptime
+    /// so PracticeSegment boundaries never drift even under MainActor UI lag (120ms / 500ms+).
+    func applyRhythmBoxAudioState(
+        genre: RhythmGenre,
+        variation: RhythmVariation,
+        pending: PendingPatternChange?,
+        fill: FillState,
+        countInRemaining: Int,
+        appliedUptime: Double
+    ) {
+        let patternChanged = (activeRhythmGenre != genre || activeRhythmVariation != variation)
+        activeRhythmGenre = genre
+        activeRhythmVariation = variation
+        pendingRhythmPatternChange = pending
+        rhythmFillState = fill
+        rhythmCountInBarsRemaining = countInRemaining
+        if patternChanged {
+            let nowUptime = ProcessInfo.processInfo.systemUptime
+            let lagSeconds = max(0, nowUptime - appliedUptime)
+            let appliedDate = Date().addingTimeInterval(-lagSeconds)
+            notifySegmentStateChanged(at: appliedDate, uptime: appliedUptime)
+        }
     }
 
     func triggerRhythmFill(_ kind: FillKind) {

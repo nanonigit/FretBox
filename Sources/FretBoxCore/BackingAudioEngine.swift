@@ -592,7 +592,7 @@ private final class SynthRenderState: @unchecked Sendable {
     let demoBank = PolyphonicDemoVoiceBank()
     var pendingDemoPayload: (events: [ScheduledDemoEvent], windowBeats: Double, instrument: Instrument, volume: Float, targetBarSequenceIndex: Int)? = nil
 
-    // Wave G (G02–G14): Shared-clock Rhythm Box sequencer state (zero extra timers, atomic bar-boundary switch)
+    // Wave G (G02–G14 / G6-01..G6-04): Shared-clock Rhythm Box sequencer state (zero extra timers, atomic bar-boundary switch)
     var activeRhythmGenre: RhythmGenre = .eightBeat
     var activeRhythmVariation: RhythmVariation = .a
     var pendingPatternChange: PendingPatternChange? = nil
@@ -600,10 +600,15 @@ private final class SynthRenderState: @unchecked Sendable {
     var pendingManualFill: FillKind? = nil
     var pendingCrashAfterFill: Bool = false
     var countInBarsRemaining: Int = 0
+    var isInCountInBar: Bool = false
+    var activeCountInBarNumber: Int = 0
     var barSampleCounter: Int = 0
     var compiledBarDrumEvents: [(sampleOffset: Int, event: DrumEvent)] = []
     var nextBarDrumEventIndex: Int = 0
-    var onRhythmBoxStateChanged: (@Sendable (RhythmGenre, RhythmVariation, PendingPatternChange?, FillState, Int) -> Void)?
+    var drumEventsFiredCount: Int = 0
+    var lastPreLimiterPeak: Float = 0
+    var onRhythmBoxStateChanged: (@Sendable (RhythmGenre, RhythmVariation, PendingPatternChange?, FillState, Int, Double) -> Void)?
+    var onCountInBeatCallback: (@Sendable (Int, Int) -> Void)?
 
     // Keyboard 4-voice synth (Organ / Rhodes EP / Acoustic Piano) — used automatically when DLS sampler is unavailable
     var useFallbackKeyboardSynth: Bool = true
@@ -682,9 +687,13 @@ private final class SynthRenderState: @unchecked Sendable {
         pendingManualFill = nil
         pendingCrashAfterFill = false
         countInBarsRemaining = config.rhythmBox.isEnabled ? config.rhythmBox.countInMode.rawValue : 0
+        isInCountInBar = false
+        activeCountInBarNumber = 0
         barSampleCounter = 0
         compiledBarDrumEvents.removeAll(keepingCapacity: true)
         nextBarDrumEventIndex = 0
+        drumEventsFiredCount = 0
+        lastPreLimiterPeak = 0
         organEnv = 0
         organBellEnv = 0
         bassEnv = 0
@@ -716,16 +725,22 @@ private final class SynthRenderState: @unchecked Sendable {
         return min(max(base * (1.0 + jitter), 0.05), 1.0)
     }
 
-    /// Wave G: Compiles sample-accurate bar drum events for the active Rhythm Box pattern/fill/swing at beat 0.
+    /// Wave G / G6-02 / G6-03 / G6-04: Compiles sample-accurate bar drum events for the active Rhythm Box pattern/fill/swing at beat 0.
     private func prepareRhythmBoxBarEvents() {
         barSampleCounter = 0
         compiledBarDrumEvents.removeAll(keepingCapacity: true)
         nextBarDrumEventIndex = 0
 
-        guard config.rhythmBox.isEnabled, config.rhythmEnabled, config.rhythmMode == .drums else { return }
+        guard config.rhythmBox.isEnabled else {
+            isInCountInBar = false
+            activeCountInBarNumber = 0
+            return
+        }
 
-        // Handle Count-In bars (G11) before starting main pattern
+        // G6-03: Handle Count-In bars before starting main pattern (silences normal drums, bass, keys, progression)
         if countInBarsRemaining > 0 {
+            isInCountInBar = true
+            activeCountInBarNumber = countInBarsRemaining
             let samplesPerBeat = (60.0 / max(config.bpm, 40.0)) * sampleRate
             for b in 0..<4 {
                 let offset = Int(round(Double(b) * samplesPerBeat))
@@ -734,43 +749,59 @@ private final class SynthRenderState: @unchecked Sendable {
             }
             let remaining = countInBarsRemaining
             countInBarsRemaining -= 1
-            notifyRhythmBoxState(countInRemaining: remaining)
+            notifyRhythmBoxState(countInRemaining: remaining, appliedUptime: ProcessInfo.processInfo.systemUptime)
             return
         }
 
-        // Complete previous fill -> schedule single crash on beat 1 and apply queued pattern switch!
+        isInCountInBar = false
+        activeCountInBarNumber = 0
+        guard config.rhythmEnabled, config.rhythmMode == .drums else { return }
+
+        // Complete previous fill -> schedule single crash on beat 1
         let justFinishedFill = fillState.isPlaying
         if justFinishedFill {
             pendingCrashAfterFill = true
             fillState = .idle
         }
 
-        // Apply pending pattern change atomically at bar boundary (G05)
-        if let pending = pendingPatternChange {
-            activeRhythmGenre = pending.genre
-            activeRhythmVariation = pending.variation
-            pendingPatternChange = nil
-        }
-
-        // Determine Fill for this bar (manual fill overrides auto-fill -> zero double-fill!)
+        // G6-02: Fill-before-pattern-change ordering!
+        // When BOTH a manual fill and a pattern change are queued:
+        //   1. Keep current pattern
+        //   2. Play current pattern's fill first
+        //   3. After fill ends, apply pendingPatternChange on the NEXT bar boundary!
         let activeFill: FillKind?
         if let manual = pendingManualFill {
             pendingManualFill = nil
             fillState = .playing(manual)
             activeFill = manual
-        } else if config.rhythmBox.autoFillMode.shouldTriggerFill(
-            barSequenceIndex: barSequenceIndex,
-            currentBarIndex: currentBarIndex,
-            totalBars: config.bars.count,
-            loopBarRange: config.loopBarRange
-        ) {
-            fillState = .playing(.fill1)
-            activeFill = .fill1
+            // pendingPatternChange intentionally preserved for the next bar boundary after this fill!
         } else {
-            fillState = .idle
-            activeFill = nil
+            // No manual fill queued -> apply pending pattern change now if present
+            let switchedPattern: Bool
+            if let pending = pendingPatternChange {
+                activeRhythmGenre = pending.genre
+                activeRhythmVariation = pending.variation
+                pendingPatternChange = nil
+                switchedPattern = true
+            } else {
+                switchedPattern = false
+            }
+
+            if !switchedPattern && !justFinishedFill && config.rhythmBox.autoFillMode.shouldTriggerFill(
+                barSequenceIndex: barSequenceIndex,
+                currentBarIndex: currentBarIndex,
+                totalBars: config.bars.count,
+                loopBarRange: config.loopBarRange
+            ) {
+                fillState = .playing(.fill1)
+                activeFill = .fill1
+            } else {
+                fillState = .idle
+                activeFill = nil
+            }
         }
 
+        let appliedUptime = ProcessInfo.processInfo.systemUptime
         let pattern = RhythmPatternLibrary.pattern(genre: activeRhythmGenre, variation: activeRhythmVariation)
         let events = pattern.resolvedBarEvents(fill: activeFill, swingAmount: config.rhythmBox.swingAmount)
         let samplesPerBeat = (60.0 / max(config.bpm, 40.0)) * sampleRate
@@ -788,23 +819,24 @@ private final class SynthRenderState: @unchecked Sendable {
             compiledBarDrumEvents.append((sampleOffset, ev))
         }
         compiledBarDrumEvents.sort { $0.sampleOffset < $1.sampleOffset }
-        notifyRhythmBoxState(countInRemaining: 0)
+        notifyRhythmBoxState(countInRemaining: 0, appliedUptime: appliedUptime)
     }
 
-    private func notifyRhythmBoxState(countInRemaining: Int) {
+    private func notifyRhythmBoxState(countInRemaining: Int, appliedUptime: Double) {
         if let cb = onRhythmBoxStateChanged {
             let g = activeRhythmGenre
             let v = activeRhythmVariation
             let p = pendingPatternChange
             let f = fillState
             DispatchQueue.main.async {
-                cb(g, v, p, f, countInRemaining)
+                cb(g, v, p, f, countInRemaining, appliedUptime)
             }
         }
     }
 
     @inline(__always)
     private func fireDrumEvent(_ ev: DrumEvent) {
+        drumEventsFiredCount += 1
         let vel = humanizeVelocity(ev.velocity * (ev.accent ? 1.06 : 1.0))
         switch ev.instrument {
         case .kick:
@@ -847,6 +879,31 @@ private final class SynthRenderState: @unchecked Sendable {
 
         if isBarStart && config.rhythmBox.isEnabled {
             prepareRhythmBoxBarEvents()
+        } else if isBarStart {
+            isInCountInBar = false
+            activeCountInBarNumber = 0
+        }
+
+        // G6-03: During Count-In bars, silence keyboard/bass/normal drums and NEVER advance chord bar or barSequenceIndex!
+        if isInCountInBar {
+            organEnv = 0
+            bassEnv = 0
+            if isQuarterBeat, let cb = onCountInBeatCallback {
+                let rem = activeCountInBarNumber
+                let b = beatIndex
+                DispatchQueue.main.async {
+                    cb(rem, b)
+                }
+            }
+            let stepInBeat = currentSubdivision % 4
+            let subdivisionBeats = config.grooveFeel.sixteenthStepBeats(stepInBeat: stepInBeat)
+            currentSubdivision += 1
+            if currentSubdivision >= 16 {
+                currentSubdivision = 0
+                // Do NOT advance currentBarIndex or barSequenceIndex during Count-In!
+            }
+            samplesUntilNextSubdivision += samplesPerBeat * subdivisionBeats
+            return
         }
 
         let ev = config.backingStyle.stepEvent(
@@ -1073,8 +1130,8 @@ private final class SynthRenderState: @unchecked Sendable {
         }
         samplesUntilNextSubdivision -= 1.0
 
-        // Wave G: Fire sample-accurate Rhythm Box drum events on the exact shared audio clock!
-        if config.rhythmBox.isEnabled && config.rhythmEnabled && config.rhythmMode == .drums {
+        // Wave G: Fire sample-accurate Rhythm Box drum events (and Count-In rim clicks!) on the exact shared audio clock
+        if config.rhythmBox.isEnabled && (isInCountInBar || (config.rhythmEnabled && config.rhythmMode == .drums)) {
             while nextBarDrumEventIndex < compiledBarDrumEvents.count && compiledBarDrumEvents[nextBarDrumEventIndex].sampleOffset <= barSampleCounter {
                 fireDrumEvent(compiledBarDrumEvents[nextBarDrumEventIndex].event)
                 nextBarDrumEventIndex += 1
@@ -1156,9 +1213,9 @@ private final class SynthRenderState: @unchecked Sendable {
             clickEnv *= exp(-1.0 / (0.018 * sampleRate))
         }
 
-        // 4. Studio Stereo Drum Kit
-        if config.rhythmEnabled && config.rhythmMode == .drums {
-            let drumGain = Double(config.rhythmVolume) * 0.56
+        // 4. Studio Stereo Drum Kit (also renders Count-In rim clicks even when rhythmMode != .drums)
+        if isInCountInBar || (config.rhythmEnabled && config.rhythmMode == .drums) {
+            let drumGain = Double(max(config.rhythmVolume, isInCountInBar ? 0.65 : 0.0)) * 0.56
 
             if kickEnv > 0.0005 {
                 let kickFreq = 45.0 + 102.0 * kickPitchEnv
@@ -1237,6 +1294,9 @@ private final class SynthRenderState: @unchecked Sendable {
             let dOut = Double(demoBank.renderNextSample())
             addPanned(dOut, pan: 0.10, left: &mixL, right: &mixR)
         }
+
+        // G6-01: Record raw pre-limiter peak before soft saturation limiter
+        lastPreLimiterPeak = Float(max(abs(mixL), abs(mixR)))
 
         // Soft saturation limiter (stereo)
         return (Float(tanh(mixL * 0.88)), Float(tanh(mixR * 0.88)))
@@ -1361,12 +1421,16 @@ public final class BackingAudioEngine: @unchecked Sendable {
         }
     }
 
-    // MARK: - Wave G (G05/G06): Atomic Rhythm Box Controls (Zero Engine Restart)
+    // MARK: - Wave G (G05/G06 / G6-01..G6-04): Atomic Rhythm Box Controls (Zero Engine Restart)
 
     public func setOnRhythmBoxStateChanged(
-        _ handler: (@Sendable (RhythmGenre, RhythmVariation, PendingPatternChange?, FillState, Int) -> Void)?
+        _ handler: (@Sendable (RhythmGenre, RhythmVariation, PendingPatternChange?, FillState, Int, Double) -> Void)?
     ) {
         stateLock.withLock { $0.onRhythmBoxStateChanged = handler }
+    }
+
+    public func setOnCountInBeat(_ handler: (@Sendable (Int, Int) -> Void)?) {
+        stateLock.withLock { $0.onCountInBeatCallback = handler }
     }
 
     /// G05: Immediate when stopped; queues atomically for next bar boundary when playing (last valid selection wins).
@@ -1391,12 +1455,23 @@ public final class BackingAudioEngine: @unchecked Sendable {
         stateLock.withLock { $0.pendingPatternChange = nil }
     }
 
-    /// G06: Queues Fill 1 or Fill 2 for the next bar boundary (prevents double-fill).
+    public func cancelPendingManualFill() {
+        stateLock.withLock { state in
+            state.pendingManualFill = nil
+            if state.fillState.isQueued {
+                state.fillState = .idle
+            }
+        }
+    }
+
+    /// G06 / G6-02: Queues Fill 1 or Fill 2 for the next bar boundary (last valid selection wins; allows re-queue during fill without double-firing in current bar).
     public func triggerManualFill(_ kind: FillKind) {
         stateLock.withLock { state in
-            guard state.isPlaying, !state.fillState.isPlaying else { return }
+            guard state.isPlaying else { return }
             state.pendingManualFill = kind
-            state.fillState = .queued(kind)
+            if !state.fillState.isPlaying {
+                state.fillState = .queued(kind)
+            }
         }
     }
 
@@ -1405,6 +1480,7 @@ public final class BackingAudioEngine: @unchecked Sendable {
         public let activeVariation: RhythmVariation
         public let pendingChange: PendingPatternChange?
         public let fillState: FillState
+        public let isInCountIn: Bool
     }
 
     public func currentRhythmBoxStatus() -> RhythmBoxRuntimeStatus {
@@ -1413,7 +1489,8 @@ public final class BackingAudioEngine: @unchecked Sendable {
                 activeGenre: state.activeRhythmGenre,
                 activeVariation: state.activeRhythmVariation,
                 pendingChange: state.pendingPatternChange,
-                fillState: state.fillState
+                fillState: state.fillState,
+                isInCountIn: state.isInCountInBar
             )
         }
     }
@@ -1438,35 +1515,80 @@ public final class BackingAudioEngine: @unchecked Sendable {
 
     public struct OfflineRenderChunkResult: Equatable, Sendable {
         public let peakAmplitude: Float
+        public let preLimiterPeakAmplitude: Float
+        public let hasNaNOrInf: Bool
+        public let drumEventsFiredCount: Int
         public let demoActiveAtEnd: Bool
         public let pendingDemoQueuedAtEnd: Bool
         public let currentBarIndex: Int
         public let currentBeatIndex: Int
         public let barBoundariesVisited: [Int]
+        public let activeGenreAtEnd: RhythmGenre
+        public let activeVariationAtEnd: RhythmVariation
+        public let fillStateAtEnd: FillState
+        public let pendingPatternAtEnd: PendingPatternChange?
+        public let isInCountInAtEnd: Bool
     }
 
     public func renderOfflineStereoFrames(_ frameCount: Int) -> OfflineRenderChunkResult {
+        renderOfflineStereoBuffer(frameCount, captureAudio: false).summary
+    }
+
+    /// G6-01 / G6-05: Renders frames through the real `SynthRenderState`, optionally capturing stereo PCM samples for WAV export.
+    public func renderOfflineStereoBuffer(
+        _ frameCount: Int,
+        captureAudio: Bool = true
+    ) -> (left: [Float], right: [Float], summary: OfflineRenderChunkResult) {
         stateLock.withLock { state in
             var peak: Float = 0
+            var preLimiterPeak: Float = 0
+            var hasNaNOrInf = false
             var visitedBars: [Int] = []
             var lastBarSeq = -1
-            for _ in 0..<max(frameCount, 0) {
-                if state.samplesUntilNextSubdivision <= 0 && state.currentSubdivision == 0 && state.barSequenceIndex != lastBarSeq {
-                    visitedBars.append(state.currentBarIndex)
+            let startEventCount = state.drumEventsFiredCount
+            let count = max(frameCount, 0)
+            var leftBuf: [Float] = []
+            var rightBuf: [Float] = []
+            if captureAudio {
+                leftBuf.reserveCapacity(count)
+                rightBuf.reserveCapacity(count)
+            }
+            for _ in 0..<count {
+                let willStartNewBar = (state.samplesUntilNextSubdivision <= 0 && state.currentSubdivision == 0)
+                let barBefore = state.currentBarIndex
+                let (l, r) = state.renderNextStereoSample()
+                if willStartNewBar && !state.isInCountInBar && state.barSequenceIndex != lastBarSeq {
+                    visitedBars.append(barBefore)
                     lastBarSeq = state.barSequenceIndex
                 }
-                let (l, r) = state.renderNextStereoSample()
+                if !l.isFinite || !r.isFinite || !state.lastPreLimiterPeak.isFinite {
+                    hasNaNOrInf = true
+                }
                 let m = max(abs(l), abs(r))
                 if m > peak { peak = m }
+                if state.lastPreLimiterPeak > preLimiterPeak { preLimiterPeak = state.lastPreLimiterPeak }
+                if captureAudio {
+                    leftBuf.append(l)
+                    rightBuf.append(r)
+                }
             }
-            return OfflineRenderChunkResult(
+            let summary = OfflineRenderChunkResult(
                 peakAmplitude: peak,
+                preLimiterPeakAmplitude: preLimiterPeak,
+                hasNaNOrInf: hasNaNOrInf,
+                drumEventsFiredCount: state.drumEventsFiredCount - startEventCount,
                 demoActiveAtEnd: state.demoBank.running,
                 pendingDemoQueuedAtEnd: state.pendingDemoPayload != nil,
                 currentBarIndex: state.currentBarIndex,
                 currentBeatIndex: state.currentSubdivision / 4,
-                barBoundariesVisited: visitedBars
+                barBoundariesVisited: visitedBars,
+                activeGenreAtEnd: state.activeRhythmGenre,
+                activeVariationAtEnd: state.activeRhythmVariation,
+                fillStateAtEnd: state.fillState,
+                pendingPatternAtEnd: state.pendingPatternChange,
+                isInCountInAtEnd: state.isInCountInBar
             )
+            return (leftBuf, rightBuf, summary)
         }
     }
 
