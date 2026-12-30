@@ -9,6 +9,7 @@ DerivedData/
 *.xcodeproj/project.xcworkspace/xcuserdata/
 build/
 dist/
+backups/
 FretBox.app/
 
 __pycache__/
